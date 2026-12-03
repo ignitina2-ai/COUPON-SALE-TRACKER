@@ -84,21 +84,22 @@ export async function commitFirestoreWrite(write: Promise<unknown>, path: string
 export const auth = getAuth(app);
 export const storage = getStorage(app);
 
-// 1. Standard authentication provider with NO sensitive scopes.
-// This allows ANY permitted team member or admin to sign in without being blocked by Error 403 (unverified app / test user).
-export const authGoogleProvider = new GoogleAuthProvider();
-export const googleProvider = authGoogleProvider; // Backward compatibility alias
+export const WORKSPACE_OAUTH_SCOPES = [
+  'https://www.googleapis.com/auth/drive',
+  'https://www.googleapis.com/auth/spreadsheets',
+  'https://www.googleapis.com/auth/contacts.readonly',
+];
 
-// 2. Specialized provider with Google Drive, Sheets & Contacts scopes.
-// Used when connecting or authorizing Drive / Sheets live sync
+// 1. Primary unified Google provider: requests Drive, Sheets & Contacts permissions in a single login.
 export const driveGoogleProvider = new GoogleAuthProvider();
-driveGoogleProvider.addScope('https://www.googleapis.com/auth/drive');
-driveGoogleProvider.addScope('https://www.googleapis.com/auth/spreadsheets');
-driveGoogleProvider.addScope('https://www.googleapis.com/auth/contacts.readonly');
+WORKSPACE_OAUTH_SCOPES.forEach((scope) => driveGoogleProvider.addScope(scope));
 
-// 3. Dedicated Google Contacts provider (read-only access with explicit user permission)
-export const contactsGoogleProvider = new GoogleAuthProvider();
-contactsGoogleProvider.addScope('https://www.googleapis.com/auth/contacts.readonly');
+export const authGoogleProvider = driveGoogleProvider;
+export const googleProvider = driveGoogleProvider; // Backward compatibility alias
+export const contactsGoogleProvider = driveGoogleProvider;
+
+// 2. Fallback basic Google provider (no Workspace scopes) for unverified test-user fallback if needed.
+export const basicAuthGoogleProvider = new GoogleAuthProvider();
 
 // In-memory access token caching (never stored in localStorage or sessionStorage)
 let cachedAccessToken: string | null = null;
@@ -118,6 +119,15 @@ export const setCachedContactsToken = (token: string | null) => {
 
 export const getCachedContactsToken = (): string | null => {
   return cachedContactsToken;
+};
+
+/**
+ * Stores a freshly obtained personal Google OAuth token (from unified sign-in)
+ * for both Drive/Sheets and Google Contacts in memory.
+ */
+export const setCachedSessionOAuthToken = (token: string | null) => {
+  cachedAccessToken = token;
+  cachedContactsToken = token;
 };
 
 if (typeof window !== 'undefined') {

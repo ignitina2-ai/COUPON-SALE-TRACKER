@@ -46,8 +46,10 @@ import {
   handleFirestoreError,
   commitFirestoreWrite,
   setCachedAccessToken,
-  getCachedAccessToken
+  getCachedAccessToken,
+  setCachedSessionOAuthToken
 } from './lib/firebase';
+import { requestNativeContactsPermissionIfNeeded } from './lib/contactPicker';
 import { 
   collection, 
   doc, 
@@ -749,7 +751,7 @@ export default function App() {
               autoSyncEnabled: true,
             }, { merge: true }).catch(console.warn);
           }
-          if (d.activeAccessToken) {
+          if (d.activeAccessToken && !getCachedAccessToken()) {
             setDriveAccessToken(d.activeAccessToken);
             setCachedAccessToken(d.activeAccessToken);
           }
@@ -815,9 +817,13 @@ export default function App() {
     setIsLoggingIn(true);
     setLoginError(null);
     try {
-      // Standard auth provider without sensitive scopes.
-      // This allows ANY permitted team member or admin to sign in without being blocked by Error 403 (unverified app / test user).
-      await signInWithPopup(auth, authGoogleProvider);
+      const result = await signInWithPopup(auth, authGoogleProvider);
+      const credential = GoogleAuthProvider.credentialFromResult(result);
+      if (credential?.accessToken) {
+        setCachedSessionOAuthToken(credential.accessToken);
+        setDriveAccessToken(credential.accessToken);
+      }
+      void requestNativeContactsPermissionIfNeeded();
     } catch (err: any) {
       console.error('Google sign-in failed:', err);
       if (err.code === 'auth/popup-closed-by-user') {
@@ -847,7 +853,7 @@ export default function App() {
       const credential = GoogleAuthProvider.credentialFromResult(result);
       if (credential?.accessToken) {
         const token = credential.accessToken;
-        setCachedAccessToken(token);
+        setCachedSessionOAuthToken(token);
         setDriveAccessToken(token);
 
         // Pre-create/verify target Google Drive folder and spreadsheet
@@ -1972,7 +1978,10 @@ export default function App() {
   if (!user) {
     return (
       <LoginPage 
-        onLoginSuccess={() => {}}
+        onLoginSuccess={() => {
+          const token = getCachedAccessToken();
+          if (token) setDriveAccessToken(token);
+        }}
         isLoggingIn={isLoggingIn}
         setIsLoggingIn={setIsLoggingIn}
         loginError={loginError}

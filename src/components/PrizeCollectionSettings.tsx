@@ -40,7 +40,7 @@ import {
   syncPrizeCollectionToGoogleSheet, 
   syncPrizeCollectionViaWebhook 
 } from '@/lib/prizeSync';
-import { getCachedAccessToken, setCachedAccessToken, driveGoogleProvider, auth, db } from '@/lib/firebase';
+import { getCachedAccessToken, setCachedSessionOAuthToken, driveGoogleProvider, auth, db } from '@/lib/firebase';
 import { signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { DEFAULT_WEBHOOK_URL, DriveSyncConfig, GOOGLE_APPS_SCRIPT_CODE } from '@/lib/googleDriveSheets';
@@ -310,7 +310,7 @@ export default function PrizeCollectionSettings({ setActiveTab }: PrizeCollectio
           const credential = GoogleAuthProvider.credentialFromResult(authResult);
           if (credential?.accessToken) {
             token = credential.accessToken;
-            setCachedAccessToken(token);
+            setCachedSessionOAuthToken(token);
             setDoc(doc(db, 'settings', 'driveSyncConfig'), {
               activeAccessToken: token,
               connectedEmail: authResult.user.email,

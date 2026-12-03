@@ -3,8 +3,10 @@ import { Contacts } from '@capacitor-community/contacts';
 import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import {
   auth,
-  contactsGoogleProvider,
+  driveGoogleProvider,
+  getCachedContactsToken,
   setCachedContactsToken,
+  setCachedSessionOAuthToken,
 } from './firebase';
 
 export interface SelectableContactItem {
@@ -61,6 +63,77 @@ export function isNativeCapacitorApp(): boolean {
     return typeof Capacitor !== 'undefined' && Capacitor.isNativePlatform();
   } catch {
     return false;
+  }
+}
+
+export type NativeContactsPermissionState = 'granted' | 'prompt' | 'denied' | 'unsupported';
+
+export async function checkNativeContactsPermission(): Promise<NativeContactsPermissionState> {
+  if (!isNativeCapacitorApp()) return 'unsupported';
+  try {
+    const perm = await Contacts.checkPermissions();
+    if (perm.contacts === 'granted' || perm.contacts === 'limited') return 'granted';
+    if (perm.contacts === 'denied') return 'denied';
+    return 'prompt';
+  } catch {
+    return 'prompt';
+  }
+}
+
+export async function requestNativeContactsPermission(): Promise<{
+  granted: boolean;
+  state: NativeContactsPermissionState;
+  message: string;
+}> {
+  if (!isNativeCapacitorApp()) {
+    return {
+      granted: false,
+      state: 'unsupported',
+      message: 'Mobile app-il maatram aanu native Phone Book permission aavashyamullathu.',
+    };
+  }
+  try {
+    let perm = await Contacts.checkPermissions();
+    if (perm.contacts !== 'granted' && perm.contacts !== 'limited') {
+      perm = await Contacts.requestPermissions();
+    }
+    if (perm.contacts === 'granted' || perm.contacts === 'limited') {
+      return {
+        granted: true,
+        state: 'granted',
+        message: 'Phone Book permission allow cheythu!',
+      };
+    }
+    if (perm.contacts === 'denied') {
+      return {
+        granted: false,
+        state: 'denied',
+        message: 'Phone Book permission deny aayi. Phone Settings > Apps > Coupon Sale Tracker > Permissions > Contacts > Allow cheyyuka.',
+      };
+    }
+    return {
+      granted: false,
+      state: 'prompt',
+      message: 'Phone Book permission labichilla. Allow cheythu veendum try cheyyuka.',
+    };
+  } catch (err: any) {
+    return {
+      granted: false,
+      state: 'denied',
+      message: err?.message || 'Phone Book permission request cheyyan kazhinjilla.',
+    };
+  }
+}
+
+export async function requestNativeContactsPermissionIfNeeded(): Promise<void> {
+  if (!isNativeCapacitorApp()) return;
+  try {
+    const perm = await Contacts.checkPermissions();
+    if (perm.contacts === 'prompt' || perm.contacts === 'prompt-with-rationale') {
+      await Contacts.requestPermissions();
+    }
+  } catch {
+    // Ignore silently if user dismisses startup permission prompt
   }
 }
 
@@ -404,24 +477,33 @@ export async function fetchNativeDeviceContacts(): Promise<{
 }
 
 /**
- * Requests explicit Google Contacts read-only permission via Firebase Google OAuth popup.
+ * Reuses existing single-login OAuth token if present, or refreshes Google permissions
+ * (Drive, Sheets & Contacts) for the currently signed-in email without requiring a separate account.
  */
 export async function requestGoogleContactsPermission(): Promise<{
   token: string | null;
   cancelled?: boolean;
   error?: string;
 }> {
+  const existing = getCachedContactsToken();
+  if (existing) {
+    return { token: existing };
+  }
+
   try {
-    const result = await signInWithPopup(auth, contactsGoogleProvider);
+    if (auth.currentUser?.email) {
+      driveGoogleProvider.setCustomParameters({ login_hint: auth.currentUser.email });
+    }
+    const result = await signInWithPopup(auth, driveGoogleProvider);
     const credential = GoogleAuthProvider.credentialFromResult(result);
     const accessToken = credential?.accessToken || null;
     if (!accessToken) {
       return {
         token: null,
-        error: 'Contacts permission token labichilla. Dayavayi veendum try cheyyuka.',
+        error: 'Google permission token labichilla. Dayavayi veendum try cheyyuka.',
       };
     }
-    setCachedContactsToken(accessToken);
+    setCachedSessionOAuthToken(accessToken);
     return { token: accessToken };
   } catch (err: any) {
     if (err?.code === 'auth/popup-closed-by-user' || err?.code === 'auth/cancelled-popup-request') {

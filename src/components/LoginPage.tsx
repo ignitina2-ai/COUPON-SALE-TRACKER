@@ -1,7 +1,13 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { LogIn, AlertCircle, ShieldAlert } from 'lucide-react';
-import { signInWithPopup } from 'firebase/auth';
-import { auth, googleProvider } from '../lib/firebase';
+import { signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
+import {
+  auth,
+  googleProvider,
+  basicAuthGoogleProvider,
+  setCachedSessionOAuthToken,
+} from '../lib/firebase';
+import { requestNativeContactsPermissionIfNeeded } from '../lib/contactPicker';
 
 interface LoginPageProps {
   onLoginSuccess: () => void;
@@ -18,13 +24,21 @@ export default function LoginPage({
   loginError,
   setLoginError,
 }: LoginPageProps) {
-  const handleGoogleLogin = async () => {
+  const handleGoogleLogin = async (useBasicFallback = false) => {
     setIsLoggingIn(true);
     setLoginError(null);
 
     try {
-      const result = await signInWithPopup(auth, googleProvider);
+      const provider = useBasicFallback ? basicAuthGoogleProvider : googleProvider;
+      const result = await signInWithPopup(auth, provider);
+      if (!useBasicFallback) {
+        const credential = GoogleAuthProvider.credentialFromResult(result);
+        if (credential?.accessToken) {
+          setCachedSessionOAuthToken(credential.accessToken);
+        }
+      }
       if (result.user) {
+        void requestNativeContactsPermissionIfNeeded();
         onLoginSuccess();
       }
     } catch (err: any) {
@@ -43,7 +57,7 @@ export default function LoginPage({
           err.message.includes('developer-approved testers')
         ))
       ) {
-        setLoginError("Google Error 403 (access_denied): The app is in Testing mode. Only approved Test Users can log in. Sign in using ignitina2@gmail.com, or add your email to Test Users in Google Cloud Console.");
+        setLoginError("Google Error 403 (access_denied): The app is in Testing mode. Only approved Test Users can log in with full Drive/Contacts permissions. Sign in using ignitina2@gmail.com, add your email to Test Users, or use Basic Sign-In below.");
       } else {
         setLoginError(err.message || "An unexpected error occurred during Google Sign-In.");
       }
@@ -94,7 +108,7 @@ export default function LoginPage({
         {/* Action Button */}
         <div className="space-y-4">
           <button
-            onClick={handleGoogleLogin}
+            onClick={() => void handleGoogleLogin(false)}
             disabled={isLoggingIn}
             className="w-full relative flex items-center justify-center gap-3 bg-blue-600 hover:bg-blue-700 text-white p-4 rounded-2xl text-xs font-bold tracking-wide shadow-lg shadow-blue-600/20 transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 active:scale-95 cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
           >
@@ -113,6 +127,10 @@ export default function LoginPage({
               </>
             )}
           </button>
+
+          <p className="text-[10px] text-slate-400 font-medium">
+            One-time Google Sign-In grants app login, Drive/Sheets sync &amp; Contacts access together.
+          </p>
 
           {loginError && (
             <div className="bg-rose-950/40 border border-rose-900/50 p-4 rounded-2xl text-left flex items-start gap-3">
@@ -151,6 +169,14 @@ export default function LoginPage({
                 <p className="text-[9.5px] text-slate-400">
                   Under <strong>Test users</strong>, click <strong>+ ADD USERS</strong>, add the email address and save. Or sign in directly with primary admin <strong className="text-white">ignitina2@gmail.com</strong>.
                 </p>
+                <button
+                  type="button"
+                  onClick={() => void handleGoogleLogin(true)}
+                  disabled={isLoggingIn}
+                  className="w-full bg-slate-800 hover:bg-slate-700 text-amber-200 border border-amber-500/30 font-bold px-3 py-2 rounded-lg text-center transition-all cursor-pointer text-[11px] disabled:opacity-50"
+                >
+                  Continue with Basic Sign-In (Without Drive/Contacts)
+                </button>
               </div>
             </div>
           )}

@@ -46,13 +46,15 @@ import {
   syncPrizeCollectionToGoogleSheet, 
   syncPrizeCollectionViaWebhook 
 } from '@/lib/prizeSync';
-import { getCachedAccessToken, setCachedAccessToken, getCachedContactsToken, auth, db, driveGoogleProvider } from '@/lib/firebase';
+import { getCachedAccessToken, setCachedSessionOAuthToken, getCachedContactsToken, auth, db, driveGoogleProvider } from '@/lib/firebase';
 import { signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { DEFAULT_WEBHOOK_URL, DriveSyncConfig } from '@/lib/googleDriveSheets';
 import { sendNotification, broadcastBackgroundPush } from '@/lib/notifications';
 import {
+  NativeContactsPermissionState,
   SelectableContactItem,
+  checkNativeContactsPermission,
   fetchGoogleContacts,
   fetchNativeDeviceContacts,
   formatIndianPhone,
@@ -62,6 +64,7 @@ import {
   isRunningInIframe,
   pickPhoneContact,
   requestGoogleContactsPermission,
+  requestNativeContactsPermission,
 } from '@/lib/contactPicker';
 
 const STORAGE_KEY_TRACKING = 'stCasimirLuckyDraw2026_tracking';
@@ -141,8 +144,9 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
   const [isPickingContact, setIsPickingContact] = useState<boolean>(false);
   const [isSavingContact, setIsSavingContact] = useState<boolean>(false);
 
-  // Native Capacitor Phone Contacts List fallback state
+  // Native Capacitor Phone Contacts List & permission state
   const [isNativeApp, setIsNativeApp] = useState<boolean>(false);
+  const [nativeContactsPermState, setNativeContactsPermState] = useState<NativeContactsPermissionState>('unsupported');
   const [nativeContacts, setNativeContacts] = useState<SelectableContactItem[]>([]);
   const [nativeContactsSearch, setNativeContactsSearch] = useState<string>('');
   const [showNativeContactsList, setShowNativeContactsList] = useState<boolean>(false);
@@ -176,8 +180,12 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
   useEffect(() => {
     setPickerSupported(isAnyContactPickerSupported());
     setPickerInIframe(isRunningInIframe());
-    setIsNativeApp(isNativeCapacitorApp());
+    const nativeFlag = isNativeCapacitorApp();
+    setIsNativeApp(nativeFlag);
     setGoogleContactsConnected(Boolean(getCachedContactsToken()));
+    if (nativeFlag) {
+      void checkNativeContactsPermission().then(setNativeContactsPermState);
+    }
   }, []);
 
   useEffect(() => {
@@ -510,7 +518,8 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
           const credential = GoogleAuthProvider.credentialFromResult(authResult);
           if (credential?.accessToken) {
             token = credential.accessToken;
-            setCachedAccessToken(token);
+            setCachedSessionOAuthToken(token);
+            setGoogleContactsConnected(true);
             setDoc(doc(db, 'settings', 'driveSyncConfig'), {
               activeAccessToken: token,
               connectedEmail: authResult.user.email,
@@ -708,6 +717,10 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
   // Contact Picker Modal Handlers
   const openContactPickerModal = (prize: PrizeItem) => {
     const track = prizeTrackingRef.current[prize.prize_no] || prizeTracking[prize.prize_no];
+    const nativeFlag = isNativeCapacitorApp();
+    const webSupported = isAnyContactPickerSupported();
+    const sessionToken = getCachedContactsToken();
+
     contactModalPrizeRef.current = prize;
     setContactModalPrize(prize);
     setPickerPhone(track?.contactNumber || prize.contact_number || '');
@@ -718,10 +731,22 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
     setShowGoogleContactsList(false);
     setNativeContactsSearch('');
     setShowNativeContactsList(false);
-    setPickerSupported(isAnyContactPickerSupported());
+    setPickerSupported(webSupported);
     setPickerInIframe(isRunningInIframe());
-    setIsNativeApp(isNativeCapacitorApp());
-    setGoogleContactsConnected(Boolean(getCachedContactsToken()));
+    setIsNativeApp(nativeFlag);
+    setGoogleContactsConnected(Boolean(sessionToken));
+
+    if (nativeFlag) {
+      void checkNativeContactsPermission().then(setNativeContactsPermState);
+    }
+    if (sessionToken) {
+      const autoExpandGoogleList = !nativeFlag && !webSupported;
+      if (googleContacts.length === 0) {
+        void loadGoogleContactsWithToken(sessionToken, autoExpandGoogleList);
+      } else if (autoExpandGoogleList) {
+        setShowGoogleContactsList(true);
+      }
+    }
   };
 
   const savePhoneNumberForPrize = async (prize: PrizeItem, rawPhone: string) => {
@@ -791,11 +816,24 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
     }
   };
 
+  const handleRequestPhoneBookPermission = async () => {
+    setPickerMsg('');
+    const permRes = await requestNativeContactsPermission();
+    setNativeContactsPermState(permRes.state);
+    setPickerMsg(permRes.message);
+    if (permRes.granted) {
+      void handleLoadNativeDeviceContacts();
+    }
+  };
+
   const handleLoadNativeDeviceContacts = async () => {
     setPickerMsg('');
     setIsLoadingNativeContacts(true);
     try {
       const res = await fetchNativeDeviceContacts();
+      if (isNativeCapacitorApp()) {
+        void checkNativeContactsPermission().then(setNativeContactsPermState);
+      }
       if (res.error) {
         setPickerMsg(res.error);
         return;
@@ -831,6 +869,9 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
     setIsPickingContact(true);
     try {
       const result = await pickPhoneContact();
+      if (isNativeCapacitorApp()) {
+        void checkNativeContactsPermission().then(setNativeContactsPermState);
+      }
       if (result.status === 'picked') {
         if (result.contact.allPhones.length === 1) {
           const picked = result.contact.allPhones[0];
@@ -856,25 +897,29 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
     }
   };
 
-  const loadGoogleContactsWithToken = async (token: string) => {
+  const loadGoogleContactsWithToken = async (token: string, openList = true) => {
     setIsLoadingGoogleContacts(true);
-    setPickerMsg('');
+    if (openList) setPickerMsg('');
     try {
       const res = await fetchGoogleContacts(token);
       if (res.tokenExpired) {
         setGoogleContactsConnected(false);
         setShowGoogleContactsList(false);
-        setPickerMsg(res.error || 'Google Contacts permission veendum allow cheyyuka.');
+        if (openList) {
+          setPickerMsg(res.error || 'Google Contacts permission refresh cheyyuka.');
+        }
         return;
       }
       if (res.error) {
-        setPickerMsg(res.error);
+        if (openList) setPickerMsg(res.error);
         return;
       }
       setGoogleContacts(res.contacts);
-      setShowGoogleContactsList(true);
-      if (res.contacts.length === 0) {
-        setPickerMsg('Google Contacts-il phone numbers ulla contacts kandilla.');
+      if (openList) {
+        setShowGoogleContactsList(true);
+        if (res.contacts.length === 0) {
+          setPickerMsg('Google Contacts-il phone numbers ulla contacts kandilla.');
+        }
       }
     } finally {
       setIsLoadingGoogleContacts(false);
@@ -904,7 +949,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
       return;
     }
 
-    await loadGoogleContactsWithToken(token);
+    await loadGoogleContactsWithToken(token, true);
   };
 
   const filteredGoogleContacts = useMemo(() => {
@@ -2032,6 +2077,21 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
 
             {/* 1. Native / Android Chrome Phone Contacts Picker */}
             <div className="space-y-2">
+              {isNativeApp && nativeContactsPermState !== 'granted' && (
+                <button
+                  type="button"
+                  onClick={() => void handleRequestPhoneBookPermission()}
+                  className="w-full bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold text-xs py-2.5 px-3 rounded-xl flex items-center justify-center gap-2 transition cursor-pointer"
+                >
+                  <Contact size={15} className="text-amber-700" />
+                  <span>
+                    {nativeContactsPermState === 'denied'
+                      ? 'Allow Phone Book Permission (Open Settings if Blocked)'
+                      : 'Allow Phone Book Permission (Contacts)'}
+                  </span>
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={handlePickFromPhoneContacts}
@@ -2114,7 +2174,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
               )}
             </div>
 
-            {/* 2. Google Contacts OAuth Permission & Searchable Contacts Picker */}
+            {/* 2. Google Contacts Searchable Picker (uses single-login Google session) */}
             <div className="space-y-2">
               {!googleContactsConnected ? (
                 <button
@@ -2130,8 +2190,12 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                     <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
                     <path fill="none" d="M0 0h48v48H0z" />
                   </svg>
-                  <span className="text-sm font-semibold">
-                    {isLoadingGoogleContacts ? 'Connecting Google Contacts...' : 'Sign in with Google to Enable Contacts'}
+                  <span className="text-sm font-semibold truncate">
+                    {isLoadingGoogleContacts
+                      ? 'Loading Google Contacts...'
+                      : auth.currentUser?.email
+                        ? `Refresh Google Contacts (${auth.currentUser.email})`
+                        : 'Load Google Contacts'}
                   </span>
                 </button>
               ) : (
