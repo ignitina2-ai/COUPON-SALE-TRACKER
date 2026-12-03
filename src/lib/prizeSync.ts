@@ -90,12 +90,16 @@ export async function savePrizeStateToFirestore(
   try {
     const docRef = doc(db, 'prizeCollection', FIRESTORE_PRIZE_DOC);
     const email = userEmail || auth.currentUser?.email || 'admin@stcasimir.com';
+    let writeError: any = null;
     const writePromise = setDoc(docRef, {
       tracking: stripUndefined(tracking),
       receivedAmounts: stripUndefined(receivedAmounts),
       lastUpdated: new Date().toISOString(),
       updatedBy: email,
-    }, { merge: true });
+    }, { merge: true }).catch((err) => {
+      writeError = err;
+      throw err;
+    });
 
     // Race write with 2500ms timeout so UI never hangs waiting for server ack
     await Promise.race([
@@ -103,10 +107,58 @@ export async function savePrizeStateToFirestore(
       new Promise((resolve) => setTimeout(resolve, 2500))
     ]);
 
+    if (writeError) {
+      return { success: false, error: writeError?.message || 'Firestore write failed' };
+    }
     return { success: true };
   } catch (err: any) {
     console.error('Firestore prize state sync error:', err);
     return { success: false, error: err?.message || 'Firestore write failed' };
+  }
+}
+
+/**
+ * Persist a single prize's tracking entry (such as contactNumber) safely via Firestore merge
+ * so concurrent updates to other prizes are never overwritten.
+ */
+export async function saveSinglePrizeContactToFirestore(
+  prizeNo: string,
+  entry: { status: 'PENDING' | 'SPONSOR' | 'TRUST'; amount?: number; contactNumber?: string },
+  userEmail?: string
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const docRef = doc(db, 'prizeCollection', FIRESTORE_PRIZE_DOC);
+    const email = userEmail || auth.currentUser?.email || 'admin@stcasimir.com';
+    let writeError: any = null;
+    const cleanEntry = stripUndefined({
+      status: entry.status || 'PENDING',
+      amount: Number(entry.amount) || 0,
+      contactNumber: entry.contactNumber ?? '',
+    });
+
+    const writePromise = setDoc(docRef, {
+      tracking: {
+        [prizeNo]: cleanEntry,
+      },
+      lastUpdated: new Date().toISOString(),
+      updatedBy: email,
+    }, { merge: true }).catch((err) => {
+      writeError = err;
+      throw err;
+    });
+
+    await Promise.race([
+      writePromise,
+      new Promise((resolve) => setTimeout(resolve, 2500))
+    ]);
+
+    if (writeError) {
+      return { success: false, error: writeError?.message || 'Firestore contact write failed' };
+    }
+    return { success: true };
+  } catch (err: any) {
+    console.error('Firestore single prize contact sync error:', err);
+    return { success: false, error: err?.message || 'Firestore contact write failed' };
   }
 }
 
