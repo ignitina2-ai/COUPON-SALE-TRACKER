@@ -75,14 +75,20 @@ export const storage = getStorage(app);
 export const authGoogleProvider = new GoogleAuthProvider();
 export const googleProvider = authGoogleProvider; // Backward compatibility alias
 
-// 2. Specialized provider with Google Drive & Google Sheets scopes.
+// 2. Specialized provider with Google Drive, Sheets & Contacts scopes.
 // Used when connecting or authorizing Drive / Sheets live sync
 export const driveGoogleProvider = new GoogleAuthProvider();
 driveGoogleProvider.addScope('https://www.googleapis.com/auth/drive');
 driveGoogleProvider.addScope('https://www.googleapis.com/auth/spreadsheets');
+driveGoogleProvider.addScope('https://www.googleapis.com/auth/contacts.readonly');
+
+// 3. Dedicated Google Contacts provider (read-only access with explicit user permission)
+export const contactsGoogleProvider = new GoogleAuthProvider();
+contactsGoogleProvider.addScope('https://www.googleapis.com/auth/contacts.readonly');
 
 // In-memory access token caching (never stored in localStorage or sessionStorage)
 let cachedAccessToken: string | null = null;
+let cachedContactsToken: string | null = null;
 
 export const setCachedAccessToken = (token: string | null) => {
   cachedAccessToken = token;
@@ -91,6 +97,23 @@ export const setCachedAccessToken = (token: string | null) => {
 export const getCachedAccessToken = (): string | null => {
   return cachedAccessToken;
 };
+
+export const setCachedContactsToken = (token: string | null) => {
+  cachedContactsToken = token;
+};
+
+export const getCachedContactsToken = (): string | null => {
+  return cachedContactsToken;
+};
+
+if (typeof window !== 'undefined') {
+  auth.onAuthStateChanged((firebaseUser) => {
+    if (!firebaseUser) {
+      cachedAccessToken = null;
+      cachedContactsToken = null;
+    }
+  });
+}
 
 
 // Standard handleFirestoreError implementation conforming to the security rules checklist

@@ -3,11 +3,15 @@ export interface PrizeItem {
   prize_item: string;
   display_sponsor: string;
   origin_sponsor: string;
+  contact_number?: string;
+  contact_name?: string;
 }
 
 export interface PrizeTrackingInfo {
   status: 'PENDING' | 'SPONSOR' | 'TRUST';
   amount?: number;
+  contactNumber?: string;
+  contactName?: string;
 }
 
 export type PrizeTrackingMap = Record<string, PrizeTrackingInfo>;

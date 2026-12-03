@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { 
   Gift, 
   Search, 
@@ -28,7 +29,10 @@ import {
   FileSpreadsheet,
   ExternalLink,
   RefreshCw,
-  ShieldCheck
+  ShieldCheck,
+  Phone,
+  PhoneCall,
+  Contact
 } from 'lucide-react';
 import { INITIAL_PRIZES_DATA, PrizeItem, PrizeTrackingInfo, PrizeTrackingMap, ReceivedAmountEntry } from '@/data/prizesData';
 import { jsPDF } from 'jspdf';
@@ -46,6 +50,13 @@ import { signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { DEFAULT_WEBHOOK_URL, DriveSyncConfig } from '@/lib/googleDriveSheets';
 import { sendNotification, broadcastBackgroundPush } from '@/lib/notifications';
+import {
+  formatIndianPhone,
+  formatTelHref,
+  isAnyContactPickerSupported,
+  isRunningInIframe,
+  pickPhoneContact,
+} from '@/lib/contactPicker';
 
 const STORAGE_KEY_TRACKING = 'stCasimirLuckyDraw2026_tracking';
 const STORAGE_KEY_COLLECTED = 'stCasimirLuckyDraw2026_collected';
@@ -90,6 +101,29 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
   const [newReceivedName, setNewReceivedName] = useState('');
   const [newReceivedAmount, setNewReceivedAmount] = useState('');
   const [cloudSyncStatus, setCloudSyncStatus] = useState<'connecting' | 'synced' | 'error'>('connecting');
+
+  // Contact Picker Modal state (phone number only)
+  const [contactModalPrize, setContactModalPrize] = useState<PrizeItem | null>(null);
+  const [pickerPhone, setPickerPhone] = useState('');
+  const [pickerMultiPhones, setPickerMultiPhones] = useState<string[]>([]);
+  const [pickerSupported, setPickerSupported] = useState<boolean>(false);
+  const [pickerInIframe, setPickerInIframe] = useState<boolean>(false);
+  const [pickerMsg, setPickerMsg] = useState<string>('');
+  const [isPickingContact, setIsPickingContact] = useState<boolean>(false);
+
+  useEffect(() => {
+    setPickerSupported(isAnyContactPickerSupported());
+    setPickerInIframe(isRunningInIframe());
+  }, []);
+
+  useEffect(() => {
+    if (!contactModalPrize) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [contactModalPrize]);
 
   // 1. Initial Load: Load saved collection state strictly without wiping existing entries
   useEffect(() => {
@@ -541,6 +575,104 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
     }
   };
 
+  // Contact Picker Modal Handlers
+  const openContactPickerModal = (prize: PrizeItem) => {
+    const track = prizeTracking[prize.prize_no];
+    setContactModalPrize(prize);
+    setPickerPhone(track?.contactNumber || prize.contact_number || '');
+    setPickerMultiPhones([]);
+    setPickerMsg('');
+    setPickerSupported(isAnyContactPickerSupported());
+    setPickerInIframe(isRunningInIframe());
+  };
+
+  const savePhoneNumberForPrize = async (prize: PrizeItem, rawPhone: string) => {
+    const trimmed = rawPhone.trim();
+    if (!trimmed) {
+      setPickerMsg('Phone Number enter cheyyuka allenkil Phone Contacts-il ninnum pick cheyyuka.');
+      return;
+    }
+
+    const formattedPhone = formatIndianPhone(trimmed) || trimmed;
+    const current = prizeTracking[prize.prize_no] || { status: 'PENDING' as const, amount: 0 };
+
+    const nextEntry: PrizeTrackingInfo = {
+      status: current.status || 'PENDING',
+      amount: Number(current.amount) || 0,
+      contactNumber: formattedPhone,
+    };
+
+    const updated: PrizeTrackingMap = {
+      ...prizeTracking,
+      [prize.prize_no]: nextEntry,
+    };
+
+    setContactModalPrize(null);
+    await saveTrackingState(updated);
+
+    setSyncToast({
+      type: 'success',
+      message: `${prize.prize_no} contact number (${formattedPhone}) added!`,
+    });
+    setTimeout(() => setSyncToast(null), 3000);
+  };
+
+  const handlePickFromPhoneContacts = async () => {
+    if (!contactModalPrize) return;
+    setPickerMsg('');
+    setPickerMultiPhones([]);
+    setIsPickingContact(true);
+    try {
+      const result = await pickPhoneContact();
+      if (result.status === 'picked') {
+        if (result.contact.allPhones.length === 1) {
+          await savePhoneNumberForPrize(contactModalPrize, result.contact.allPhones[0]);
+          return;
+        }
+        if (result.contact.allPhones.length > 1) {
+          setPickerPhone(result.contact.allPhones[0]);
+          setPickerMultiPhones(result.contact.allPhones);
+          setPickerMsg('Multiple numbers found. Touch a number below to add:');
+          return;
+        }
+        setPickerMsg(result.message);
+      } else {
+        setPickerMsg(result.message);
+      }
+    } finally {
+      setIsPickingContact(false);
+    }
+  };
+
+  const handleSaveSponsorContact = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!contactModalPrize) return;
+    await savePhoneNumberForPrize(contactModalPrize, pickerPhone);
+  };
+
+  const handleClearSponsorContact = async () => {
+    if (!contactModalPrize) return;
+    const current = prizeTracking[contactModalPrize.prize_no] || { status: 'PENDING' as const, amount: 0 };
+    const nextEntry: PrizeTrackingInfo = {
+      status: current.status || 'PENDING',
+      amount: Number(current.amount) || 0,
+    };
+    const updated: PrizeTrackingMap = {
+      ...prizeTracking,
+      [contactModalPrize.prize_no]: nextEntry,
+    };
+
+    const savedPrizeNo = contactModalPrize.prize_no;
+    setContactModalPrize(null);
+    await saveTrackingState(updated);
+
+    setSyncToast({
+      type: 'success',
+      message: `${savedPrizeNo} contact number removed.`,
+    });
+    setTimeout(() => setSyncToast(null), 3000);
+  };
+
   // Categories extraction
   const categories = useMemo(() => {
     const catSet = new Set<string>();
@@ -608,16 +740,21 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
   const filteredPrizes = useMemo(() => {
     const q = searchTerm.toLowerCase().trim();
     return prizes.filter(p => {
+      const track = prizeTracking[p.prize_no] || { status: 'PENDING', amount: 0 };
+      const contactNum = (track.contactNumber || p.contact_number || '').toLowerCase();
+      const contactName = (track.contactName || p.contact_name || '').toLowerCase();
+
       const matchSearch = !q || 
         p.prize_no.toLowerCase().includes(q) ||
         p.prize_item.toLowerCase().includes(q) ||
         p.display_sponsor.toLowerCase().includes(q) ||
-        p.origin_sponsor.toLowerCase().includes(q);
+        p.origin_sponsor.toLowerCase().includes(q) ||
+        contactNum.includes(q) ||
+        contactName.includes(q);
 
       const catNormalized = p.prize_item.trim().toUpperCase();
       const matchCategory = selectedCategory === 'ALL' || catNormalized === selectedCategory;
 
-      const track = prizeTracking[p.prize_no] || { status: 'PENDING', amount: 0 };
       let matchStatus = true;
       if (statusFilter === 'COLLECTED') {
         matchStatus = (track.status === 'SPONSOR' || track.status === 'TRUST');
@@ -710,7 +847,13 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
   const handleResetRecords = () => {
     const newTracking: PrizeTrackingMap = {};
     INITIAL_PRIZES_DATA.forEach(p => {
-      newTracking[p.prize_no] = { status: 'PENDING', amount: 0 };
+      const existing = prizeTracking[p.prize_no];
+      newTracking[p.prize_no] = {
+        status: 'PENDING',
+        amount: 0,
+        ...(existing?.contactNumber ? { contactNumber: existing.contactNumber } : {}),
+        ...(existing?.contactName ? { contactName: existing.contactName } : {}),
+      };
     });
     saveTrackingState(newTracking);
     setShowConfirmReset(false);
@@ -794,9 +937,9 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12 font-sans animate-in fade-in-50 duration-300">
       {/* Toast Notification */}
-      {syncToast && (
+      {syncToast && typeof document !== 'undefined' && createPortal(
         <div className={cn(
-          "fixed bottom-6 right-6 z-50 flex items-center gap-3 px-4 py-3 rounded-2xl shadow-xl border text-xs font-bold animate-in fade-in slide-in-from-bottom-2",
+          "fixed bottom-6 right-6 z-[110] flex items-center gap-3 px-4 py-3 rounded-2xl shadow-xl border text-xs font-bold animate-in fade-in slide-in-from-bottom-2",
           syncToast.type === 'success' 
             ? "bg-emerald-50 text-emerald-900 border-emerald-300" 
             : "bg-rose-50 text-rose-900 border-rose-300"
@@ -813,7 +956,8 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
           >
             <X size={14} />
           </button>
-        </div>
+        </div>,
+        document.body
       )}
 
 
@@ -1257,12 +1401,42 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                     </div>
 
                     <div className="pt-2 border-t border-slate-100">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-0.5">
-                        Original Sponsor Details
-                      </span>
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                          Original Sponsor Details
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => openContactPickerModal(p)}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition cursor-pointer shrink-0"
+                          title="Pick from Phone Contacts / Add Contact Number"
+                        >
+                          <Contact size={11} />
+                          <span>{(track.contactNumber || p.contact_number) ? 'Edit Contact' : 'Contact Picker'}</span>
+                        </button>
+                      </div>
                       <p className="font-malayalam text-slate-600 text-[11px] leading-relaxed">
                         {p.origin_sponsor}
                       </p>
+
+                      {(track.contactNumber || p.contact_number) && (
+                        <div className="mt-2 flex items-center justify-between gap-2 bg-emerald-50/70 border border-emerald-200/80 rounded-lg px-2.5 py-1.5">
+                          <div className="min-w-0 flex items-center gap-1.5">
+                            <Phone size={12} className="text-emerald-700 shrink-0" />
+                            <span className="block text-xs font-black text-slate-900 tracking-wide truncate">
+                              {track.contactNumber || p.contact_number}
+                            </span>
+                          </div>
+                          <a
+                            href={`tel:${formatTelHref(track.contactNumber || p.contact_number || '')}`}
+                            title={`Call ${track.contactNumber || p.contact_number}`}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-black shadow-2xs transition active:scale-95 shrink-0"
+                          >
+                            <PhoneCall size={12} />
+                            <span>Call</span>
+                          </a>
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -1339,8 +1513,45 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                       <td className="py-3 px-4 font-malayalam font-bold text-emerald-800 min-w-[200px]">
                         {p.display_sponsor}
                       </td>
-                      <td className="py-3 px-4 font-malayalam text-slate-600 text-xs min-w-[180px] max-w-xs truncate" title={p.origin_sponsor}>
-                        {p.origin_sponsor}
+                      <td className="py-3 px-4 font-malayalam text-slate-600 text-xs min-w-[210px] max-w-xs">
+                        <div className="truncate" title={p.origin_sponsor}>
+                          {p.origin_sponsor}
+                        </div>
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 font-sans">
+                          {(track.contactNumber || p.contact_number) ? (
+                            <>
+                              <span className="inline-flex items-center gap-1 text-[11px] font-black text-slate-800 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
+                                <Phone size={10} className="text-emerald-700 shrink-0" />
+                                {track.contactNumber || p.contact_number}
+                              </span>
+                              <a
+                                href={`tel:${formatTelHref(track.contactNumber || p.contact_number || '')}`}
+                                title={`Call ${track.contactNumber || p.contact_number}`}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-[10px] font-black transition active:scale-95"
+                              >
+                                <PhoneCall size={11} />
+                                <span>Call</span>
+                              </a>
+                              <button
+                                type="button"
+                                onClick={() => openContactPickerModal(p)}
+                                title="Change Contact"
+                                className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 rounded-md text-[10px] font-bold cursor-pointer"
+                              >
+                                <Contact size={11} />
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => openContactPickerModal(p)}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-md text-[10px] font-bold transition cursor-pointer"
+                            >
+                              <Contact size={11} />
+                              <span>Contact Picker</span>
+                            </button>
+                          )}
+                        </div>
                       </td>
                       <td className="py-3 px-4 text-center whitespace-nowrap">
                         <div className="inline-flex flex-col items-center gap-1.5">
@@ -1383,9 +1594,9 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
       )}
 
       {/* Category Summary Modal / Drawer */}
-      {showCategoryDrawer && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 animate-in fade-in-50 duration-200">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl max-h-[85vh] flex flex-col">
+      {showCategoryDrawer && typeof document !== 'undefined' && createPortal(
+        <div className="fixed inset-0 bg-black/50 z-[100] flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl max-h-[85vh] flex flex-col my-auto">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2">
                 <Filter size={18} className="text-emerald-700" />
@@ -1440,13 +1651,14 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Confirmation Reset Modal */}
-      {showConfirmReset && (
-        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
+      {showConfirmReset && typeof document !== 'undefined' && createPortal(
+        <div className="fixed inset-0 bg-black/60 z-[100] flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl my-auto">
             <div className="flex items-center gap-3 text-rose-600">
               <div className="w-10 h-10 bg-rose-100 rounded-full flex items-center justify-center shrink-0">
                 <AlertTriangle size={20} />
@@ -1471,7 +1683,142 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
+      )}
+
+      {/* Contact Picker Form Modal (matching attached Contact Picker HTML) */}
+      {contactModalPrize && typeof document !== 'undefined' && createPortal(
+        <div
+          className="fixed inset-0 bg-black/60 z-[100] flex items-center justify-center p-4 overflow-y-auto"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setContactModalPrize(null);
+          }}
+        >
+          <div className="bg-white rounded-2xl shadow-2xl p-5 sm:p-6 border border-slate-200 w-full max-w-md space-y-3 my-auto max-h-[92vh] overflow-y-auto">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <span className="inline-block text-[10px] font-black uppercase px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 mb-1">
+                  {contactModalPrize.prize_no} • {contactModalPrize.prize_item}
+                </span>
+                <h2 className="text-xl font-bold text-slate-800">Add Contact Number</h2>
+                <p className="text-sm text-slate-500">Android phone book-il ninnum number edukkuka</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setContactModalPrize(null)}
+                className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg cursor-pointer shrink-0"
+                aria-label="Close contact picker"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                Original Sponsor Details
+              </span>
+              <p className="font-malayalam text-xs text-slate-700 font-semibold mt-0.5 leading-relaxed">
+                {contactModalPrize.origin_sponsor}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={handlePickFromPhoneContacts}
+              disabled={isPickingContact}
+              className="w-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-medium py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 transition active:scale-99 cursor-pointer"
+            >
+              <Contact size={17} />
+              <span>{isPickingContact ? 'Opening Phone Contacts...' : 'Pick from Phone Contacts'}</span>
+            </button>
+
+            {!pickerSupported && (
+              <div className="text-xs bg-amber-50 text-amber-800 border border-amber-200 rounded-lg p-2.5 leading-relaxed">
+                {pickerInIframe
+                  ? 'Embedded preview frame-il phone book picker block cheyyappedum. Android Chrome-il direct HTTPS link vazhi open cheyyuka (allenkil thaazhe number type cheythu Save cheyyam).'
+                  : 'Desktop / HTTP / unsupported browser aanenkil phone book picker open aakilla. Android Chrome-il HTTPS link vazhi open cheyyuka.'}
+              </div>
+            )}
+
+            {pickerMsg && (
+              <div className="text-xs bg-slate-100 text-slate-700 rounded-lg p-2.5 font-medium">
+                {pickerMsg}
+              </div>
+            )}
+
+            {pickerMultiPhones.length > 1 && (
+              <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 space-y-1.5">
+                <p className="text-[11px] font-bold text-emerald-900">Select phone number to add:</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {pickerMultiPhones.map((num, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => void savePhoneNumberForPrize(contactModalPrize, num)}
+                      className={cn(
+                        "px-3 py-1.5 rounded-lg text-xs font-black border cursor-pointer transition",
+                        pickerPhone === num
+                          ? "bg-emerald-600 text-white border-emerald-600"
+                          : "bg-white text-slate-800 border-emerald-200 hover:bg-emerald-100"
+                      )}
+                    >
+                      {num}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <form onSubmit={handleSaveSponsorContact} className="space-y-3 pt-1">
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">Phone Number</label>
+                <div className="flex items-center gap-2">
+                  <div className="relative flex-1">
+                    <Phone size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type="tel"
+                      value={pickerPhone}
+                      onChange={(e) => setPickerPhone(e.target.value)}
+                      placeholder="10-digit Mobile Number"
+                      required
+                      className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    />
+                  </div>
+                  {pickerPhone.trim() && (
+                    <a
+                      href={`tel:${formatTelHref(pickerPhone)}`}
+                      title={`Call ${pickerPhone}`}
+                      className="p-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl transition shrink-0"
+                    >
+                      <PhoneCall size={16} />
+                    </a>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 pt-1">
+                <button
+                  type="submit"
+                  className="flex-1 bg-slate-900 hover:bg-slate-800 text-white font-medium py-2.5 px-4 rounded-xl transition cursor-pointer"
+                >
+                  Save Number
+                </button>
+                {(prizeTracking[contactModalPrize.prize_no]?.contactNumber || contactModalPrize.contact_number) && (
+                  <button
+                    type="button"
+                    onClick={handleClearSponsorContact}
+                    className="px-3.5 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs rounded-xl transition cursor-pointer"
+                    title="Remove saved contact number"
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                )}
+              </div>
+            </form>
+          </div>
+        </div>,
+        document.body
       )}
     </div>
   );
