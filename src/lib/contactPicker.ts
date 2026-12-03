@@ -24,12 +24,17 @@ export type PickPhoneContactResult =
   | { status: 'unsupported'; message: string; inIframe?: boolean }
   | { status: 'permission_denied'; message: string };
 
+const INVISIBLE_PHONE_CHARS_REGEX = /[\u200B-\u200F\u202A-\u202E\u2066-\u2069\u00A0]/g;
+
 /**
  * Formats raw phone numbers using Indian mobile formatting rules
- * (strips spaces, dashes, parentheses, +91, leading 91 on 12 digits, leading 0 on 11 digits).
+ * (strips invisible directional characters, spaces, dashes, parentheses, +91, leading 91 on 12 digits, leading 0 on 11 digits).
  */
 export function formatIndianPhone(rawNumber: string): string {
-  let cleaned = String(rawNumber || '').replace(/[\s\-()]/g, '');
+  let cleaned = String(rawNumber || '')
+    .replace(INVISIBLE_PHONE_CHARS_REGEX, '')
+    .replace(/[\s\-().]/g, '');
+
   if (cleaned.startsWith('+91')) {
     cleaned = cleaned.slice(3);
   } else if (cleaned.startsWith('91') && cleaned.length === 12) {
@@ -37,14 +42,16 @@ export function formatIndianPhone(rawNumber: string): string {
   } else if (cleaned.startsWith('0') && cleaned.length === 11) {
     cleaned = cleaned.slice(1);
   }
-  return cleaned;
+  return cleaned.trim();
 }
 
 /**
  * Normalizes a phone string into a dialable `tel:` link value.
  */
 export function formatTelHref(rawNumber: string): string {
-  const trimmed = String(rawNumber || '').trim();
+  const trimmed = String(rawNumber || '')
+    .replace(INVISIBLE_PHONE_CHARS_REGEX, '')
+    .trim();
   const stripped = trimmed.replace(/[^+\d]/g, '');
   return stripped || trimmed;
 }
@@ -69,7 +76,11 @@ export function isWebContactPickerSupported(): boolean {
   if (typeof navigator === 'undefined') return false;
   const navAny = navigator as Navigator & {
     contacts?: {
-      select?: (properties: string[], options?: { multiple?: boolean }) => Promise<Array<{ name?: string[]; tel?: unknown[] }>>;
+      select?: (
+        properties: string[],
+        options?: { multiple?: boolean }
+      ) => Promise<Array<{ name?: string[]; tel?: unknown }>>;
+      getProperties?: () => Promise<string[]>;
     };
   };
   return Boolean(navAny.contacts && typeof navAny.contacts.select === 'function');
@@ -79,31 +90,99 @@ export function isAnyContactPickerSupported(): boolean {
   return isNativeCapacitorApp() || (isWebContactPickerSupported() && !isRunningInIframe());
 }
 
-function extractPhoneStrings(telList: unknown): string[] {
-  if (!Array.isArray(telList)) return [];
-  const extracted = telList
-    .map((entry) => {
-      const raw =
-        typeof entry === 'string'
-          ? entry
-          : entry && typeof entry === 'object'
-            ? String(
-                (entry as Record<string, unknown>).number ||
-                  (entry as Record<string, unknown>).value ||
-                  (entry as Record<string, unknown>).tel ||
-                  ''
-              )
-            : '';
-      const formatted = formatIndianPhone(raw);
-      return formatted || raw.trim();
-    })
-    .filter(Boolean);
+function normalizeSingleTelEntry(entry: unknown): string {
+  const raw =
+    typeof entry === 'string'
+      ? entry
+      : entry && typeof entry === 'object'
+        ? String(
+            (entry as Record<string, unknown>).number ||
+              (entry as Record<string, unknown>).value ||
+              (entry as Record<string, unknown>).tel ||
+              (entry as Record<string, unknown>).phone ||
+              ''
+          )
+        : '';
+  const cleanedRaw = raw.replace(INVISIBLE_PHONE_CHARS_REGEX, '').trim();
+  const formatted = formatIndianPhone(cleanedRaw);
+  return formatted || cleanedRaw;
+}
+
+function extractPhoneStrings(telField: unknown): string[] {
+  if (!telField) return [];
+  const entries = Array.isArray(telField) ? telField : [telField];
+  const extracted = entries.map(normalizeSingleTelEntry).filter(Boolean);
   return Array.from(new Set(extracted));
 }
 
 /**
+ * Guards Contacts.pickContact against Capacitor Android's missing RESULT_CANCELED callback
+ * so the UI never freezes if the user presses Back in the native Android contact picker.
+ */
+async function pickNativeContactWithCancelGuard() {
+  return await new Promise<Awaited<ReturnType<typeof Contacts.pickContact>> | null>((resolve, reject) => {
+    let settled = false;
+    let resumeTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const cleanup = () => {
+      if (resumeTimer) {
+        clearTimeout(resumeTimer);
+        resumeTimer = null;
+      }
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('focus', handleReturnToApp);
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+      }
+    };
+
+    const handleReturnToApp = () => {
+      if (settled) return;
+      if (resumeTimer) clearTimeout(resumeTimer);
+      resumeTimer = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          cleanup();
+          resolve(null);
+        }
+      }, 1500);
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        handleReturnToApp();
+      }
+    };
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('focus', handleReturnToApp);
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+    }
+
+    Contacts.pickContact({
+      projection: {
+        name: true,
+        phones: true,
+      },
+    })
+      .then((res) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        resolve(res);
+      })
+      .catch((err) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        reject(err);
+      });
+  });
+}
+
+/**
  * Picks a single contact's phone number using Capacitor native Contacts plugin (Android/iOS app)
- * or the browser Contact Picker API (`navigator.contacts.select(['name', 'tel'], { multiple: false })`).
+ * or the browser Contact Picker API (`navigator.contacts.select`).
+ * Only phone numbers are returned (contact names are intentionally discarded).
  */
 export async function pickPhoneContact(): Promise<PickPhoneContactResult> {
   // 1. Native Capacitor Android/iOS app flow
@@ -120,25 +199,19 @@ export async function pickPhoneContact(): Promise<PickPhoneContactResult> {
         };
       }
 
-      const result = await Contacts.pickContact({
-        projection: {
-          name: false,
-          phones: true,
-        },
-      });
-
+      const result = await pickNativeContactWithCancelGuard();
       const contact = result?.contact;
       if (!contact) {
         return {
           status: 'cancelled',
-          message: 'Selection cancel aayi.',
+          message: 'Selection cancel aayi. Veendum try cheyyukayo Phone Contacts list-il ninnum search cheyyukayo cheyyam.',
         };
       }
 
       const rawPhones = (contact.phones || [])
         .map((p) => {
-          const raw = String(p.number || '');
-          return formatIndianPhone(raw) || raw.trim();
+          const raw = String(p?.number || '').replace(INVISIBLE_PHONE_CHARS_REGEX, '').trim();
+          return formatIndianPhone(raw) || raw;
         })
         .filter(Boolean);
 
@@ -150,9 +223,10 @@ export async function pickPhoneContact(): Promise<PickPhoneContactResult> {
           phone: uniquePhones[0] || '',
           allPhones: uniquePhones,
         },
-        message: uniquePhones.length > 0
-          ? 'Contact number add cheythu!'
-          : 'Ee contact-il phone number illa. Thaazhe number type cheyyuka.',
+        message:
+          uniquePhones.length > 0
+            ? 'Contact number add cheythu!'
+            : 'Ee contact-il phone number illa. Thaazhe number type cheyyuka.',
       };
     } catch (err: any) {
       const msg = String(err?.message || err || '').toLowerCase();
@@ -169,34 +243,55 @@ export async function pickPhoneContact(): Promise<PickPhoneContactResult> {
     }
   }
 
-  // 2. Web Contact Picker API flow (Android Chrome + HTTPS top-level browsing context)
+  // 2. Web Contact Picker API flow (Android Chrome + HTTPS)
   if (!isWebContactPickerSupported()) {
     return {
       status: 'unsupported',
       inIframe: isRunningInIframe(),
-      message: 'Ee browser/link-il direct Phone Book Picker support illa. Google Contacts use cheyyukayo thaazhe number type cheyyukayo cheyyam.',
+      message:
+        'Ee browser-il direct Phone Book Picker support illa. Google Contacts button vazhi pick cheyyukayo thaazhe number type cheyyukayo cheyyam.',
     };
   }
 
-  if (isRunningInIframe()) {
-    return {
-      status: 'unsupported',
-      inIframe: true,
-      message:
-        'Embedded preview frame-il Phone Book Picker block aakum. Thaazhe ulla Google Contacts button vazhi contacts edukkam, allenkil direct Android Chrome link open cheyyuka.',
+  const navAny = navigator as Navigator & {
+    contacts: {
+      select: (
+        properties: string[],
+        options?: { multiple?: boolean }
+      ) => Promise<Array<{ name?: string[]; tel?: unknown }>>;
+      getProperties?: () => Promise<string[]>;
     };
-  }
+  };
 
   try {
-    const navAny = navigator as Navigator & {
-      contacts: {
-        select: (
-          properties: string[],
-          options?: { multiple?: boolean }
-        ) => Promise<Array<{ name?: string[]; tel?: unknown[] }>>;
-      };
-    };
-    const results = await navAny.contacts.select(['name', 'tel'], { multiple: false });
+    let propsToRequest: string[] = ['tel'];
+    if (typeof navAny.contacts.getProperties === 'function') {
+      try {
+        const available = await navAny.contacts.getProperties();
+        if (Array.isArray(available) && available.includes('tel')) {
+          propsToRequest = ['tel'];
+        } else if (Array.isArray(available) && available.length > 0) {
+          propsToRequest = available.includes('name') ? ['name', 'tel'] : available;
+        }
+      } catch {
+        propsToRequest = ['tel'];
+      }
+    }
+
+    let results = await navAny.contacts.select(propsToRequest, { multiple: false });
+
+    // Fallback to ['name', 'tel'] if ['tel'] returned a contact without tel (some browser builds)
+    if ((!results || results.length === 0 || extractPhoneStrings(results[0]?.tel).length === 0) && propsToRequest.length === 1) {
+      try {
+        const retry = await navAny.contacts.select(['name', 'tel'], { multiple: false });
+        if (retry && retry.length > 0) {
+          results = retry;
+        }
+      } catch {
+        // Ignore fallback failure if user cancelled second prompt
+      }
+    }
+
     if (results && results.length > 0) {
       const item = results[0];
       const uniquePhones = extractPhoneStrings(item?.tel);
@@ -207,9 +302,10 @@ export async function pickPhoneContact(): Promise<PickPhoneContactResult> {
           phone: uniquePhones[0] || '',
           allPhones: uniquePhones,
         },
-        message: uniquePhones.length > 0
-          ? 'Contact number add cheythu!'
-          : 'Ee contact-il phone number illa. Thaazhe number type cheyyuka.',
+        message:
+          uniquePhones.length > 0
+            ? 'Contact number add cheythu!'
+            : 'Ee contact-il phone number kandilla. Thaazhe number type cheyyuka.',
       };
     }
 
@@ -219,16 +315,90 @@ export async function pickPhoneContact(): Promise<PickPhoneContactResult> {
     };
   } catch (err: any) {
     const errName = String(err?.name || '');
-    if (errName === 'SecurityError' || errName === 'InvalidStateError') {
+    const errMsg = String(err?.message || '').toLowerCase();
+    if (
+      errName === 'SecurityError' ||
+      errName === 'InvalidStateError' ||
+      errName === 'NotAllowedError' ||
+      errMsg.includes('iframe') ||
+      errMsg.includes('top-level')
+    ) {
       return {
         status: 'unsupported',
         inIframe: isRunningInIframe(),
-        message: 'Ee link-il Phone Book Picker block aanu. Google Contacts button vazhi contact edukkam.',
+        message: isRunningInIframe()
+          ? 'Embedded preview frame-il Phone Book Picker browser block cheyyunnu. Thaazhe ulla "Open in Chrome" button-il tap cheythoo Google Contacts vazhiyoo contact edukkuka.'
+          : 'Ee browser-il Phone Book Picker block aanu. Google Contacts button vazhi contact edukkam.',
       };
     }
     return {
       status: 'cancelled',
       message: 'Selection cancel aayi allenkil permission labichilla.',
+    };
+  }
+}
+
+/**
+ * Fetches all phone contacts natively on Capacitor Android/iOS (uses READ_CONTACTS permission)
+ * for direct searchable selection inside the modal.
+ */
+export async function fetchNativeDeviceContacts(): Promise<{
+  contacts: SelectableContactItem[];
+  error?: string;
+}> {
+  if (!isNativeCapacitorApp()) {
+    return { contacts: [], error: 'Native app only' };
+  }
+
+  try {
+    let perm = await Contacts.checkPermissions();
+    if (perm.contacts !== 'granted' && perm.contacts !== 'limited') {
+      perm = await Contacts.requestPermissions();
+    }
+    if (perm.contacts !== 'granted' && perm.contacts !== 'limited') {
+      return {
+        contacts: [],
+        error: 'Phone Contacts permission labichilla. App Settings-il Contacts permission allow cheyyuka.',
+      };
+    }
+
+    const res = await Contacts.getContacts({
+      projection: {
+        name: true,
+        phones: true,
+      },
+    });
+
+    const mapped: SelectableContactItem[] = [];
+    (res?.contacts || []).forEach((person, idx) => {
+      const phonesRaw = (person.phones || [])
+        .map((p) => {
+          const raw = String(p?.number || '').replace(INVISIBLE_PHONE_CHARS_REGEX, '').trim();
+          return formatIndianPhone(raw) || raw;
+        })
+        .filter(Boolean);
+
+      const phones = Array.from(new Set(phonesRaw));
+      if (phones.length === 0) return;
+
+      const displayName =
+        person.name?.display ||
+        [person.name?.given, person.name?.family].filter(Boolean).join(' ') ||
+        phones[0];
+
+      mapped.push({
+        id: String(person.contactId || `native-${idx}`),
+        name: String(displayName).trim(),
+        phones,
+      });
+    });
+
+    mapped.sort((a, b) => a.name.localeCompare(b.name));
+    return { contacts: mapped };
+  } catch (err: any) {
+    return {
+      contacts: [],
+      error: err?.message || 'Phone contacts load cheyyan kazhinjilla.',
     };
   }
 }
@@ -307,8 +477,10 @@ export async function fetchGoogleContacts(accessToken: string): Promise<{
       const phonesRaw = Array.isArray(person?.phoneNumbers)
         ? person.phoneNumbers
             .map((p: any) => {
-              const raw = String(p?.value || p?.canonicalForm || '');
-              return formatIndianPhone(raw) || raw.trim();
+              const raw = String(p?.value || p?.canonicalForm || '')
+                .replace(INVISIBLE_PHONE_CHARS_REGEX, '')
+                .trim();
+              return formatIndianPhone(raw) || raw;
             })
             .filter(Boolean)
         : [];

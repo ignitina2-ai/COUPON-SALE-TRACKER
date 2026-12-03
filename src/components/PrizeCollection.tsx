@@ -54,9 +54,11 @@ import { sendNotification, broadcastBackgroundPush } from '@/lib/notifications';
 import {
   SelectableContactItem,
   fetchGoogleContacts,
+  fetchNativeDeviceContacts,
   formatIndianPhone,
   formatTelHref,
   isAnyContactPickerSupported,
+  isNativeCapacitorApp,
   isRunningInIframe,
   pickPhoneContact,
   requestGoogleContactsPermission,
@@ -134,9 +136,17 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
   const [pickerMultiPhones, setPickerMultiPhones] = useState<string[]>([]);
   const [pickerSupported, setPickerSupported] = useState<boolean>(false);
   const [pickerInIframe, setPickerInIframe] = useState<boolean>(false);
+  const [pickerIframeBlocked, setPickerIframeBlocked] = useState<boolean>(false);
   const [pickerMsg, setPickerMsg] = useState<string>('');
   const [isPickingContact, setIsPickingContact] = useState<boolean>(false);
   const [isSavingContact, setIsSavingContact] = useState<boolean>(false);
+
+  // Native Capacitor Phone Contacts List fallback state
+  const [isNativeApp, setIsNativeApp] = useState<boolean>(false);
+  const [nativeContacts, setNativeContacts] = useState<SelectableContactItem[]>([]);
+  const [nativeContactsSearch, setNativeContactsSearch] = useState<string>('');
+  const [showNativeContactsList, setShowNativeContactsList] = useState<boolean>(false);
+  const [isLoadingNativeContacts, setIsLoadingNativeContacts] = useState<boolean>(false);
 
   // Google Contacts Permission & Searchable List state
   const [googleContactsConnected, setGoogleContactsConnected] = useState<boolean>(() => Boolean(getCachedContactsToken()));
@@ -148,6 +158,8 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
   // Refs to prevent stale closure overwrites during async saves/snapshots
   const prizeTrackingRef = useRef<PrizeTrackingMap>({});
   const receivedAmountsRef = useRef<ReceivedAmountEntry[]>([]);
+  const contactModalPrizeRef = useRef<PrizeItem | null>(null);
+  const pendingContactEditsRef = useRef<Record<string, { value: string; ts: number }>>({});
 
   useEffect(() => {
     prizeTrackingRef.current = prizeTracking;
@@ -158,8 +170,13 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
   }, [receivedAmounts]);
 
   useEffect(() => {
+    contactModalPrizeRef.current = contactModalPrize;
+  }, [contactModalPrize]);
+
+  useEffect(() => {
     setPickerSupported(isAnyContactPickerSupported());
     setPickerInIframe(isRunningInIframe());
+    setIsNativeApp(isNativeCapacitorApp());
     setGoogleContactsConnected(Boolean(getCachedContactsToken()));
   }, []);
 
@@ -280,10 +297,26 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
         setCloudSyncStatus('synced');
         if (cloudData.tracking && Object.keys(cloudData.tracking).length > 0) {
           const localContacts = readLocalContactsMap();
+          const now = Date.now();
           const updatedMap: PrizeTrackingMap = {};
           INITIAL_PRIZES_DATA.forEach(p => {
             const cloudEntry = cloudData.tracking[p.prize_no];
             const baseEntry = cloudEntry || { status: 'PENDING' as const, amount: 0 };
+            const pendingEdit = pendingContactEditsRef.current[p.prize_no];
+
+            if (pendingEdit && now - pendingEdit.ts < 60000) {
+              if (cloudEntry && cloudEntry.contactNumber === pendingEdit.value) {
+                delete pendingContactEditsRef.current[p.prize_no];
+                updatedMap[p.prize_no] = baseEntry;
+              } else {
+                updatedMap[p.prize_no] = {
+                  ...baseEntry,
+                  contactNumber: pendingEdit.value,
+                };
+              }
+              return;
+            }
+
             // If cloud has a contactNumber field explicitly (including '' when cleared), keep cloud;
             // otherwise preserve locally saved backup contactNumber so offline/in-flight saves are never lost.
             if (cloudEntry && cloudEntry.contactNumber !== undefined) {
@@ -557,11 +590,12 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
 
   // Status Change Handler
   const handleStatusChange = (prizeNo: string, newStatus: 'PENDING' | 'SPONSOR' | 'TRUST') => {
-    const current = prizeTracking[prizeNo] || { status: 'PENDING', amount: 0 };
+    const latestMap = prizeTrackingRef.current;
+    const current = latestMap[prizeNo] || { status: 'PENDING', amount: 0 };
     if (current.status === newStatus) return;
 
     const updated = {
-      ...prizeTracking,
+      ...latestMap,
       [prizeNo]: {
         ...current,
         status: newStatus
@@ -597,11 +631,12 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
   const handleTrustCostChange = (prizeNo: string, costStr: string) => {
     const num = parseFloat(costStr);
     const validAmount = isNaN(num) || num < 0 ? 0 : num;
-    const current = prizeTracking[prizeNo] || { status: 'TRUST', amount: 0 };
+    const latestMap = prizeTrackingRef.current;
+    const current = latestMap[prizeNo] || { status: 'TRUST', amount: 0 };
     if (current.amount === validAmount) return;
 
     const updated = {
-      ...prizeTracking,
+      ...latestMap,
       [prizeNo]: {
         ...current,
         amount: validAmount
@@ -671,14 +706,19 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
   // Contact Picker Modal Handlers
   const openContactPickerModal = (prize: PrizeItem) => {
     const track = prizeTrackingRef.current[prize.prize_no] || prizeTracking[prize.prize_no];
+    contactModalPrizeRef.current = prize;
     setContactModalPrize(prize);
     setPickerPhone(track?.contactNumber || prize.contact_number || '');
     setPickerMultiPhones([]);
     setPickerMsg('');
+    setPickerIframeBlocked(false);
     setGoogleContactsSearch('');
     setShowGoogleContactsList(false);
+    setNativeContactsSearch('');
+    setShowNativeContactsList(false);
     setPickerSupported(isAnyContactPickerSupported());
     setPickerInIframe(isRunningInIframe());
+    setIsNativeApp(isNativeCapacitorApp());
     setGoogleContactsConnected(Boolean(getCachedContactsToken()));
   };
 
@@ -706,6 +746,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
         [prize.prize_no]: nextEntry,
       };
 
+      pendingContactEditsRef.current[prize.prize_no] = { value: formattedPhone, ts: Date.now() };
       writeLocalContactBackup(prize.prize_no, formattedPhone);
       prizeTrackingRef.current = updated;
       setPrizeTracking(updated);
@@ -715,6 +756,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
         console.error('Failed saving contact tracking to localStorage', e);
       }
 
+      contactModalPrizeRef.current = null;
       setContactModalPrize(null);
 
       const res = await saveSinglePrizeContactToFirestore(
@@ -731,8 +773,8 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
       setSyncToast({
         type: 'success',
         message: res.success
-          ? `${prize.prize_no}: ${formattedPhone} saved!`
-          : `${prize.prize_no}: ${formattedPhone} saved on device (Cloud sync pending).`,
+          ? `${prize.prize_no}: ${formattedPhone} added!`
+          : `${prize.prize_no}: ${formattedPhone} added on device (Cloud sync pending).`,
       });
       setTimeout(() => setSyncToast(null), 3500);
     } finally {
@@ -740,10 +782,43 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
     }
   };
 
+  const handleLoadNativeDeviceContacts = async () => {
+    setPickerMsg('');
+    setIsLoadingNativeContacts(true);
+    try {
+      const res = await fetchNativeDeviceContacts();
+      if (res.error) {
+        setPickerMsg(res.error);
+        return;
+      }
+      setNativeContacts(res.contacts);
+      setShowNativeContactsList(true);
+      if (res.contacts.length === 0) {
+        setPickerMsg('Phone-il contacts kandilla.');
+      }
+    } finally {
+      setIsLoadingNativeContacts(false);
+    }
+  };
+
+  const filteredNativeContacts = useMemo(() => {
+    const q = nativeContactsSearch.trim().toLowerCase();
+    if (!q) return nativeContacts.slice(0, 60);
+    return nativeContacts
+      .filter(
+        (c) =>
+          c.name.toLowerCase().includes(q) ||
+          c.phones.some((p) => p.toLowerCase().includes(q))
+      )
+      .slice(0, 60);
+  }, [nativeContacts, nativeContactsSearch]);
+
   const handlePickFromPhoneContacts = async () => {
-    if (!contactModalPrize) return;
+    const targetPrize = contactModalPrizeRef.current || contactModalPrize;
+    if (!targetPrize) return;
     setPickerMsg('');
     setPickerMultiPhones([]);
+    setPickerIframeBlocked(false);
     setIsPickingContact(true);
     try {
       const result = await pickPhoneContact();
@@ -751,7 +826,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
         if (result.contact.allPhones.length === 1) {
           const picked = result.contact.allPhones[0];
           setPickerPhone(picked);
-          await savePhoneNumberForPrize(contactModalPrize, picked);
+          await savePhoneNumberForPrize(targetPrize, picked);
           return;
         }
         if (result.contact.allPhones.length > 1) {
@@ -762,6 +837,9 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
         }
         setPickerMsg(result.message);
       } else {
+        if (result.status === 'unsupported' && result.inIframe) {
+          setPickerIframeBlocked(true);
+        }
         setPickerMsg(result.message);
       }
     } finally {
@@ -834,13 +912,15 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
 
   const handleSaveSponsorContact = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!contactModalPrize) return;
-    await savePhoneNumberForPrize(contactModalPrize, pickerPhone);
+    const targetPrize = contactModalPrizeRef.current || contactModalPrize;
+    if (!targetPrize) return;
+    await savePhoneNumberForPrize(targetPrize, pickerPhone);
   };
 
   const handleClearSponsorContact = async () => {
-    if (!contactModalPrize) return;
-    const savedPrizeNo = contactModalPrize.prize_no;
+    const targetPrize = contactModalPrizeRef.current || contactModalPrize;
+    if (!targetPrize) return;
+    const savedPrizeNo = targetPrize.prize_no;
     const latestMap = prizeTrackingRef.current;
     const current = latestMap[savedPrizeNo] || { status: 'PENDING' as const, amount: 0 };
     const nextEntry: PrizeTrackingInfo = {
@@ -853,6 +933,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
       [savedPrizeNo]: nextEntry,
     };
 
+    pendingContactEditsRef.current[savedPrizeNo] = { value: '', ts: Date.now() };
     writeLocalContactBackup(savedPrizeNo, '');
     prizeTrackingRef.current = updated;
     setPrizeTracking(updated);
@@ -860,6 +941,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
       localStorage.setItem(STORAGE_KEY_TRACKING, JSON.stringify(updated));
     } catch (e) {}
 
+    contactModalPrizeRef.current = null;
     setContactModalPrize(null);
     await saveSinglePrizeContactToFirestore(
       savedPrizeNo,
@@ -1140,7 +1222,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
       {/* Toast Notification */}
       {syncToast && typeof document !== 'undefined' && createPortal(
         <div className={cn(
-          "fixed bottom-6 right-6 z-[110] flex items-center gap-3 px-4 py-3 rounded-2xl shadow-xl border text-xs font-bold animate-in fade-in slide-in-from-bottom-2",
+          "fixed bottom-5 left-4 right-4 sm:left-auto sm:right-6 sm:max-w-sm z-[110] flex items-center gap-3 px-4 py-3 rounded-2xl shadow-xl border text-xs font-bold animate-in fade-in slide-in-from-bottom-2",
           syncToast.type === 'success' 
             ? "bg-emerald-50 text-emerald-900 border-emerald-300" 
             : "bg-rose-50 text-rose-900 border-rose-300"
@@ -1925,15 +2007,88 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
             </div>
 
             {/* 1. Native / Android Chrome Phone Contacts Picker */}
-            <button
-              type="button"
-              onClick={handlePickFromPhoneContacts}
-              disabled={isPickingContact}
-              className="w-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-medium py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 transition active:scale-99 cursor-pointer"
-            >
-              <Contact size={17} />
-              <span>{isPickingContact ? 'Opening Phone Contacts...' : 'Pick from Phone Contacts'}</span>
-            </button>
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={handlePickFromPhoneContacts}
+                disabled={isPickingContact}
+                className="w-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-medium py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 transition active:scale-99 cursor-pointer"
+              >
+                <Contact size={17} />
+                <span>{isPickingContact ? 'Opening Phone Contacts...' : 'Pick from Phone Contacts'}</span>
+              </button>
+
+              {isNativeApp && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (showNativeContactsList) {
+                      setShowNativeContactsList(false);
+                    } else {
+                      void handleLoadNativeDeviceContacts();
+                    }
+                  }}
+                  disabled={isLoadingNativeContacts}
+                  className="w-full bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold text-xs py-2 px-3 rounded-xl flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-60"
+                >
+                  <Search size={14} />
+                  <span>
+                    {isLoadingNativeContacts
+                      ? 'Loading Device Contacts...'
+                      : showNativeContactsList
+                        ? 'Hide Device Contacts List'
+                        : 'Search Phone Contacts List'}
+                  </span>
+                </button>
+              )}
+
+              {showNativeContactsList && (
+                <div className="bg-slate-50 border border-emerald-200 rounded-xl p-2.5 space-y-2">
+                  <div className="relative">
+                    <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type="text"
+                      value={nativeContactsSearch}
+                      onChange={(e) => setNativeContactsSearch(e.target.value)}
+                      placeholder="Search phone contacts by name or number..."
+                      className="w-full pl-8 pr-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    />
+                  </div>
+                  <div className="max-h-44 overflow-y-auto space-y-1.5 pr-0.5">
+                    {filteredNativeContacts.length === 0 ? (
+                      <p className="text-[11px] text-slate-500 text-center py-3">
+                        No matching phone contacts found.
+                      </p>
+                    ) : (
+                      filteredNativeContacts.map((item) => (
+                        <div
+                          key={item.id}
+                          className="bg-white border border-slate-200 rounded-lg p-2 flex flex-col gap-1.5"
+                        >
+                          <span className="text-[11px] font-bold text-slate-700 truncate">
+                            {item.name}
+                          </span>
+                          <div className="flex flex-wrap gap-1.5">
+                            {item.phones.map((phone, pIdx) => (
+                              <button
+                                key={pIdx}
+                                type="button"
+                                disabled={isSavingContact}
+                                onClick={() => void savePhoneNumberForPrize(contactModalPrize, phone)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-50 hover:bg-emerald-600 text-emerald-800 hover:text-white border border-emerald-200 rounded-md text-xs font-black transition cursor-pointer disabled:opacity-50"
+                              >
+                                <Phone size={11} />
+                                <span>{phone}</span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
 
             {/* 2. Google Contacts OAuth Permission & Searchable Contacts Picker */}
             <div className="space-y-2">
@@ -2038,11 +2193,26 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
               )}
             </div>
 
-            {!pickerSupported && !showGoogleContactsList && (
+            {((!pickerSupported && !showGoogleContactsList && !showNativeContactsList) || pickerIframeBlocked) && pickerInIframe && typeof window !== 'undefined' && (
+              <div className="text-xs bg-amber-50 text-amber-900 border border-amber-200 rounded-lg p-2.5 space-y-2 leading-relaxed">
+                <p>
+                  Embedded preview frame-il direct Phone Book Picker browser security block cheyyum. Google Contacts use cheyyukayo direct Chrome tab-il open cheyyukayo cheyyam:
+                </p>
+                <a
+                  href={window.location.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-[11px] font-bold transition"
+                >
+                  <ExternalLink size={12} />
+                  <span>Open in Chrome Tab (Phone Book Picker)</span>
+                </a>
+              </div>
+            )}
+
+            {!pickerSupported && !pickerInIframe && !showGoogleContactsList && !showNativeContactsList && (
               <div className="text-xs bg-amber-50 text-amber-800 border border-amber-200 rounded-lg p-2.5 leading-relaxed">
-                {pickerInIframe
-                  ? 'Embedded preview frame-il direct Phone Book Picker block cheyyappedum. Google Contacts use cheyyukayo Android Chrome-il direct link open cheyyukayo cheyyam.'
-                  : 'Ee browser-il direct Phone Book Picker support illa. Google Contacts vazhi pick cheyyukayo thaazhe number type cheythu Save cheyyukayo cheyyam.'}
+                Ee browser-il direct Phone Book Picker support illa. Google Contacts vazhi pick cheyyukayo thaazhe number type cheythu Save cheyyukayo cheyyam.
               </div>
             )}
 
