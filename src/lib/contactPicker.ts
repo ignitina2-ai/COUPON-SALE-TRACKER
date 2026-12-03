@@ -173,6 +173,8 @@ function normalizeSingleTelEntry(entry: unknown): string {
               (entry as Record<string, unknown>).value ||
               (entry as Record<string, unknown>).tel ||
               (entry as Record<string, unknown>).phone ||
+              (entry as Record<string, unknown>).phoneNumber ||
+              (entry as Record<string, unknown>).formattedNumber ||
               ''
           )
         : '';
@@ -190,7 +192,7 @@ function extractPhoneStrings(telField: unknown): string[] {
 
 /**
  * Guards Contacts.pickContact against Capacitor Android's missing RESULT_CANCELED callback
- * so the UI never freezes if the user presses Back in the native Android contact picker.
+ * so the UI never freezes if the user presses Back in the native Android Add contact.
  */
 async function pickNativeContactWithCancelGuard() {
   return await new Promise<Awaited<ReturnType<typeof Contacts.pickContact>> | null>((resolve, reject) => {
@@ -211,13 +213,14 @@ async function pickNativeContactWithCancelGuard() {
     const handleReturnToApp = () => {
       if (settled) return;
       if (resumeTimer) clearTimeout(resumeTimer);
+      // Allow up to 3500ms for slower devices querying large Android contact databases
       resumeTimer = setTimeout(() => {
         if (!settled) {
           settled = true;
           cleanup();
           resolve(null);
         }
-      }, 1500);
+      }, 3500);
     };
 
     const handleVisibilityChange = () => {
@@ -254,7 +257,7 @@ async function pickNativeContactWithCancelGuard() {
 
 /**
  * Picks a single contact's phone number using Capacitor native Contacts plugin (Android/iOS app)
- * or the browser Contact Picker API (`navigator.contacts.select`).
+ * or the browser Add Contact API (`navigator.contacts.select`).
  * Only phone numbers are returned (contact names are intentionally discarded).
  */
 export async function pickPhoneContact(): Promise<PickPhoneContactResult> {
@@ -281,9 +284,27 @@ export async function pickPhoneContact(): Promise<PickPhoneContactResult> {
         };
       }
 
-      const rawPhones = (contact.phones || [])
+      let phonesSource = contact.phones || [];
+      if (phonesSource.length === 0 && contact.contactId) {
+        try {
+          const full = await Contacts.getContact({
+            contactId: contact.contactId,
+            projection: { name: true, phones: true },
+          });
+          if (full?.contact?.phones?.length) {
+            phonesSource = full.contact.phones;
+          }
+        } catch {
+          // Ignore secondary lookup failure
+        }
+      }
+
+      const rawPhones = phonesSource
         .map((p) => {
-          const raw = String(p?.number || '').replace(INVISIBLE_PHONE_CHARS_REGEX, '').trim();
+          const pAny = p as unknown as Record<string, unknown>;
+          const raw = String(p?.number || pAny?.value || pAny?.phoneNumber || '')
+            .replace(INVISIBLE_PHONE_CHARS_REGEX, '')
+            .trim();
           return formatIndianPhone(raw) || raw;
         })
         .filter(Boolean);
@@ -337,27 +358,33 @@ export async function pickPhoneContact(): Promise<PickPhoneContactResult> {
   };
 
   try {
-    let propsToRequest: string[] = ['tel'];
+    // Request ['name', 'tel'] when available because some Android Chrome/OEM builds
+    // omit tel data when only ['tel'] is passed; contact names are always discarded below.
+    let propsToRequest: string[] = ['name', 'tel'];
     if (typeof navAny.contacts.getProperties === 'function') {
       try {
         const available = await navAny.contacts.getProperties();
-        if (Array.isArray(available) && available.includes('tel')) {
-          propsToRequest = ['tel'];
-        } else if (Array.isArray(available) && available.length > 0) {
-          propsToRequest = available.includes('name') ? ['name', 'tel'] : available;
+        if (Array.isArray(available) && available.length > 0) {
+          if (available.includes('tel') && available.includes('name')) {
+            propsToRequest = ['name', 'tel'];
+          } else if (available.includes('tel')) {
+            propsToRequest = ['tel'];
+          } else {
+            propsToRequest = available;
+          }
         }
       } catch {
-        propsToRequest = ['tel'];
+        propsToRequest = ['name', 'tel'];
       }
     }
 
     let results = await navAny.contacts.select(propsToRequest, { multiple: false });
 
-    // Fallback to ['name', 'tel'] if ['tel'] returned a contact without tel (some browser builds)
-    if ((!results || results.length === 0 || extractPhoneStrings(results[0]?.tel).length === 0) && propsToRequest.length === 1) {
+    // Fallback retry with ['tel'] alone if ['name', 'tel'] returned empty tel
+    if ((!results || results.length === 0 || extractPhoneStrings(results[0]?.tel).length === 0) && propsToRequest.length > 1 && propsToRequest.includes('tel')) {
       try {
-        const retry = await navAny.contacts.select(['name', 'tel'], { multiple: false });
-        if (retry && retry.length > 0) {
+        const retry = await navAny.contacts.select(['tel'], { multiple: false });
+        if (retry && retry.length > 0 && extractPhoneStrings(retry[0]?.tel).length > 0) {
           results = retry;
         }
       } catch {

@@ -392,14 +392,65 @@ const TransactionList: React.FC<TransactionListProps> = ({
     setIsImporting(false);
   };
 
+  const matchesBookNumberSearch = (bookStr: string | undefined, rawTerm: string): boolean => {
+    if (!bookStr) return false;
+    const lowerBook = bookStr.toLowerCase();
+    if (lowerBook.includes(rawTerm)) return true;
+
+    const normalizedTerm = rawTerm.replace(/^(?:books?|b)\s*[-:#]?\s*/i, '').trim();
+    if (normalizedTerm && lowerBook.replace(/^(?:books?|b)\s*[-:#]?\s*/gi, '').includes(normalizedTerm)) {
+      return true;
+    }
+
+    // If user searches a specific numeric book number (e.g. "25"), also match ranges like "1-70" or "20 to 30"
+    if (/^\d+$/.test(normalizedTerm)) {
+      const searchNum = parseInt(normalizedTerm, 10);
+      const clean = lowerBook.split('=')[0].replace(/^(?:books?|b)\s*[:#]?\s*/i, '');
+      const parts = clean.split(/[,;&]|\band\b/i);
+      for (const rawPart of parts) {
+        const part = rawPart.trim();
+        const rangeMatch = part.match(/^(\d+)\s*(?:[-–—]|to)\s*(\d+)$/i);
+        if (rangeMatch) {
+          const start = parseInt(rangeMatch[1], 10);
+          const end = parseInt(rangeMatch[2], 10);
+          if (!isNaN(start) && !isNaN(end) && searchNum >= start && searchNum <= end) {
+            return true;
+          }
+        }
+        const singleMatch = part.match(/^b?-?(\d+)$/i);
+        if (singleMatch && parseInt(singleMatch[1], 10) === searchNum) {
+          return true;
+        }
+      }
+    }
+
+    return false;
+  };
+
   const filteredTransactions = (transactions || [])
     .filter(t => {
+      const term = searchTerm.trim().toLowerCase();
+      const date = t.date || '';
+      const dateMatches = dateFilter === '' || date.startsWith(dateFilter);
+      if (!dateMatches) return false;
+      if (!term) return true;
+
       const name = (t.name || '').toLowerCase();
       const area = (t.area || '').toLowerCase();
-      const date = t.date || '';
-      const term = searchTerm.toLowerCase();
-      return (name.includes(term) || area.includes(term)) &&
-             (dateFilter === '' || date.startsWith(dateFilter));
+      const phone = (t.phone || (t as any).mobile || '').toLowerCase();
+      const couponNo = (t.couponNumber || '').toLowerCase();
+      const computedCouponRange = calculateCouponRangeFromBookString(t.bookNumber).toLowerCase();
+      const payment = (t.paymentMethod || '').toLowerCase();
+
+      return (
+        name.includes(term) ||
+        area.includes(term) ||
+        phone.includes(term) ||
+        couponNo.includes(term) ||
+        computedCouponRange.includes(term) ||
+        payment.includes(term) ||
+        matchesBookNumberSearch(t.bookNumber, term)
+      );
     })
     .sort((a, b) => {
       const dateA = a.date ? new Date(a.date).getTime() : 0;
@@ -811,7 +862,7 @@ const TransactionList: React.FC<TransactionListProps> = ({
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
           <input 
             type="text"
-            placeholder="Search..."
+            placeholder="Search Name, Book No, Coupon No, Phone, Place..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg md:rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all text-xs md:text-sm"

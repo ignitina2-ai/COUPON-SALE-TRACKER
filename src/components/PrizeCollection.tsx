@@ -35,8 +35,7 @@ import {
   Contact
 } from 'lucide-react';
 import { INITIAL_PRIZES_DATA, PrizeItem, PrizeTrackingInfo, PrizeTrackingMap, ReceivedAmountEntry } from '@/data/prizesData';
-import { jsPDF } from 'jspdf';
-import autoTable from 'jspdf-autotable';
+import { exportPrizeCollectionPDF } from '@/lib/prizePdfExport';
 import { cn } from '@/lib/utils';
 import { 
   savePrizeStateToFirestore, 
@@ -133,7 +132,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
   const [newReceivedAmount, setNewReceivedAmount] = useState('');
   const [cloudSyncStatus, setCloudSyncStatus] = useState<'connecting' | 'synced' | 'error'>('connecting');
 
-  // Contact Picker Modal state (phone number only)
+  // Add Contact Modal state (phone number only)
   const [contactModalPrize, setContactModalPrize] = useState<PrizeItem | null>(null);
   const [pickerPhone, setPickerPhone] = useState('');
   const [pickerMultiPhones, setPickerMultiPhones] = useState<string[]>([]);
@@ -164,6 +163,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
   const receivedAmountsRef = useRef<ReceivedAmountEntry[]>([]);
   const contactModalPrizeRef = useRef<PrizeItem | null>(null);
   const pendingContactEditsRef = useRef<Record<string, { value: string; ts: number }>>({});
+  const phoneInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     prizeTrackingRef.current = prizeTracking;
@@ -714,7 +714,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
     }
   };
 
-  // Contact Picker Modal Handlers
+  // Add Contact Modal Handlers
   const openContactPickerModal = (prize: PrizeItem) => {
     const track = prizeTrackingRef.current[prize.prize_no] || prizeTracking[prize.prize_no];
     const nativeFlag = isNativeCapacitorApp();
@@ -860,6 +860,32 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
       .slice(0, 60);
   }, [nativeContacts, nativeContactsSearch]);
 
+  const applyPickedPhoneAndSave = async (targetPrize: PrizeItem, rawPhone: string) => {
+    const cleaned = String(rawPhone || '').trim();
+    const formatted = formatIndianPhone(cleaned) || cleaned;
+    if (!formatted) {
+      setPickerMsg('Ee contact-il phone number kandilla. Thaazhe Phone Number box-il type cheyyuka.');
+      phoneInputRef.current?.focus();
+      return;
+    }
+
+    // 1. Visibly display the picked phone number inside the Phone Number input first
+    setPickerPhone(formatted);
+    setPickerMultiPhones([]);
+    setShowNativeContactsList(false);
+    setShowGoogleContactsList(false);
+    setPickerMsg(`Number "${formatted}" Phone Number box-il add cheythu. Saving...`);
+
+    setTimeout(() => {
+      phoneInputRef.current?.focus();
+      phoneInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }, 30);
+
+    // 2. Brief pause so user sees the number populate in the input before auto-saving
+    await new Promise((resolve) => setTimeout(resolve, 450));
+    await savePhoneNumberForPrize(targetPrize, formatted);
+  };
+
   const handlePickFromPhoneContacts = async () => {
     const targetPrize = contactModalPrizeRef.current || contactModalPrize;
     if (!targetPrize) return;
@@ -874,18 +900,18 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
       }
       if (result.status === 'picked') {
         if (result.contact.allPhones.length === 1) {
-          const picked = result.contact.allPhones[0];
-          setPickerPhone(picked);
-          await savePhoneNumberForPrize(targetPrize, picked);
+          await applyPickedPhoneAndSave(targetPrize, result.contact.allPhones[0]);
           return;
         }
         if (result.contact.allPhones.length > 1) {
           setPickerPhone(result.contact.allPhones[0]);
           setPickerMultiPhones(result.contact.allPhones);
-          setPickerMsg('Multiple numbers found. Touch a number below to add:');
+          setPickerMsg('Multiple numbers found. First number input-il ittu — save cheyyuka allenkil mattoru number select cheyyuka:');
+          setTimeout(() => phoneInputRef.current?.focus(), 40);
           return;
         }
         setPickerMsg(result.message);
+        setTimeout(() => phoneInputRef.current?.focus(), 40);
       } else {
         if (result.status === 'unsupported' && result.inIframe) {
           setPickerIframeBlocked(true);
@@ -1215,75 +1241,24 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
     });
   };
 
-  // Export PDF Report
-  const handleExportPDF = (type: 'all' | 'collected' | 'pending') => {
-    const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-    let title = "St. Casimir Lucky Draw 2026 — Full Prizes Report (111 Records)";
-    let list = prizes;
-
-    if (type === 'collected') {
-      title = "St. Casimir Lucky Draw 2026 — Collected Items Report";
-      list = prizes.filter(p => {
-        const s = prizeTracking[p.prize_no]?.status;
-        return s === 'SPONSOR' || s === 'TRUST';
+  // Export PDF Report (Malayalam font shaping + Contact Number column)
+  const handleExportPDF = async (type: 'all' | 'collected' | 'pending') => {
+    try {
+      await exportPrizeCollectionPDF({
+        type,
+        prizes,
+        prizeTracking,
+        receivedAmounts,
+        stats,
       });
-    } else if (type === 'pending') {
-      title = "St. Casimir Lucky Draw 2026 — Pending Items Report";
-      list = prizes.filter(p => {
-        const s = prizeTracking[p.prize_no]?.status || 'PENDING';
-        return s === 'PENDING';
+    } catch (err: any) {
+      console.error('Failed exporting prize PDF:', err);
+      setSyncToast({
+        type: 'error',
+        message: 'PDF export failed: ' + (err?.message || 'Unknown error'),
       });
+      setTimeout(() => setSyncToast(null), 3500);
     }
-
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(14);
-    doc.setTextColor(27, 94, 32);
-    doc.text("ST. CASIMIR CHARITABLE TRUST, KADAVOOR", 14, 15);
-
-    doc.setFontSize(9);
-    doc.setFont("helvetica", "normal");
-    doc.setTextColor(75, 85, 99);
-    doc.text("Kollam, Kerala • Lucky Draw 2026 Prize Management", 14, 21);
-
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(11);
-    doc.setTextColor(15, 23, 42);
-    doc.text(title, 14, 28);
-
-    doc.setFontSize(8);
-    doc.setFont("helvetica", "normal");
-    doc.setTextColor(100, 116, 139);
-    doc.text(`Generated: ${new Date().toLocaleString('en-IN')} | Total: ${stats.total} | Collected: ${stats.collectedCount} (${stats.percentCollected}%) | Trust Cost: Rs. ${stats.trustTotalAmount.toLocaleString('en-IN')}`, 14, 34);
-
-    const tableRows = list.map(p => {
-      const track = prizeTracking[p.prize_no] || { status: 'PENDING', amount: 0 };
-      let statusText = 'Pending';
-      if (track.status === 'SPONSOR') statusText = 'Own / Sponsor';
-      if (track.status === 'TRUST') statusText = `Trust Purchase (Rs. ${(track.amount || 0).toLocaleString('en-IN')})`;
-
-      return [
-        p.prize_no,
-        p.prize_item,
-        p.display_sponsor,
-        statusText
-      ];
-    });
-
-    autoTable(doc, {
-      head: [['Prize No.', 'Prize Item', 'Display Sponsor', 'Status']],
-      body: tableRows,
-      startY: 38,
-      styles: { fontSize: 8, cellPadding: 2.5 },
-      headStyles: { fillColor: [27, 94, 32], textColor: [255, 255, 255], fontStyle: 'bold' },
-      columnStyles: {
-        0: { cellWidth: 26, fontStyle: 'bold' },
-        1: { cellWidth: 46, fontStyle: 'bold' },
-        2: { cellWidth: 70 },
-        3: { cellWidth: 42, fontStyle: 'bold' }
-      }
-    });
-
-    doc.save(`StCasimir_LuckyDraw_PrizeReport_${type}_${new Date().toISOString().slice(0, 10)}.pdf`);
   };
 
   return (
@@ -1761,10 +1736,10 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                           type="button"
                           onClick={() => openContactPickerModal(p)}
                           className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition cursor-pointer shrink-0"
-                          title="Pick from Phone Contacts / Add Contact Number"
+                          title="Add Contact Number"
                         >
                           <Contact size={11} />
-                          <span>{(track.contactNumber || p.contact_number) ? 'Edit Contact' : 'Contact Picker'}</span>
+                          <span>{(track.contactNumber || p.contact_number) ? 'Edit Contact' : 'Add Contact'}</span>
                         </button>
                       </div>
                       <p className="font-malayalam text-slate-600 text-[11px] leading-relaxed">
@@ -1900,7 +1875,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                               className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-md text-[10px] font-bold transition cursor-pointer"
                             >
                               <Contact size={11} />
-                              <span>Contact Picker</span>
+                              <span>Add Contact</span>
                             </button>
                           )}
                         </div>
@@ -2060,7 +2035,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                 type="button"
                 onClick={() => setContactModalPrize(null)}
                 className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg cursor-pointer shrink-0"
-                aria-label="Close contact picker"
+                aria-label="Close Add Contact"
               >
                 <X size={18} />
               </button>
@@ -2075,8 +2050,87 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
               </p>
             </div>
 
+            <form onSubmit={handleSaveSponsorContact} noValidate className="space-y-2.5">
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">Phone Number</label>
+                <div className="flex items-center gap-2">
+                  <div className="relative flex-1">
+                    <Phone size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                      ref={phoneInputRef}
+                      type="tel"
+                      value={pickerPhone}
+                      onChange={(e) => setPickerPhone(e.target.value)}
+                      placeholder="10-digit Mobile Number"
+                      className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    />
+                  </div>
+                  {pickerPhone.trim() && (
+                    <a
+                      href={`tel:${formatTelHref(pickerPhone)}`}
+                      title={`Call ${pickerPhone}`}
+                      className="p-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl transition shrink-0"
+                    >
+                      <PhoneCall size={16} />
+                    </a>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="submit"
+                  disabled={isSavingContact}
+                  className="flex-1 bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white font-medium py-2.5 px-4 rounded-xl transition cursor-pointer"
+                >
+                  {isSavingContact ? 'Saving...' : 'Save Number'}
+                </button>
+                {(prizeTracking[contactModalPrize.prize_no]?.contactNumber || contactModalPrize.contact_number) && (
+                  <button
+                    type="button"
+                    onClick={handleClearSponsorContact}
+                    disabled={isSavingContact}
+                    className="px-3.5 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs rounded-xl transition cursor-pointer disabled:opacity-60"
+                    title="Remove saved contact number"
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                )}
+              </div>
+            </form>
+
+            {pickerMsg && (
+              <div className="text-xs bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-lg p-2.5 font-medium">
+                {pickerMsg}
+              </div>
+            )}
+
+            {pickerMultiPhones.length > 1 && (
+              <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 space-y-1.5">
+                <p className="text-[11px] font-bold text-emerald-900">Select phone number to add:</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {pickerMultiPhones.map((num, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      disabled={isSavingContact}
+                      onClick={() => void applyPickedPhoneAndSave(contactModalPrize, num)}
+                      className={cn(
+                        "px-3 py-1.5 rounded-lg text-xs font-black border cursor-pointer transition disabled:opacity-50",
+                        pickerPhone === num
+                          ? "bg-emerald-600 text-white border-emerald-600"
+                          : "bg-white text-slate-800 border-emerald-200 hover:bg-emerald-100"
+                      )}
+                    >
+                      {num}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* 1. Native / Android Chrome Phone Contacts Picker */}
-            <div className="space-y-2">
+            <div className="space-y-2 pt-1 border-t border-slate-100">
               {isNativeApp && nativeContactsPermState !== 'granted' && (
                 <button
                   type="button"
@@ -2158,7 +2212,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                                 key={pIdx}
                                 type="button"
                                 disabled={isSavingContact}
-                                onClick={() => void savePhoneNumberForPrize(contactModalPrize, phone)}
+                                onClick={() => void applyPickedPhoneAndSave(contactModalPrize, phone)}
                                 className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-50 hover:bg-emerald-600 text-emerald-800 hover:text-white border border-emerald-200 rounded-md text-xs font-black transition cursor-pointer disabled:opacity-50"
                               >
                                 <Phone size={11} />
@@ -2265,7 +2319,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                                 key={pIdx}
                                 type="button"
                                 disabled={isSavingContact}
-                                onClick={() => void savePhoneNumberForPrize(contactModalPrize, phone)}
+                                onClick={() => void applyPickedPhoneAndSave(contactModalPrize, phone)}
                                 className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-50 hover:bg-emerald-600 text-emerald-800 hover:text-white border border-emerald-200 rounded-md text-xs font-black transition cursor-pointer disabled:opacity-50"
                               >
                                 <Phone size={11} />
@@ -2300,87 +2354,9 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
 
             {!pickerSupported && !pickerInIframe && !showGoogleContactsList && !showNativeContactsList && (
               <div className="text-xs bg-amber-50 text-amber-800 border border-amber-200 rounded-lg p-2.5 leading-relaxed">
-                Ee browser-il direct Phone Book Picker support illa. Google Contacts vazhi pick cheyyukayo thaazhe number type cheythu Save cheyyukayo cheyyam.
+                Ee browser-il direct Phone Book Picker support illa. Google Contacts vazhi pick cheyyukayo mukalil number type cheythu Save cheyyukayo cheyyam.
               </div>
             )}
-
-            {pickerMsg && (
-              <div className="text-xs bg-slate-100 text-slate-700 rounded-lg p-2.5 font-medium">
-                {pickerMsg}
-              </div>
-            )}
-
-            {pickerMultiPhones.length > 1 && (
-              <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 space-y-1.5">
-                <p className="text-[11px] font-bold text-emerald-900">Select phone number to add:</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {pickerMultiPhones.map((num, idx) => (
-                    <button
-                      key={idx}
-                      type="button"
-                      disabled={isSavingContact}
-                      onClick={() => void savePhoneNumberForPrize(contactModalPrize, num)}
-                      className={cn(
-                        "px-3 py-1.5 rounded-lg text-xs font-black border cursor-pointer transition disabled:opacity-50",
-                        pickerPhone === num
-                          ? "bg-emerald-600 text-white border-emerald-600"
-                          : "bg-white text-slate-800 border-emerald-200 hover:bg-emerald-100"
-                      )}
-                    >
-                      {num}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <form onSubmit={handleSaveSponsorContact} noValidate className="space-y-3 pt-1">
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Phone Number</label>
-                <div className="flex items-center gap-2">
-                  <div className="relative flex-1">
-                    <Phone size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                    <input
-                      type="tel"
-                      value={pickerPhone}
-                      onChange={(e) => setPickerPhone(e.target.value)}
-                      placeholder="10-digit Mobile Number"
-                      className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-600"
-                    />
-                  </div>
-                  {pickerPhone.trim() && (
-                    <a
-                      href={`tel:${formatTelHref(pickerPhone)}`}
-                      title={`Call ${pickerPhone}`}
-                      className="p-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl transition shrink-0"
-                    >
-                      <PhoneCall size={16} />
-                    </a>
-                  )}
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 pt-1">
-                <button
-                  type="submit"
-                  disabled={isSavingContact}
-                  className="flex-1 bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white font-medium py-2.5 px-4 rounded-xl transition cursor-pointer"
-                >
-                  {isSavingContact ? 'Saving...' : 'Save Number'}
-                </button>
-                {(prizeTracking[contactModalPrize.prize_no]?.contactNumber || contactModalPrize.contact_number) && (
-                  <button
-                    type="button"
-                    onClick={handleClearSponsorContact}
-                    disabled={isSavingContact}
-                    className="px-3.5 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs rounded-xl transition cursor-pointer disabled:opacity-60"
-                    title="Remove saved contact number"
-                  >
-                    <Trash2 size={15} />
-                  </button>
-                )}
-              </div>
-            </form>
           </div>
         </div>,
         document.body
