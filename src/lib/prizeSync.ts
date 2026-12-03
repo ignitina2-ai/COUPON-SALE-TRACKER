@@ -1,5 +1,5 @@
-import { db, auth, getCachedAccessToken } from './firebase';
-import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
+import { db, auth, OperationType, handleFirestoreError } from './firebase';
+import { doc, getDoc, setDoc, onSnapshot, waitForPendingWrites } from 'firebase/firestore';
 import { PrizeItem, PrizeTrackingMap, ReceivedAmountEntry, INITIAL_PRIZES_DATA } from '@/data/prizesData';
 import { 
   getOrCreateDriveFolder, 
@@ -86,31 +86,46 @@ export async function savePrizeStateToFirestore(
   tracking: PrizeTrackingMap,
   receivedAmounts: ReceivedAmountEntry[],
   userEmail?: string
-): Promise<{ success: boolean; error?: string }> {
+): Promise<{ success: boolean; pending?: boolean; error?: string }> {
+  const path = `prizeCollection/${FIRESTORE_PRIZE_DOC}`;
   try {
+    if (!auth.currentUser) {
+      return { success: false, error: 'Google sign-in required for Firebase Cloud sync.' };
+    }
     const docRef = doc(db, 'prizeCollection', FIRESTORE_PRIZE_DOC);
     const email = userEmail || auth.currentUser?.email || 'admin@stcasimir.com';
     let writeError: any = null;
+    let acked = false;
+
     const writePromise = setDoc(docRef, {
       tracking: stripUndefined(tracking),
       receivedAmounts: stripUndefined(receivedAmounts),
       lastUpdated: new Date().toISOString(),
       updatedBy: email,
-    }, { merge: true }).catch((err) => {
-      writeError = err;
-      throw err;
-    });
+    }, { merge: true })
+      .then(() => waitForPendingWrites(db))
+      .then(() => {
+        acked = true;
+      })
+      .catch((err) => {
+        writeError = err;
+        try {
+          handleFirestoreError(err, OperationType.WRITE, path);
+        } catch {
+          // Structured error logged to console by handleFirestoreError
+        }
+      });
 
-    // Race write with 2500ms timeout so UI never hangs waiting for server ack
+    // Wait up to 4000ms for server ack; if offline, don't hang UI
     await Promise.race([
       writePromise,
-      new Promise((resolve) => setTimeout(resolve, 2500))
+      new Promise((resolve) => setTimeout(resolve, 4000))
     ]);
 
     if (writeError) {
       return { success: false, error: writeError?.message || 'Firestore write failed' };
     }
-    return { success: true };
+    return { success: true, pending: !acked };
   } catch (err: any) {
     console.error('Firestore prize state sync error:', err);
     return { success: false, error: err?.message || 'Firestore write failed' };
@@ -125,11 +140,16 @@ export async function saveSinglePrizeContactToFirestore(
   prizeNo: string,
   entry: { status: 'PENDING' | 'SPONSOR' | 'TRUST'; amount?: number; contactNumber?: string },
   userEmail?: string
-): Promise<{ success: boolean; error?: string }> {
+): Promise<{ success: boolean; pending?: boolean; error?: string }> {
+  const path = `prizeCollection/${FIRESTORE_PRIZE_DOC}`;
   try {
+    if (!auth.currentUser) {
+      return { success: false, error: 'Google sign-in required for Firebase Cloud sync.' };
+    }
     const docRef = doc(db, 'prizeCollection', FIRESTORE_PRIZE_DOC);
     const email = userEmail || auth.currentUser?.email || 'admin@stcasimir.com';
     let writeError: any = null;
+    let acked = false;
     const cleanEntry = stripUndefined({
       status: entry.status || 'PENDING',
       amount: Number(entry.amount) || 0,
@@ -142,20 +162,29 @@ export async function saveSinglePrizeContactToFirestore(
       },
       lastUpdated: new Date().toISOString(),
       updatedBy: email,
-    }, { merge: true }).catch((err) => {
-      writeError = err;
-      throw err;
-    });
+    }, { merge: true })
+      .then(() => waitForPendingWrites(db))
+      .then(() => {
+        acked = true;
+      })
+      .catch((err) => {
+        writeError = err;
+        try {
+          handleFirestoreError(err, OperationType.WRITE, path);
+        } catch {
+          // Structured error logged to console by handleFirestoreError
+        }
+      });
 
     await Promise.race([
       writePromise,
-      new Promise((resolve) => setTimeout(resolve, 2500))
+      new Promise((resolve) => setTimeout(resolve, 4000))
     ]);
 
     if (writeError) {
       return { success: false, error: writeError?.message || 'Firestore contact write failed' };
     }
-    return { success: true };
+    return { success: true, pending: !acked };
   } catch (err: any) {
     console.error('Firestore single prize contact sync error:', err);
     return { success: false, error: err?.message || 'Firestore contact write failed' };

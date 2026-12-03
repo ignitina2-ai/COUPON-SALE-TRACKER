@@ -6,7 +6,9 @@ import {
   persistentMultipleTabManager, 
   getFirestore,
   memoryLocalCache,
-  waitForPendingWrites
+  waitForPendingWrites,
+  doc,
+  getDocFromServer
 } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import { getAnalytics, isSupported } from 'firebase/analytics';
@@ -50,6 +52,18 @@ try {
 }
 
 export const db = firestoreDb;
+
+if (typeof window !== 'undefined') {
+  (async function testConnection() {
+    try {
+      await getDocFromServer(doc(db, 'test', 'connection'));
+    } catch (error) {
+      if (error instanceof Error && error.message.includes('the client is offline')) {
+        console.error('Please check your Firebase configuration.');
+      }
+    }
+  })();
+}
 
 export async function commitFirestoreWrite(write: Promise<unknown>, path: string): Promise<void> {
   try {

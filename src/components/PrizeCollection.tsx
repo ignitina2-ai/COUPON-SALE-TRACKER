@@ -360,7 +360,9 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
           const localReceived = localStorage.getItem(STORAGE_KEY_RECEIVED);
           const parsedT: PrizeTrackingMap = localTracking ? JSON.parse(localTracking) : {};
           const parsedR: ReceivedAmountEntry[] = localReceived ? JSON.parse(localReceived) : [];
-          const hasRealCollections = Object.values(parsedT).some(t => t.status === 'SPONSOR' || t.status === 'TRUST');
+          const hasRealCollections = Object.values(parsedT).some(
+            t => t.status === 'SPONSOR' || t.status === 'TRUST' || Boolean(t.contactNumber && t.contactNumber.trim() !== '')
+          );
           if (hasRealCollections || parsedR.length > 0) {
             savePrizeStateToFirestore(parsedT, parsedR, auth.currentUser?.email || undefined);
           }
@@ -764,19 +766,26 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
         nextEntry,
         auth.currentUser?.email || undefined
       );
-      if (res.success) {
+      if (res.success && !res.pending) {
         setCloudSyncStatus('synced');
+        setSyncToast({
+          type: 'success',
+          message: `${prize.prize_no}: ${formattedPhone} Firebase Cloud-ലേക്ക് sync ചെയ്തു!`,
+        });
+      } else if (res.success && res.pending) {
+        setCloudSyncStatus('connecting');
+        setSyncToast({
+          type: 'success',
+          message: `${prize.prize_no}: ${formattedPhone} saved (Syncing to Firebase Cloud...)`,
+        });
       } else {
         setCloudSyncStatus('error');
+        setSyncToast({
+          type: 'error',
+          message: `${prize.prize_no}: ${formattedPhone} saved locally, Cloud sync error: ${res.error || 'Offline/Auth'}`,
+        });
       }
-
-      setSyncToast({
-        type: 'success',
-        message: res.success
-          ? `${prize.prize_no}: ${formattedPhone} added!`
-          : `${prize.prize_no}: ${formattedPhone} added on device (Cloud sync pending).`,
-      });
-      setTimeout(() => setSyncToast(null), 3500);
+      setTimeout(() => setSyncToast(null), 4000);
     } finally {
       setIsSavingContact(false);
     }
@@ -943,17 +952,32 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
 
     contactModalPrizeRef.current = null;
     setContactModalPrize(null);
-    await saveSinglePrizeContactToFirestore(
+    const res = await saveSinglePrizeContactToFirestore(
       savedPrizeNo,
       nextEntry,
       auth.currentUser?.email || undefined
     );
 
-    setSyncToast({
-      type: 'success',
-      message: `${savedPrizeNo} contact number removed.`,
-    });
-    setTimeout(() => setSyncToast(null), 3000);
+    if (res.success && !res.pending) {
+      setCloudSyncStatus('synced');
+      setSyncToast({
+        type: 'success',
+        message: `${savedPrizeNo} contact number Firebase Cloud-ൽ നിന്നും remove ചെയ്തു.`,
+      });
+    } else if (res.success && res.pending) {
+      setCloudSyncStatus('connecting');
+      setSyncToast({
+        type: 'success',
+        message: `${savedPrizeNo} contact number removed (Syncing to Firebase Cloud...)`,
+      });
+    } else {
+      setCloudSyncStatus('error');
+      setSyncToast({
+        type: 'error',
+        message: `${savedPrizeNo} contact number removed locally, Cloud sync error: ${res.error || 'Offline/Auth'}`,
+      });
+    }
+    setTimeout(() => setSyncToast(null), 3500);
   };
 
   // Categories extraction
