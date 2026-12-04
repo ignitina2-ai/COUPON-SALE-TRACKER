@@ -39,9 +39,12 @@ export function formatIndianPhone(rawNumber: string): string {
 
   if (cleaned.startsWith('+91')) {
     cleaned = cleaned.slice(3);
+  } else if (cleaned.startsWith('0091')) {
+    cleaned = cleaned.slice(4);
   } else if (cleaned.startsWith('91') && cleaned.length === 12) {
     cleaned = cleaned.slice(2);
-  } else if (cleaned.startsWith('0') && cleaned.length === 11) {
+  }
+  if (cleaned.startsWith('0') && cleaned.length === 11) {
     cleaned = cleaned.slice(1);
   }
   return cleaned.trim();
@@ -185,7 +188,14 @@ function normalizeSingleTelEntry(entry: unknown): string {
 
 function extractPhoneStrings(telField: unknown): string[] {
   if (!telField) return [];
-  const entries = Array.isArray(telField) ? telField : [telField];
+  let entries: unknown[];
+  if (Array.isArray(telField)) {
+    entries = telField;
+  } else if (typeof telField === 'object' && Symbol.iterator in (telField as object)) {
+    entries = Array.from(telField as Iterable<unknown>);
+  } else {
+    entries = [telField];
+  }
   const extracted = entries.map(normalizeSingleTelEntry).filter(Boolean);
   return Array.from(new Set(extracted));
 }
@@ -193,10 +203,13 @@ function extractPhoneStrings(telField: unknown): string[] {
 /**
  * Guards Contacts.pickContact against Capacitor Android's missing RESULT_CANCELED callback
  * so the UI never freezes if the user presses Back in the native Android Add contact.
+ * Only arms the cancel timeout after the WebView has actually lost focus/visibility to the
+ * external Contacts app and then returned.
  */
 async function pickNativeContactWithCancelGuard() {
   return await new Promise<Awaited<ReturnType<typeof Contacts.pickContact>> | null>((resolve, reject) => {
     let settled = false;
+    let hasLeftApp = false;
     let resumeTimer: ReturnType<typeof setTimeout> | null = null;
 
     const cleanup = () => {
@@ -205,31 +218,43 @@ async function pickNativeContactWithCancelGuard() {
         resumeTimer = null;
       }
       if (typeof window !== 'undefined') {
+        window.removeEventListener('blur', handleLeaveApp);
         window.removeEventListener('focus', handleReturnToApp);
         document.removeEventListener('visibilitychange', handleVisibilityChange);
       }
     };
 
+    const handleLeaveApp = () => {
+      hasLeftApp = true;
+      if (resumeTimer) {
+        clearTimeout(resumeTimer);
+        resumeTimer = null;
+      }
+    };
+
     const handleReturnToApp = () => {
-      if (settled) return;
+      if (settled || !hasLeftApp) return;
       if (resumeTimer) clearTimeout(resumeTimer);
-      // Allow up to 3500ms for slower devices querying large Android contact databases
+      // Allow up to 2500ms after returning from the Contacts app for slow ContentResolver queries
       resumeTimer = setTimeout(() => {
         if (!settled) {
           settled = true;
           cleanup();
           resolve(null);
         }
-      }, 3500);
+      }, 2500);
     };
 
     const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
+      if (document.visibilityState === 'hidden') {
+        handleLeaveApp();
+      } else if (document.visibilityState === 'visible') {
         handleReturnToApp();
       }
     };
 
     if (typeof window !== 'undefined') {
+      window.addEventListener('blur', handleLeaveApp);
       window.addEventListener('focus', handleReturnToApp);
       document.addEventListener('visibilitychange', handleVisibilityChange);
     }
@@ -358,43 +383,13 @@ export async function pickPhoneContact(): Promise<PickPhoneContactResult> {
   };
 
   try {
-    // Request ['name', 'tel'] when available because some Android Chrome/OEM builds
-    // omit tel data when only ['tel'] is passed; contact names are always discarded below.
-    let propsToRequest: string[] = ['name', 'tel'];
-    if (typeof navAny.contacts.getProperties === 'function') {
-      try {
-        const available = await navAny.contacts.getProperties();
-        if (Array.isArray(available) && available.length > 0) {
-          if (available.includes('tel') && available.includes('name')) {
-            propsToRequest = ['name', 'tel'];
-          } else if (available.includes('tel')) {
-            propsToRequest = ['tel'];
-          } else {
-            propsToRequest = available;
-          }
-        }
-      } catch {
-        propsToRequest = ['name', 'tel'];
-      }
-    }
-
-    let results = await navAny.contacts.select(propsToRequest, { multiple: false });
-
-    // Fallback retry with ['tel'] alone if ['name', 'tel'] returned empty tel
-    if ((!results || results.length === 0 || extractPhoneStrings(results[0]?.tel).length === 0) && propsToRequest.length > 1 && propsToRequest.includes('tel')) {
-      try {
-        const retry = await navAny.contacts.select(['tel'], { multiple: false });
-        if (retry && retry.length > 0 && extractPhoneStrings(retry[0]?.tel).length > 0) {
-          results = retry;
-        }
-      } catch {
-        // Ignore fallback failure if user cancelled second prompt
-      }
-    }
+    // Call select(['name', 'tel']) immediately within the user click gesture (no prior await)
+    // so transient user activation is never lost on Android Chrome / WebView.
+    const results = await navAny.contacts.select(['name', 'tel'], { multiple: false });
 
     if (results && results.length > 0) {
-      const item = results[0];
-      const uniquePhones = extractPhoneStrings(item?.tel);
+      const item = results[0] as Record<string, unknown>;
+      const uniquePhones = extractPhoneStrings(item?.tel ?? item?.phones ?? item?.phone);
 
       return {
         status: 'picked',
@@ -473,7 +468,10 @@ export async function fetchNativeDeviceContacts(): Promise<{
     (res?.contacts || []).forEach((person, idx) => {
       const phonesRaw = (person.phones || [])
         .map((p) => {
-          const raw = String(p?.number || '').replace(INVISIBLE_PHONE_CHARS_REGEX, '').trim();
+          const pAny = p as unknown as Record<string, unknown>;
+          const raw = String(p?.number || pAny?.value || pAny?.phoneNumber || '')
+            .replace(INVISIBLE_PHONE_CHARS_REGEX, '')
+            .trim();
           return formatIndianPhone(raw) || raw;
         })
         .filter(Boolean);

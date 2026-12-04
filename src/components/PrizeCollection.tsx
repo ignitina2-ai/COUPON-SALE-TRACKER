@@ -142,6 +142,8 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
   const [pickerMsg, setPickerMsg] = useState<string>('');
   const [isPickingContact, setIsPickingContact] = useState<boolean>(false);
   const [isSavingContact, setIsSavingContact] = useState<boolean>(false);
+  const [justPickedPhone, setJustPickedPhone] = useState<boolean>(false);
+  const [contactSavedInModal, setContactSavedInModal] = useState<boolean>(false);
 
   // Native Capacitor Phone Contacts List & permission state
   const [isNativeApp, setIsNativeApp] = useState<boolean>(false);
@@ -727,6 +729,8 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
     setPickerMultiPhones([]);
     setPickerMsg('');
     setPickerIframeBlocked(false);
+    setJustPickedPhone(false);
+    setContactSavedInModal(false);
     setGoogleContactsSearch('');
     setShowGoogleContactsList(false);
     setNativeContactsSearch('');
@@ -749,7 +753,12 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
     }
   };
 
-  const savePhoneNumberForPrize = async (prize: PrizeItem, rawPhone: string) => {
+  const savePhoneNumberForPrize = async (
+    prize: PrizeItem,
+    rawPhone: string,
+    options: { closeModal?: boolean } = {}
+  ) => {
+    const closeModal = options.closeModal !== false;
     const trimmed = rawPhone.trim();
     if (!trimmed) {
       setPickerMsg('Phone Number enter cheyyuka allenkil Contacts-il ninnum pick cheyyuka.');
@@ -783,8 +792,14 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
         console.error('Failed saving contact tracking to localStorage', e);
       }
 
-      contactModalPrizeRef.current = null;
-      setContactModalPrize(null);
+      if (closeModal) {
+        contactModalPrizeRef.current = null;
+        setContactModalPrize(null);
+      } else {
+        setPickerPhone(formattedPhone);
+        setContactSavedInModal(true);
+        setPickerMsg(`✓ "${formattedPhone}" Phone Number input-il add cheythu & save cheythu!`);
+      }
 
       const res = await saveSinglePrizeContactToFirestore(
         prize.prize_no,
@@ -793,18 +808,27 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
       );
       if (res.success && !res.pending) {
         setCloudSyncStatus('synced');
+        if (!closeModal) {
+          setPickerMsg(`✓ "${formattedPhone}" Phone Number input-il add cheythu & Firebase Cloud-ലേക്ക് save ചെയ്തു!`);
+        }
         setSyncToast({
           type: 'success',
           message: `${prize.prize_no}: ${formattedPhone} Firebase Cloud-ലേക്ക് sync ചെയ്തു!`,
         });
       } else if (res.success && res.pending) {
         setCloudSyncStatus('connecting');
+        if (!closeModal) {
+          setPickerMsg(`✓ "${formattedPhone}" input-il add cheythu & saved (Syncing to Firebase Cloud...)`);
+        }
         setSyncToast({
           type: 'success',
           message: `${prize.prize_no}: ${formattedPhone} saved (Syncing to Firebase Cloud...)`,
         });
       } else {
         setCloudSyncStatus('error');
+        if (!closeModal) {
+          setPickerMsg(`✓ "${formattedPhone}" locally saved (Cloud sync pending: ${res.error || 'Offline/Auth'})`);
+        }
         setSyncToast({
           type: 'error',
           message: `${prize.prize_no}: ${formattedPhone} saved locally, Cloud sync error: ${res.error || 'Offline/Auth'}`,
@@ -864,13 +888,16 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
     const cleaned = String(rawPhone || '').trim();
     const formatted = formatIndianPhone(cleaned) || cleaned;
     if (!formatted) {
-      setPickerMsg('Ee contact-il phone number kandilla. Thaazhe Phone Number box-il type cheyyuka.');
+      setPickerMsg('Ee contact-il phone number kandilla. Mukalil Phone Number box-il type cheyyuka.');
       phoneInputRef.current?.focus();
       return;
     }
 
-    // 1. Visibly display the picked phone number inside the Phone Number input first
+    // Keep modal open and visibly populate the Phone Number input first, then save immediately
+    contactModalPrizeRef.current = targetPrize;
+    setContactModalPrize(targetPrize);
     setPickerPhone(formatted);
+    setJustPickedPhone(true);
     setPickerMultiPhones([]);
     setShowNativeContactsList(false);
     setShowGoogleContactsList(false);
@@ -879,11 +906,10 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
     setTimeout(() => {
       phoneInputRef.current?.focus();
       phoneInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    }, 30);
+    }, 40);
+    setTimeout(() => setJustPickedPhone(false), 2000);
 
-    // 2. Brief pause so user sees the number populate in the input before auto-saving
-    await new Promise((resolve) => setTimeout(resolve, 450));
-    await savePhoneNumberForPrize(targetPrize, formatted);
+    await savePhoneNumberForPrize(targetPrize, formatted, { closeModal: false });
   };
 
   const handlePickFromPhoneContacts = async () => {
@@ -904,10 +930,18 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
           return;
         }
         if (result.contact.allPhones.length > 1) {
+          contactModalPrizeRef.current = targetPrize;
+          setContactModalPrize(targetPrize);
           setPickerPhone(result.contact.allPhones[0]);
+          setJustPickedPhone(true);
+          setContactSavedInModal(false);
           setPickerMultiPhones(result.contact.allPhones);
-          setPickerMsg('Multiple numbers found. First number input-il ittu — save cheyyuka allenkil mattoru number select cheyyuka:');
-          setTimeout(() => phoneInputRef.current?.focus(), 40);
+          setPickerMsg('Multiple numbers found. First number input-il ittu — Save Number click cheyyuka allenkil mattoru number select cheyyuka:');
+          setTimeout(() => {
+            phoneInputRef.current?.focus();
+            phoneInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }, 40);
+          setTimeout(() => setJustPickedPhone(false), 2000);
           return;
         }
         setPickerMsg(result.message);
@@ -2052,7 +2086,14 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
 
             <form onSubmit={handleSaveSponsorContact} noValidate className="space-y-2.5">
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Phone Number</label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-sm font-medium text-slate-700">Phone Number</label>
+                  {contactSavedInModal && (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">
+                      <CheckCircle2 size={12} /> Saved
+                    </span>
+                  )}
+                </div>
                 <div className="flex items-center gap-2">
                   <div className="relative flex-1">
                     <Phone size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -2060,9 +2101,17 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                       ref={phoneInputRef}
                       type="tel"
                       value={pickerPhone}
-                      onChange={(e) => setPickerPhone(e.target.value)}
+                      onChange={(e) => {
+                        setPickerPhone(e.target.value);
+                        setContactSavedInModal(false);
+                      }}
                       placeholder="10-digit Mobile Number"
-                      className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                      className={cn(
+                        "w-full pl-9 pr-3 py-2 rounded-xl border text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-600 transition-colors",
+                        justPickedPhone
+                          ? "border-emerald-500 ring-2 ring-emerald-500 bg-emerald-50/60 text-emerald-950"
+                          : "border-slate-300 bg-white text-slate-900"
+                      )}
                     />
                   </div>
                   {pickerPhone.trim() && (
@@ -2085,6 +2134,15 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                 >
                   {isSavingContact ? 'Saving...' : 'Save Number'}
                 </button>
+                {contactSavedInModal && (
+                  <button
+                    type="button"
+                    onClick={() => setContactModalPrize(null)}
+                    className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm rounded-xl transition cursor-pointer"
+                  >
+                    Done
+                  </button>
+                )}
                 {(prizeTracking[contactModalPrize.prize_no]?.contactNumber || contactModalPrize.contact_number) && (
                   <button
                     type="button"
@@ -2100,8 +2158,19 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
             </form>
 
             {pickerMsg && (
-              <div className="text-xs bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-lg p-2.5 font-medium">
-                {pickerMsg}
+              <div className="text-xs bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-lg p-2.5 font-medium space-y-2">
+                <p>{pickerMsg}</p>
+                {pickerIframeBlocked && pickerInIframe && typeof window !== 'undefined' && (
+                  <a
+                    href={window.location.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-[11px] font-bold transition"
+                  >
+                    <ExternalLink size={12} />
+                    <span>Open in Chrome Tab (Phone Book Picker)</span>
+                  </a>
+                )}
               </div>
             )}
 
