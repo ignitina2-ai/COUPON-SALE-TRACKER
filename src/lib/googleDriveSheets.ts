@@ -4,7 +4,6 @@ import { calculateCouponRangeFromBookString } from './utils';
 export const WORKSPACE_SCOPES = [
   'https://www.googleapis.com/auth/drive',
   'https://www.googleapis.com/auth/spreadsheets',
-  'https://www.googleapis.com/auth/contacts.readonly',
 ];
 
 export const TARGET_DRIVE_EMAIL = 'ignitina2@gmail.com';

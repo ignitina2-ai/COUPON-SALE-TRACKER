@@ -1,5 +1,5 @@
-import { db, auth, OperationType, handleFirestoreError } from './firebase';
-import { doc, getDoc, setDoc, onSnapshot, waitForPendingWrites } from 'firebase/firestore';
+import { db, auth, getCachedAccessToken } from './firebase';
+import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
 import { PrizeItem, PrizeTrackingMap, ReceivedAmountEntry, INITIAL_PRIZES_DATA } from '@/data/prizesData';
 import { 
   getOrCreateDriveFolder, 
@@ -66,128 +66,31 @@ export function calculatePrizeStats(
 /**
  * Persist Prize Collection to Firebase Firestore for multi-device realtime team collaboration.
  */
-function stripUndefined<T>(value: T): T {
-  if (Array.isArray(value)) {
-    return value.map((item) => stripUndefined(item)) as unknown as T;
-  }
-  if (value && typeof value === 'object') {
-    const clean: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-      if (v !== undefined) {
-        clean[k] = stripUndefined(v);
-      }
-    }
-    return clean as T;
-  }
-  return value;
-}
-
 export async function savePrizeStateToFirestore(
   tracking: PrizeTrackingMap,
   receivedAmounts: ReceivedAmountEntry[],
   userEmail?: string
-): Promise<{ success: boolean; pending?: boolean; error?: string }> {
-  const path = `prizeCollection/${FIRESTORE_PRIZE_DOC}`;
+): Promise<{ success: boolean; error?: string }> {
   try {
-    if (!auth.currentUser) {
-      return { success: false, error: 'Google sign-in required for Firebase Cloud sync.' };
-    }
     const docRef = doc(db, 'prizeCollection', FIRESTORE_PRIZE_DOC);
     const email = userEmail || auth.currentUser?.email || 'admin@stcasimir.com';
-    let writeError: any = null;
-    let acked = false;
-
     const writePromise = setDoc(docRef, {
-      tracking: stripUndefined(tracking),
-      receivedAmounts: stripUndefined(receivedAmounts),
+      tracking,
+      receivedAmounts,
       lastUpdated: new Date().toISOString(),
       updatedBy: email,
-    }, { merge: true })
-      .then(() => waitForPendingWrites(db))
-      .then(() => {
-        acked = true;
-      })
-      .catch((err) => {
-        writeError = err;
-        try {
-          handleFirestoreError(err, OperationType.WRITE, path);
-        } catch {
-          // Structured error logged to console by handleFirestoreError
-        }
-      });
+    }, { merge: true });
 
-    // Wait up to 4000ms for server ack; if offline, don't hang UI
+    // Race write with 2500ms timeout so UI never hangs waiting for server ack
     await Promise.race([
       writePromise,
-      new Promise((resolve) => setTimeout(resolve, 4000))
+      new Promise((resolve) => setTimeout(resolve, 2500))
     ]);
 
-    if (writeError) {
-      return { success: false, error: writeError?.message || 'Firestore write failed' };
-    }
-    return { success: true, pending: !acked };
+    return { success: true };
   } catch (err: any) {
     console.error('Firestore prize state sync error:', err);
     return { success: false, error: err?.message || 'Firestore write failed' };
-  }
-}
-
-/**
- * Persist a single prize's tracking entry (such as contactNumber) safely via Firestore merge
- * so concurrent updates to other prizes are never overwritten.
- */
-export async function saveSinglePrizeContactToFirestore(
-  prizeNo: string,
-  entry: { status: 'PENDING' | 'SPONSOR' | 'TRUST'; amount?: number; contactNumber?: string },
-  userEmail?: string
-): Promise<{ success: boolean; pending?: boolean; error?: string }> {
-  const path = `prizeCollection/${FIRESTORE_PRIZE_DOC}`;
-  try {
-    if (!auth.currentUser) {
-      return { success: false, error: 'Google sign-in required for Firebase Cloud sync.' };
-    }
-    const docRef = doc(db, 'prizeCollection', FIRESTORE_PRIZE_DOC);
-    const email = userEmail || auth.currentUser?.email || 'admin@stcasimir.com';
-    let writeError: any = null;
-    let acked = false;
-    const cleanEntry = stripUndefined({
-      status: entry.status || 'PENDING',
-      amount: Number(entry.amount) || 0,
-      contactNumber: entry.contactNumber ?? '',
-    });
-
-    const writePromise = setDoc(docRef, {
-      tracking: {
-        [prizeNo]: cleanEntry,
-      },
-      lastUpdated: new Date().toISOString(),
-      updatedBy: email,
-    }, { merge: true })
-      .then(() => waitForPendingWrites(db))
-      .then(() => {
-        acked = true;
-      })
-      .catch((err) => {
-        writeError = err;
-        try {
-          handleFirestoreError(err, OperationType.WRITE, path);
-        } catch {
-          // Structured error logged to console by handleFirestoreError
-        }
-      });
-
-    await Promise.race([
-      writePromise,
-      new Promise((resolve) => setTimeout(resolve, 4000))
-    ]);
-
-    if (writeError) {
-      return { success: false, error: writeError?.message || 'Firestore contact write failed' };
-    }
-    return { success: true, pending: !acked };
-  } catch (err: any) {
-    console.error('Firestore single prize contact sync error:', err);
-    return { success: false, error: err?.message || 'Firestore contact write failed' };
   }
 }
 
@@ -274,7 +177,6 @@ export function formatPrizeCollectionRows(
         : 'PENDING';
 
     const trustCost = track.status === 'TRUST' ? (Number(track.amount) || 0) : 0;
-    const contactNumber = track.contactNumber || p.contact_number || '';
     const nowStr = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
 
     rows.push([
@@ -283,7 +185,6 @@ export function formatPrizeCollectionRows(
       p.prize_item,
       p.display_sponsor || '',
       p.origin_sponsor || '',
-      contactNumber,
       statusLabel,
       trustCost,
       nowStr
@@ -409,7 +310,7 @@ export async function syncPrizeCollectionToGoogleSheet(
 
   const values: (string | number)[][] = [
     // Row 1: Title Banner
-    ['ST. CASIMIR CHARITABLE TRUST — LUCKY DRAW 2026 PRIZE COLLECTION', '', '', '', '', '', '', '', ''],
+    ['ST. CASIMIR CHARITABLE TRUST — LUCKY DRAW 2026 PRIZE COLLECTION', '', '', '', '', '', '', ''],
     // Row 2: Sync Timestamp & Stats summary
     [
       `Last Updated: ${nowKolkata}`,
@@ -419,11 +320,10 @@ export async function syncPrizeCollectionToGoogleSheet(
       `Pending: ${stats.pendingCount}`,
       `Trust Expense: ₹${stats.trustTotalAmount.toLocaleString('en-IN')}`,
       `Donations Received: ₹${stats.totalReceivedAmount.toLocaleString('en-IN')}`,
-      `Balance: ₹${stats.balanceAmount.toLocaleString('en-IN')}`,
-      ''
+      `Balance: ₹${stats.balanceAmount.toLocaleString('en-IN')}`
     ],
     // Row 3: Blank
-    ['', '', '', '', '', '', '', '', ''],
+    ['', '', '', '', '', '', '', ''],
     // Row 4: Prize Table Headers
     [
       'Sl No',
@@ -431,7 +331,6 @@ export async function syncPrizeCollectionToGoogleSheet(
       'Prize Item',
       'Display Sponsor / Donor',
       'Origin Sponsor / Remarks',
-      'Contact Number',
       'Status',
       'Trust Amount (₹)',
       'Last Updated'
@@ -439,16 +338,16 @@ export async function syncPrizeCollectionToGoogleSheet(
     // Rows 5+: 160 Prizes
     ...formatPrizeCollectionRows(prizes, tracking),
     // Separator rows
-    ['', '', '', '', '', '', '', '', ''],
-    ['=== RECEIVED CASH DONATIONS FOR PRIZES ===', '', '', '', '', '', '', '', ''],
-    ['Sl No', 'Donor / Contributor Name', 'Donation Amount (₹)', 'Date & Time', '', '', '', '', ''],
+    ['', '', '', '', '', '', '', ''],
+    ['=== RECEIVED CASH DONATIONS FOR PRIZES ===', '', '', '', '', '', '', ''],
+    ['Sl No', 'Donor / Contributor Name', 'Donation Amount (₹)', 'Date & Time', '', '', '', ''],
     // Received amounts rows
-    ...formatReceivedAmountsRows(receivedAmounts).map(r => [r[0], r[1], r[2], r[3], '', '', '', '', ''])
+    ...formatReceivedAmountsRows(receivedAmounts).map(r => [r[0], r[1], r[2], r[3], '', '', '', ''])
   ];
 
   // 3. Write data to the tab
   const writeRes = await fetch(
-    `https://sheets.googleapis.com/v4/spreadsheets/${targetSheetId}/values/'${safeTab}'!A1:I${values.length}?valueInputOption=USER_ENTERED`,
+    `https://sheets.googleapis.com/v4/spreadsheets/${targetSheetId}/values/'${safeTab}'!A1:H${values.length}?valueInputOption=USER_ENTERED`,
     {
       method: 'PUT',
       headers: {
@@ -495,8 +394,7 @@ export async function syncPrizeCollectionViaWebhook(
       prize_no: p.prize_no,
       prize_item: p.prize_item,
       display_sponsor: p.display_sponsor,
-      origin_sponsor: p.origin_sponsor,
-      contact_number: tracking[p.prize_no]?.contactNumber || p.contact_number || ''
+      origin_sponsor: p.origin_sponsor
     })),
     timestamp: new Date().toISOString()
   };

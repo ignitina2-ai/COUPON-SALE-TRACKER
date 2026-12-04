@@ -6,9 +6,7 @@ import {
   persistentMultipleTabManager, 
   getFirestore,
   memoryLocalCache,
-  waitForPendingWrites,
-  doc,
-  getDocFromServer
+  waitForPendingWrites
 } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import { getAnalytics, isSupported } from 'firebase/analytics';
@@ -53,18 +51,6 @@ try {
 
 export const db = firestoreDb;
 
-if (typeof window !== 'undefined') {
-  (async function testConnection() {
-    try {
-      await getDocFromServer(doc(db, 'test', 'connection'));
-    } catch (error) {
-      if (error instanceof Error && error.message.includes('the client is offline')) {
-        console.error('Please check your Firebase configuration.');
-      }
-    }
-  })();
-}
-
 export async function commitFirestoreWrite(write: Promise<unknown>, path: string): Promise<void> {
   try {
     await write;
@@ -84,26 +70,19 @@ export async function commitFirestoreWrite(write: Promise<unknown>, path: string
 export const auth = getAuth(app);
 export const storage = getStorage(app);
 
-export const WORKSPACE_OAUTH_SCOPES = [
-  'https://www.googleapis.com/auth/drive',
-  'https://www.googleapis.com/auth/spreadsheets',
-  'https://www.googleapis.com/auth/contacts.readonly',
-];
+// 1. Standard authentication provider with NO sensitive scopes.
+// This allows ANY permitted team member or admin to sign in without being blocked by Error 403 (unverified app / test user).
+export const authGoogleProvider = new GoogleAuthProvider();
+export const googleProvider = authGoogleProvider; // Backward compatibility alias
 
-// 1. Primary unified Google provider: requests Drive, Sheets & Contacts permissions in a single login.
+// 2. Specialized provider with Google Drive & Google Sheets scopes.
+// Used when connecting or authorizing Drive / Sheets live sync
 export const driveGoogleProvider = new GoogleAuthProvider();
-WORKSPACE_OAUTH_SCOPES.forEach((scope) => driveGoogleProvider.addScope(scope));
-
-export const authGoogleProvider = driveGoogleProvider;
-export const googleProvider = driveGoogleProvider; // Backward compatibility alias
-export const contactsGoogleProvider = driveGoogleProvider;
-
-// 2. Fallback basic Google provider (no Workspace scopes) for unverified test-user fallback if needed.
-export const basicAuthGoogleProvider = new GoogleAuthProvider();
+driveGoogleProvider.addScope('https://www.googleapis.com/auth/drive');
+driveGoogleProvider.addScope('https://www.googleapis.com/auth/spreadsheets');
 
 // In-memory access token caching (never stored in localStorage or sessionStorage)
 let cachedAccessToken: string | null = null;
-let cachedContactsToken: string | null = null;
 
 export const setCachedAccessToken = (token: string | null) => {
   cachedAccessToken = token;
@@ -112,32 +91,6 @@ export const setCachedAccessToken = (token: string | null) => {
 export const getCachedAccessToken = (): string | null => {
   return cachedAccessToken;
 };
-
-export const setCachedContactsToken = (token: string | null) => {
-  cachedContactsToken = token;
-};
-
-export const getCachedContactsToken = (): string | null => {
-  return cachedContactsToken;
-};
-
-/**
- * Stores a freshly obtained personal Google OAuth token (from unified sign-in)
- * for both Drive/Sheets and Google Contacts in memory.
- */
-export const setCachedSessionOAuthToken = (token: string | null) => {
-  cachedAccessToken = token;
-  cachedContactsToken = token;
-};
-
-if (typeof window !== 'undefined') {
-  auth.onAuthStateChanged((firebaseUser) => {
-    if (!firebaseUser) {
-      cachedAccessToken = null;
-      cachedContactsToken = null;
-    }
-  });
-}
 
 
 // Standard handleFirestoreError implementation conforming to the security rules checklist
