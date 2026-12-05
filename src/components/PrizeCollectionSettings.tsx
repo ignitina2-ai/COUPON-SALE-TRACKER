@@ -31,8 +31,7 @@ import {
   X
 } from 'lucide-react';
 import { INITIAL_PRIZES_DATA, PrizeItem, PrizeTrackingInfo, PrizeTrackingMap, ReceivedAmountEntry } from '@/data/prizesData';
-import { jsPDF } from 'jspdf';
-import autoTable from 'jspdf-autotable';
+import { exportPrizeCollectionPDF } from '@/lib/prizePdfExport';
 import { cn } from '@/lib/utils';
 import { 
   savePrizeStateToFirestore, 
@@ -40,7 +39,7 @@ import {
   syncPrizeCollectionToGoogleSheet, 
   syncPrizeCollectionViaWebhook 
 } from '@/lib/prizeSync';
-import { getCachedAccessToken, setCachedAccessToken, driveGoogleProvider, auth, db } from '@/lib/firebase';
+import { getCachedAccessToken, setCachedSessionOAuthToken, driveGoogleProvider, auth, db } from '@/lib/firebase';
 import { signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { DEFAULT_WEBHOOK_URL, DriveSyncConfig, GOOGLE_APPS_SCRIPT_CODE } from '@/lib/googleDriveSheets';
@@ -310,7 +309,7 @@ export default function PrizeCollectionSettings({ setActiveTab }: PrizeCollectio
           const credential = GoogleAuthProvider.credentialFromResult(authResult);
           if (credential?.accessToken) {
             token = credential.accessToken;
-            setCachedAccessToken(token);
+            setCachedSessionOAuthToken(token);
             setDoc(doc(db, 'settings', 'driveSyncConfig'), {
               activeAccessToken: token,
               connectedEmail: authResult.user.email,
@@ -667,202 +666,34 @@ export default function PrizeCollectionSettings({ setActiveTab }: PrizeCollectio
     }
   };
 
-  // --- FEATURE 4: EXPORT PDF ---
+  // --- FEATURE 4: EXPORT PDF (Malayalam font shaping + Contact Number column) ---
   const handleExportPDF = (type: 'all' | 'collected' | 'pending' | 'category-summary' | 'finance-report') => {
     setIsGeneratingPdf(true);
-    setTimeout(() => {
+    setTimeout(async () => {
       try {
-        const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-        const dateStr = new Date().toLocaleString('en-IN');
-        
-        // Header styling
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(14);
-        doc.setTextColor(27, 94, 32);
-        doc.text("ST. CASIMIR CHARITABLE TRUST, KADAVOOR", 14, 15);
+        const filename =
+          type === 'category-summary'
+            ? `StCasimir_Prize_Categories_Report_${new Date().toISOString().slice(0, 10)}.pdf`
+            : type === 'finance-report'
+              ? `StCasimir_Prize_Finance_Report_${new Date().toISOString().slice(0, 10)}.pdf`
+              : `StCasimir_PrizeReport_${type}_${new Date().toISOString().slice(0, 10)}.pdf`;
 
-        doc.setFontSize(9);
-        doc.setFont("helvetica", "normal");
-        doc.setTextColor(75, 85, 99);
-        doc.text("Kollam, Kerala • Lucky Draw 2026 Prize Collection Management", 14, 21);
-
-        if (type === 'category-summary') {
-          doc.setFont("helvetica", "bold");
-          doc.setFontSize(11);
-          doc.setTextColor(15, 23, 42);
-          doc.text("Prize Categories Summary Report", 14, 28);
-
-          doc.setFontSize(8);
-          doc.setFont("helvetica", "normal");
-          doc.setTextColor(100, 116, 139);
-          doc.text(`Generated: ${dateStr} | Total Categories: ${categoriesBreakdown.length} | Total Prizes: ${stats.total} | Collected: ${stats.collectedCount} (${stats.percentCollected}%)`, 14, 34);
-
-          const tableRows = categoriesBreakdown.map((cat, idx) => [
-            (idx + 1).toString(),
-            cat.name,
-            cat.total.toString(),
-            cat.collected.toString(),
-            `${cat.percent}%`,
-            cat.sponsorCount.toString(),
-            cat.trustCount.toString(),
-            cat.pending.toString()
-          ]);
-
-          autoTable(doc, {
-            head: [['#', 'Category Name', 'Total Items', 'Collected', 'Progress', 'Sponsor', 'Trust', 'Pending']],
-            body: tableRows,
-            startY: 38,
-            styles: { fontSize: 8, cellPadding: 2.2 },
-            headStyles: { fillColor: [27, 94, 32], textColor: [255, 255, 255], fontStyle: 'bold' },
-            columnStyles: {
-              0: { cellWidth: 10, halign: 'center' },
-              1: { cellWidth: 60, fontStyle: 'bold' },
-              2: { cellWidth: 18, halign: 'center' },
-              3: { cellWidth: 18, halign: 'center', fontStyle: 'bold' },
-              4: { cellWidth: 18, halign: 'center' },
-              5: { cellWidth: 18, halign: 'center' },
-              6: { cellWidth: 18, halign: 'center' },
-              7: { cellWidth: 18, halign: 'center' }
-            }
-          });
-
-          doc.save(`StCasimir_Prize_Categories_Report_${new Date().toISOString().slice(0, 10)}.pdf`);
-        } else if (type === 'finance-report') {
-          doc.setFont("helvetica", "bold");
-          doc.setFontSize(11);
-          doc.setTextColor(15, 23, 42);
-          doc.text("Prize Collection Financial & Ledger Report", 14, 28);
-
-          doc.setFontSize(8);
-          doc.setFont("helvetica", "normal");
-          doc.setTextColor(100, 116, 139);
-          doc.text(`Generated: ${dateStr} | Total Trust Expense: Rs. ${stats.trustTotalAmount.toLocaleString('en-IN')} | Total Received: Rs. ${stats.totalReceivedAmount.toLocaleString('en-IN')} | Net Balance: Rs. ${stats.balanceAmount.toLocaleString('en-IN')}`, 14, 34);
-
-          // Section 1: Trust Purchases
-          const trustItems = prizes.filter(p => prizeTracking[p.prize_no]?.status === 'TRUST');
-          const trustRows = trustItems.map((p, idx) => [
-            (idx + 1).toString(),
-            p.prize_no,
-            p.prize_item,
-            p.display_sponsor,
-            `Rs. ${(prizeTracking[p.prize_no]?.amount || 0).toLocaleString('en-IN')}`
-          ]);
-
-          doc.setFont("helvetica", "bold");
-          doc.setFontSize(10);
-          doc.setTextColor(15, 23, 42);
-          doc.text("1. Trust Purchased Prizes:", 14, 42);
-
-          autoTable(doc, {
-            head: [['#', 'Prize No', 'Item', 'Sponsor Note', 'Cost Amount']],
-            body: trustRows.length > 0 ? trustRows : [['-', 'No items', 'None', 'No purchases marked', 'Rs. 0']],
-            startY: 46,
-            styles: { fontSize: 8, cellPadding: 2 },
-            headStyles: { fillColor: [180, 83, 9], textColor: [255, 255, 255] },
-            columnStyles: {
-              0: { cellWidth: 10 },
-              1: { cellWidth: 26, fontStyle: 'bold' },
-              2: { cellWidth: 50 },
-              3: { cellWidth: 60 },
-              4: { cellWidth: 34, halign: 'right', fontStyle: 'bold' }
-            }
-          });
-
-          // Section 2: Received Sponsorship Ledger
-          const receivedRows = receivedAmounts.map((r, idx) => [
-            (idx + 1).toString(),
-            r.name,
-            r.date ? new Date(r.date).toLocaleDateString('en-IN') : '-',
-            `Rs. ${r.amount.toLocaleString('en-IN')}`
-          ]);
-
-          const finalY = (doc as any).lastAutoTable?.finalY || 100;
-          doc.setFont("helvetica", "bold");
-          doc.setFontSize(10);
-          doc.setTextColor(15, 23, 42);
-          doc.text("2. Received Sponsorship Contributions:", 14, finalY + 12);
-
-          autoTable(doc, {
-            head: [['#', 'Donor / Sponsor Name', 'Date', 'Amount']],
-            body: receivedRows.length > 0 ? receivedRows : [['-', 'No entries recorded', '-', 'Rs. 0']],
-            startY: finalY + 16,
-            styles: { fontSize: 8, cellPadding: 2 },
-            headStyles: { fillColor: [21, 128, 61], textColor: [255, 255, 255] },
-            columnStyles: {
-              0: { cellWidth: 10 },
-              1: { cellWidth: 90, fontStyle: 'bold' },
-              2: { cellWidth: 40 },
-              3: { cellWidth: 40, halign: 'right', fontStyle: 'bold' }
-            }
-          });
-
-          doc.save(`StCasimir_Prize_Finance_Report_${new Date().toISOString().slice(0, 10)}.pdf`);
-        } else {
-          // Standard List: all, collected, or pending
-          let title = "St. Casimir Lucky Draw 2026 — Master Prizes Report (111 Records)";
-          let list = prizes;
-
-          if (type === 'collected') {
-            title = "St. Casimir Lucky Draw 2026 — Collected Prizes Report";
-            list = prizes.filter(p => {
-              const s = prizeTracking[p.prize_no]?.status;
-              return s === 'SPONSOR' || s === 'TRUST';
-            });
-          } else if (type === 'pending') {
-            title = "St. Casimir Lucky Draw 2026 — Pending Prizes Report ";
-            list = prizes.filter(p => {
-              const s = prizeTracking[p.prize_no]?.status || 'PENDING';
-              return s === 'PENDING';
-            });
-          }
-
-          doc.setFont("helvetica", "bold");
-          doc.setFontSize(11);
-          doc.setTextColor(15, 23, 42);
-          doc.text(title, 14, 28);
-
-          doc.setFontSize(8);
-          doc.setFont("helvetica", "normal");
-          doc.setTextColor(100, 116, 139);
-          doc.text(`Generated: ${dateStr} | Showing: ${list.length} Items | Total Prizes: ${stats.total} | Collected: ${stats.collectedCount} (${stats.percentCollected}%)`, 14, 34);
-
-          const tableRows = list.map(p => {
-            const track = prizeTracking[p.prize_no] || { status: 'PENDING', amount: 0 };
-            let statusText = 'Pending';
-            if (track.status === 'SPONSOR') statusText = 'Collected (Sponsor)';
-            if (track.status === 'TRUST') statusText = `Trust Purchase (Rs. ${(track.amount || 0).toLocaleString('en-IN')})`;
-
-            return [
-              p.prize_no,
-              p.prize_item,
-              p.display_sponsor,
-              statusText
-            ];
-          });
-
-          autoTable(doc, {
-            head: [['Prize No.', 'Prize Item', 'Display Sponsor', 'Status']],
-            body: tableRows,
-            startY: 38,
-            styles: { fontSize: 8, cellPadding: 2.2 },
-            headStyles: { fillColor: [27, 94, 32], textColor: [255, 255, 255], fontStyle: 'bold' },
-            columnStyles: {
-              0: { cellWidth: 26, fontStyle: 'bold' },
-              1: { cellWidth: 46, fontStyle: 'bold' },
-              2: { cellWidth: 72 },
-              3: { cellWidth: 42, fontStyle: 'bold' }
-            }
-          });
-
-          doc.save(`StCasimir_PrizeReport_${type}_${new Date().toISOString().slice(0, 10)}.pdf`);
-        }
+        await exportPrizeCollectionPDF({
+          type,
+          prizes,
+          prizeTracking,
+          receivedAmounts,
+          stats,
+          categoriesBreakdown,
+          filename,
+        });
       } catch (err: any) {
         console.error("PDF generation failed", err);
         alert("Failed to export PDF: " + err.message);
       } finally {
         setIsGeneratingPdf(false);
       }
-    }, 100);
+    }, 50);
   };
 
   return (
