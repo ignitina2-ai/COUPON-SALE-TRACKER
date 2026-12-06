@@ -32,6 +32,7 @@ import {
   getDefaultPaymentMethodsList 
 } from './types';
 import { cn } from './lib/utils';
+import { checkTransactionDuplicate } from './lib/duplicateCheck';
 import { sendNotification, requestNotificationPermission } from './lib/notifications';
 import { publicAsset } from './lib/publicAsset';
 
@@ -208,6 +209,11 @@ export default function App() {
       paymentMethodsList: getDefaultPaymentMethodsList ? getDefaultPaymentMethodsList() : []
     };
   });
+
+  const appDataRef = React.useRef<AppData>(appData);
+  useEffect(() => {
+    appDataRef.current = appData;
+  }, [appData]);
 
   // Automatically persist appData changes to localStorage so existing data is NEVER lost during updates or reloads
   useEffect(() => {
@@ -435,27 +441,6 @@ export default function App() {
         }
       };
 
-      const refreshCollections = async () => {
-        try {
-          const [transactionsSnap, sponsorsSnap, incomeExpensesSnap, handoversSnap] = await Promise.all([
-            getDocs(collection(db, 'transactions')),
-            getDocs(collection(db, 'sponsors')),
-            getDocs(collection(db, 'incomeExpenses')),
-            getDocs(collection(db, 'secretaryHandovers')),
-          ]);
-
-          setAppData(prev => ({
-            ...prev,
-            transactions: transactionsSnap.docs.map(item => ({ ...item.data(), id: item.id } as Transaction)),
-            sponsors: sponsorsSnap.docs.map(item => ({ ...item.data(), id: item.id } as Sponsor)),
-            incomeExpenses: incomeExpensesSnap.docs.map(item => ({ ...item.data(), id: item.id } as IncomeExpense)),
-            secretaryHandovers: handoversSnap.docs.map(item => ({ ...item.data(), id: item.id } as SecretaryHandover)),
-          }));
-          clearErrorOnSuccess();
-        } catch (error) {
-          console.warn('Initial Firestore collections load notice:', error);
-        }
-      };
 
       // Flags to avoid showing notifications for existing cache/server items on initial loading
       let isInitialTransactions = true;
@@ -692,8 +677,6 @@ export default function App() {
         });
         activeSubscriptions.push(unsubCurrentAllowedUser);
       }
-
-      void refreshCollections();
 
       // 5.5 Active Sessions Listener
       const unsubActiveSessions = onSnapshot(collection(db, 'activeSessions'), (snap) => {
@@ -1243,6 +1226,17 @@ export default function App() {
       setFirestoreError("നിങ്ങൾക്ക് ഡാറ്റ ചേർക്കാൻ (Add) അനുവാദമില്ല! (You do not have permission to add transactions.)");
       return;
     }
+
+    const dupCheck = checkTransactionDuplicate(transaction, appDataRef.current.transactions);
+    if (dupCheck.hasDuplicate) {
+      const details: string[] = [];
+      if (dupCheck.overlappingBooks.length > 0) details.push(`Book No: ${dupCheck.overlappingBooks.join(', ')}`);
+      if (dupCheck.overlappingCoupons.length > 0) details.push(`Coupon No: ${dupCheck.overlappingCoupons.join(', ')}`);
+      const holder = dupCheck.conflicts[0]?.transaction?.name || 'Existing entry';
+      setFirestoreError(`Duplicate / Repeat Entry blocked (${details.join(' • ')}) — already added for ${holder}.`);
+      return;
+    }
+
     const transactionId = generateSafeId();
     const docData: Transaction = {
       ...transaction,
@@ -1250,10 +1244,11 @@ export default function App() {
     };
 
     // 1. Instant Optimistic UI Update (0ms delay)
-    const updatedList = [docData, ...appData.transactions.filter(t => t.id !== transactionId)];
+    const updatedList = [docData, ...appDataRef.current.transactions.filter(t => t.id !== transactionId)];
+    appDataRef.current = { ...appDataRef.current, transactions: updatedList };
     setAppData(prev => ({
       ...prev,
-      transactions: updatedList
+      transactions: [docData, ...prev.transactions.filter(t => t.id !== transactionId)]
     }));
 
     if (appData.notificationsEnabled) {
@@ -1271,13 +1266,34 @@ export default function App() {
     });
 
     // 3. Background non-blocking Google Drive & Google Sheet sync
-    syncTransactionToDriveAndSheet('add', docData, { ...appData, transactions: updatedList });
+    syncTransactionToDriveAndSheet('add', docData, { ...appDataRef.current, transactions: updatedList });
   };
 
   const updateTransaction = async (id: string, updates: Partial<Transaction>) => {
     if (!userPermissions.canEdit) {
       setFirestoreError("നിങ്ങൾക്ക് ഡാറ്റ എഡിറ്റ് ചെയ്യാൻ അനുവാദമില്ല! (You do not have permission to edit transactions.)");
       return;
+    }
+
+    const currentExisting = appDataRef.current.transactions.find(t => t.id === id);
+    if (currentExisting) {
+      const mergedCandidate = { ...currentExisting, ...updates };
+      if (
+        updates.bookNumber !== undefined ||
+        updates.couponNumber !== undefined ||
+        updates.books !== undefined ||
+        updates.coupons !== undefined
+      ) {
+        const dupCheck = checkTransactionDuplicate(mergedCandidate, appDataRef.current.transactions, id);
+        if (dupCheck.hasDuplicate) {
+          const details: string[] = [];
+          if (dupCheck.overlappingBooks.length > 0) details.push(`Book No: ${dupCheck.overlappingBooks.join(', ')}`);
+          if (dupCheck.overlappingCoupons.length > 0) details.push(`Coupon No: ${dupCheck.overlappingCoupons.join(', ')}`);
+          const holder = dupCheck.conflicts[0]?.transaction?.name || 'Existing entry';
+          setFirestoreError(`Duplicate / Repeat Entry blocked (${details.join(' • ')}) — already added for ${holder}.`);
+          return;
+        }
+      }
     }
 
     // 1. Instant Optimistic UI Update (0ms delay)

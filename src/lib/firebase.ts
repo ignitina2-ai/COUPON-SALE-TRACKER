@@ -2,8 +2,6 @@ import { initializeApp, getApp, getApps } from 'firebase/app';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import { 
   initializeFirestore, 
-  persistentLocalCache, 
-  persistentMultipleTabManager, 
   getFirestore,
   memoryLocalCache,
   waitForPendingWrites,
@@ -27,28 +25,18 @@ if (typeof window !== 'undefined') {
   }).catch(() => {});
 }
 
-// Initialize Firestore with robust try-catch fallback and long polling enabled
+// Initialize Firestore using memoryLocalCache and auto-detected transport
+// (avoids multi-tab IndexedDB lease deadlocks and forced XHR long-polling stalls)
 let firestoreDb;
 const dbId = (firebaseConfig as any).firestoreDatabaseId || '(default)';
 
 try {
   firestoreDb = initializeFirestore(app, {
-    localCache: persistentLocalCache({
-      tabManager: persistentMultipleTabManager()
-    }),
-    experimentalForceLongPolling: true
+    localCache: memoryLocalCache(),
+    experimentalAutoDetectLongPolling: true
   }, dbId);
 } catch (error) {
-  console.warn("Firestore persistent local cache failed to initialize, falling back to memory cache:", error);
-  try {
-    firestoreDb = initializeFirestore(app, {
-      localCache: memoryLocalCache(),
-      experimentalForceLongPolling: true
-    }, dbId);
-  } catch (err2) {
-    // If already initialized, fetch the existing instance
-    firestoreDb = getFirestore(app, dbId);
-  }
+  firestoreDb = getFirestore(app, dbId);
 }
 
 export const db = firestoreDb;

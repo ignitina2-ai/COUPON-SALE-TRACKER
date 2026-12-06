@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { 
   Search, 
   Filter, 
@@ -30,6 +30,7 @@ import {
 import { shareTransactionReceiptCard } from '../utils/shareUtils';
 import { Transaction, PaymentMethod, DEFAULT_PAYMENT_LABELS } from '@/types';
 import { cn, calculateCouponRangeFromBookString } from '@/lib/utils';
+import { buildDuplicateTransactionMap, checkTransactionDuplicate } from '@/lib/duplicateCheck';
 import { format } from 'date-fns';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -71,6 +72,10 @@ const TransactionList: React.FC<TransactionListProps> = ({
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [isPrinting, setIsPrinting] = useState(false);
+  const [showDuplicatesOnly, setShowDuplicatesOnly] = useState(false);
+
+  const duplicateMap = useMemo(() => buildDuplicateTransactionMap(transactions || []), [transactions]);
+  const duplicateCount = duplicateMap.size;
 
   useEffect(() => {
     const handleDocumentClick = () => setOpenMenuId(null);
@@ -336,26 +341,56 @@ const TransactionList: React.FC<TransactionListProps> = ({
     });
   };
 
+  const csvDuplicateSet = useMemo(() => {
+    const dupMap = new Map<number, string>();
+    const acceptedVirtual: Transaction[] = [...(transactions || [])];
+
+    parsedTransactions.forEach((row, idx) => {
+      const res = checkTransactionDuplicate(row, acceptedVirtual);
+      if (res.hasDuplicate) {
+        const parts: string[] = [];
+        if (res.overlappingBooks.length > 0) parts.push(`Book: ${res.overlappingBooks.join(', ')}`);
+        if (res.overlappingCoupons.length > 0) parts.push(`Coupon: ${res.overlappingCoupons.join(', ')}`);
+        dupMap.set(idx, parts.join(' • ') || 'Repeat Entry');
+      } else {
+        acceptedVirtual.push({ ...row, id: `csv-preview-${idx}` });
+      }
+    });
+    return dupMap;
+  }, [parsedTransactions, transactions]);
+
   const executeImport = async () => {
     if (!onAddTransaction || parsedTransactions.length === 0) return;
     setIsImporting(true);
     setImportProgress(0);
 
     let progressCount = 0;
+    let importedCount = 0;
+    let skippedDuplicateCount = 0;
     const total = parsedTransactions.length;
 
-    for (const txn of parsedTransactions) {
-      try {
-        await onAddTransaction(txn);
-      } catch (e) {
-        console.error('Failed to import transaction', txn, e);
+    for (let i = 0; i < parsedTransactions.length; i++) {
+      const txn = parsedTransactions[i];
+      if (csvDuplicateSet.has(i)) {
+        skippedDuplicateCount++;
+      } else {
+        try {
+          await onAddTransaction(txn);
+          importedCount++;
+        } catch (e) {
+          console.error('Failed to import transaction', txn, e);
+        }
       }
       progressCount++;
       setImportProgress(Math.round((progressCount / total) * 100));
     }
 
     setIsImporting(false);
-    setSuccessMessage(`Successfully imported ${total} transactions!`);
+    setSuccessMessage(
+      skippedDuplicateCount > 0
+        ? `Imported ${importedCount} transactions! (${skippedDuplicateCount} repeat/duplicate book/coupon entries blocked)`
+        : `Successfully imported ${importedCount} transactions!`
+    );
     setParsedTransactions([]);
     setImportFile(null);
   };
@@ -429,6 +464,10 @@ const TransactionList: React.FC<TransactionListProps> = ({
 
   const filteredTransactions = (transactions || [])
     .filter(t => {
+      if (showDuplicatesOnly && !duplicateMap.has(t.id)) {
+        return false;
+      }
+
       const term = searchTerm.trim().toLowerCase();
       const date = t.date || '';
       const dateMatches = dateFilter === '' || date.startsWith(dateFilter);
@@ -441,8 +480,12 @@ const TransactionList: React.FC<TransactionListProps> = ({
       const couponNo = (t.couponNumber || '').toLowerCase();
       const computedCouponRange = calculateCouponRangeFromBookString(t.bookNumber).toLowerCase();
       const payment = (t.paymentMethod || '').toLowerCase();
+      const matchesDuplicateKeyword =
+        (term === 'duplicate' || term === 'repeat' || term === 'repeat entry') &&
+        duplicateMap.has(t.id);
 
       return (
+        matchesDuplicateKeyword ||
         name.includes(term) ||
         area.includes(term) ||
         phone.includes(term) ||
@@ -721,21 +764,34 @@ const TransactionList: React.FC<TransactionListProps> = ({
   };
 
   const exportCSV = () => {
-    const csvData = filteredTransactions.map(t => ({
-      Date: format(new Date(t.date), 'dd.MM.yyyy'),
-      Name: t.name,
-      Mobile: t.phone || '',
-      Area: t.area,
-      Books: t.books,
-      Coupons: t.coupons,
-      BookNumber: t.bookNumber || '',
-      CouponNumber: t.couponNumber || calculateCouponRangeFromBookString(t.bookNumber) || '',
-      TotalAmount: t.totalAmount,
-      PaidAmount: t.paidAmount,
-      CreditAmount: t.creditAmount,
-      PaymentMethod: t.paymentMethod,
-      PaidToTreasurer: t.paidToTreasurer ? 'YES' : 'NO'
-    }));
+    const csvData = filteredTransactions.map(t => {
+      const dup = duplicateMap.get(t.id);
+      const dupSummary = dup
+        ? [
+            dup.overlappingBooks.length ? `Book: ${dup.overlappingBooks.join(', ')}` : '',
+            dup.overlappingCoupons.length ? `Coupon: ${dup.overlappingCoupons.join(', ')}` : '',
+          ]
+            .filter(Boolean)
+            .join(' | ')
+        : '';
+
+      return {
+        Date: format(new Date(t.date), 'dd.MM.yyyy'),
+        Name: t.name,
+        Mobile: t.phone || '',
+        Area: t.area,
+        Books: t.books,
+        Coupons: t.coupons,
+        BookNumber: t.bookNumber || '',
+        CouponNumber: t.couponNumber || calculateCouponRangeFromBookString(t.bookNumber) || '',
+        TotalAmount: t.totalAmount,
+        PaidAmount: t.paidAmount,
+        CreditAmount: t.creditAmount,
+        PaymentMethod: t.paymentMethod,
+        PaidToTreasurer: t.paidToTreasurer ? 'YES' : 'NO',
+        RepeatEntryTag: dup ? `REPEAT ENTRY (${dupSummary})` : '',
+      };
+    });
 
     const csv = Papa.unparse(csvData);
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -885,8 +941,42 @@ const TransactionList: React.FC<TransactionListProps> = ({
             {sortOrder === 'desc' ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
             Sort
           </button>
+          {duplicateCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowDuplicatesOnly((prev) => !prev)}
+              className={cn(
+                "flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg md:rounded-xl font-bold transition-all text-[10px] md:text-xs cursor-pointer border whitespace-nowrap",
+                showDuplicatesOnly
+                  ? "bg-rose-600 text-white border-rose-600 shadow-sm"
+                  : "bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100"
+              )}
+              title="Filter duplicate / repeat book & coupon entries"
+            >
+              <AlertCircle size={13} />
+              <span>Repeat ({duplicateCount})</span>
+            </button>
+          )}
         </div>
       </div>
+
+      {duplicateCount > 0 && (
+        <div className="bg-rose-50 border border-rose-200 text-rose-900 px-3 py-2 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs print:hidden">
+          <div className="flex items-center gap-2 font-bold">
+            <AlertCircle size={15} className="text-rose-600 shrink-0" />
+            <span>
+              {duplicateCount} existing entries have Repeat / Duplicate Book or Coupon Numbers (tagged below).
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowDuplicatesOnly((prev) => !prev)}
+            className="text-[11px] font-black uppercase tracking-wider px-2.5 py-1 rounded-lg bg-white border border-rose-300 text-rose-700 hover:bg-rose-100 cursor-pointer"
+          >
+            {showDuplicatesOnly ? 'Show All Entries' : 'View Only Repeat Entries'}
+          </button>
+        </div>
+      )}
 
       {/* Select All Checkbox (Top of List) */}
       {filteredTransactions.length > 0 && (
@@ -917,6 +1007,7 @@ const TransactionList: React.FC<TransactionListProps> = ({
         ) : (
           filteredTransactions.map((t) => {
             const isExpanded = isPrinting || !isCollapsedMode || expandedIds.has(t.id);
+            const dupInfo = duplicateMap.get(t.id);
             const resolvedCouponRange = t.couponNumber || (t.bookNumber ? calculateCouponRangeFromBookString(t.bookNumber) : '');
             const existingHistory = Array.isArray(t.paymentHistory) ? t.paymentHistory : [];
             const recordedHistorySum = existingHistory.reduce((sum, entry) => sum + (Number(entry.amount) || 0), 0);
@@ -938,7 +1029,11 @@ const TransactionList: React.FC<TransactionListProps> = ({
                 key={t.id} 
                 className={cn(
                   "p-3 md:p-4 rounded-xl md:rounded-2xl border transition-all group page-break-inside-avoid",
-                  selectedIds.has(t.id) ? "bg-blue-50/50 border-blue-200" : "bg-white border-slate-100 shadow-sm hover:shadow"
+                  selectedIds.has(t.id)
+                    ? "bg-blue-50/50 border-blue-200"
+                    : dupInfo
+                      ? "bg-rose-50/35 border-rose-300 shadow-sm hover:shadow"
+                      : "bg-white border-slate-100 shadow-sm hover:shadow"
                 )}
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 print:flex-row print:items-center">
@@ -1036,15 +1131,32 @@ const TransactionList: React.FC<TransactionListProps> = ({
                     <div className="flex-1 cursor-pointer select-none" onClick={() => toggleExpand(t.id)}>
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <h3 className="font-bold text-slate-900 text-sm md:text-base leading-tight">{t.name}</h3>
+                        {dupInfo && (
+                          <span
+                            className="inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-rose-600 text-white shrink-0"
+                            title="Duplicate or Repeat Book/Coupon Entry"
+                          >
+                            <AlertCircle size={10} />
+                            Repeat Entry
+                          </span>
+                        )}
                         {isCollapsedMode && !isPrinting && (
                           <span className="text-[8px] md:text-[9px] text-slate-400 font-bold bg-slate-100 group-hover:bg-blue-50 group-hover:text-blue-600 px-1 py-0.5 rounded transition-colors shrink-0 print:hidden">
                             {expandedIds.has(t.id) ? '▲ Hide' : '▼ Details'}
                           </span>
                         )}
                       </div>
-                      <div className="flex items-center gap-2.5 mt-0.5 text-slate-500 text-[9px] md:text-[11px] font-semibold">
+                      <div className="flex items-center flex-wrap gap-2.5 mt-0.5 text-slate-500 text-[9px] md:text-[11px] font-semibold">
                         <span className="flex items-center gap-0.5"><MapPin size={10} /> {t.area}</span>
                         <span className="flex items-center gap-0.5"><Calendar size={10} /> {formatSafeDate(t.date)}</span>
+                        {dupInfo && (
+                          <span className="text-[9px] font-bold text-rose-700 bg-rose-100/80 px-1.5 py-0.5 rounded border border-rose-200">
+                            Duplicate:{' '}
+                            {dupInfo.overlappingBooks.length > 0 ? `Book ${dupInfo.overlappingBooks.join(', ')}` : ''}
+                            {dupInfo.overlappingBooks.length > 0 && dupInfo.overlappingCoupons.length > 0 ? ' • ' : ''}
+                            {dupInfo.overlappingCoupons.length > 0 ? `Coupon ${dupInfo.overlappingCoupons.join(', ')}` : ''}
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -1101,6 +1213,28 @@ const TransactionList: React.FC<TransactionListProps> = ({
                     isExpanded && !isPrinting && "animate-in slide-in-from-top-1 duration-200"
                   )}
                 >
+                  {dupInfo && (
+                    <div className="bg-rose-50 border border-rose-200 rounded-xl p-2.5 space-y-1 text-[10px] md:text-xs text-rose-900">
+                      <div className="flex items-center gap-1.5 font-black text-rose-700 uppercase tracking-wider text-[10px]">
+                        <AlertCircle size={12} />
+                        <span>Duplicate / Repeat Entry Alert</span>
+                      </div>
+                      <p className="font-bold text-rose-800">
+                        {dupInfo.overlappingBooks.length > 0 && `Repeated Book No: ${dupInfo.overlappingBooks.join(', ')}`}
+                        {dupInfo.overlappingBooks.length > 0 && dupInfo.overlappingCoupons.length > 0 && ' • '}
+                        {dupInfo.overlappingCoupons.length > 0 && `Repeated Coupon No: ${dupInfo.overlappingCoupons.join(', ')}`}
+                      </p>
+                      <div className="flex flex-wrap gap-1.5 pt-0.5">
+                        {dupInfo.conflicts.map((c) => (
+                          <span key={c.transaction.id} className="bg-white border border-rose-200 px-2 py-0.5 rounded-md text-[10px] font-semibold text-slate-800">
+                            Matches: <strong>{c.transaction.name}</strong> ({formatSafeDate(c.transaction.date)})
+                            {c.transaction.bookNumber ? ` • Book ${c.transaction.bookNumber}` : ''}
+                            {c.transaction.couponNumber ? ` • Coupon ${c.transaction.couponNumber}` : ''}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   <div>
                     <p className="text-[8px] md:text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1">Payment History</p>
                     {effectivePaymentHistory.length > 0 ? (
@@ -1372,6 +1506,14 @@ const TransactionList: React.FC<TransactionListProps> = ({
                   {/* Columns Preview Card */}
                   {parsedTransactions.length > 0 && (
                     <div className="space-y-1.5">
+                      {csvDuplicateSet.size > 0 && (
+                        <div className="bg-rose-50 border border-rose-200 rounded-xl p-2.5 text-[11px] font-bold text-rose-800 flex items-center gap-2">
+                          <AlertCircle size={14} className="text-rose-600 shrink-0" />
+                          <span>
+                            {csvDuplicateSet.size} duplicate / repeat Book or Coupon entries detected in CSV and will be skipped automatically.
+                          </span>
+                        </div>
+                      )}
                       <h4 className="font-bold text-xs text-slate-900 px-0.5">Preview of Parsed Transactions (Up to 5 rows)</h4>
                       <div className="border border-slate-100 rounded-2xl overflow-hidden shadow-sm">
                         <div className="overflow-x-auto">
@@ -1384,12 +1526,14 @@ const TransactionList: React.FC<TransactionListProps> = ({
                                 <th className="px-3 py-2">Books/Coupons</th>
                                 <th className="px-3 py-2 text-right">Amount</th>
                                 <th className="px-3 py-2">Method</th>
-                                <th className="px-3 py-2">Treasurer</th>
+                                <th className="px-3 py-2">Status</th>
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100 font-bold bg-white">
-                              {parsedTransactions.slice(0, 5).map((row, i) => (
-                                <tr key={i}>
+                              {parsedTransactions.slice(0, 5).map((row, i) => {
+                                const csvDupReason = csvDuplicateSet.get(i);
+                                return (
+                                <tr key={i} className={csvDupReason ? "bg-rose-50/70" : undefined}>
                                   <td className="px-3 py-2 whitespace-nowrap">{row.date}</td>
                                   <td className="px-3 py-2 font-black text-slate-900 truncate max-w-[120px]">{row.name}</td>
                                   <td className="px-3 py-2">{row.area}</td>
@@ -1397,15 +1541,22 @@ const TransactionList: React.FC<TransactionListProps> = ({
                                   <td className="px-3 py-2 text-right font-black text-slate-800">₹{row.totalAmount.toLocaleString('en-IN')}</td>
                                   <td className="px-3 py-2">{row.paymentMethod}</td>
                                   <td className="px-3 py-2 text-[9px] font-black">
-                                    <span className={cn(
-                                      "px-1 py-0.5 rounded",
-                                      row.paidToTreasurer ? "bg-emerald-50 text-emerald-600" : "bg-slate-100 text-slate-500"
-                                    )}>
-                                      {row.paidToTreasurer ? "Paid" : "Pending"}
-                                    </span>
+                                    {csvDupReason ? (
+                                      <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white" title={csvDupReason}>
+                                        REPEAT ENTRY
+                                      </span>
+                                    ) : (
+                                      <span className={cn(
+                                        "px-1 py-0.5 rounded",
+                                        row.paidToTreasurer ? "bg-emerald-50 text-emerald-600" : "bg-slate-100 text-slate-500"
+                                      )}>
+                                        {row.paidToTreasurer ? "Paid" : "Pending"}
+                                      </span>
+                                    )}
                                   </td>
                                 </tr>
-                              ))}
+                                );
+                              })}
                             </tbody>
                           </table>
                         </div>

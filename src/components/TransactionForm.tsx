@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { Transaction, PaymentMethod, COUPON_PRICE, COUPONS_PER_BOOK, CustomPaymentMethod } from '@/types';
 import { cn, calculateCouponRangeFromBookString } from '@/lib/utils';
+import { checkTransactionDuplicate } from '@/lib/duplicateCheck';
 
 import TransactionList from './TransactionList';
 
@@ -275,11 +276,47 @@ const TransactionForm: React.FC<TransactionFormProps> = ({
   const [lastTransactionType, setLastTransactionType] = useState<PaymentMethod | null>(null);
   const [showQr, setShowQr] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [duplicateBlockedNotice, setDuplicateBlockedNotice] = useState<string | null>(null);
+  const duplicateAlertRef = React.useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setShowQr(false);
     setCopied(false);
   }, [formData.paymentMethod]);
+
+  const effectiveCouponForCheck =
+    formData.couponNumber?.trim() ||
+    calculateCouponRangeFromBookString(formData.bookNumber) ||
+    '';
+
+  const liveDuplicateCheck = React.useMemo(
+    () =>
+      checkTransactionDuplicate(
+        {
+          id: editingTransaction?.id,
+          bookNumber: formData.bookNumber,
+          couponNumber: effectiveCouponForCheck,
+          books: Number(formData.books) || 0,
+          coupons: Number(formData.coupons) || 0,
+        },
+        transactions || [],
+        editingTransaction?.id
+      ),
+    [
+      transactions,
+      formData.bookNumber,
+      effectiveCouponForCheck,
+      formData.books,
+      formData.coupons,
+      editingTransaction?.id,
+    ]
+  );
+
+  useEffect(() => {
+    if (!liveDuplicateCheck.hasDuplicate) {
+      setDuplicateBlockedNotice(null);
+    }
+  }, [liveDuplicateCheck.hasDuplicate]);
 
   const handleBookNumberChange = (value: string) => {
     const trimmed = value.trim();
@@ -330,6 +367,22 @@ const TransactionForm: React.FC<TransactionFormProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.name || !formData.area || (formData.books === 0 && formData.coupons === 0)) {
+      return;
+    }
+
+    if (liveDuplicateCheck.hasDuplicate) {
+      const parts: string[] = [];
+      if (liveDuplicateCheck.overlappingBooks.length > 0) {
+        parts.push(`Book No: ${liveDuplicateCheck.overlappingBooks.join(', ')}`);
+      }
+      if (liveDuplicateCheck.overlappingCoupons.length > 0) {
+        parts.push(`Coupon No: ${liveDuplicateCheck.overlappingCoupons.join(', ')}`);
+      }
+      const firstHolder = liveDuplicateCheck.conflicts[0]?.transaction?.name || 'Existing entry';
+      setDuplicateBlockedNotice(
+        `Repeat / Duplicate Entry blocked (${parts.join(' • ')}) — already added for ${firstHolder}.`
+      );
+      duplicateAlertRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
 
@@ -599,7 +652,12 @@ const TransactionForm: React.FC<TransactionFormProps> = ({
           </div>
 
           {/* Row 3: Books (25 coupons each) and Book Number (Optional) column styled as single line, light blue bg 50% opacity style */}
-          <div className="col-span-1 md:col-span-2 bg-blue-100/90 border-2 border-blue-300 p-3.5 rounded-2xl grid grid-cols-2 gap-3 shadow-sm shadow-blue-50">
+          <div className={cn(
+            "col-span-1 md:col-span-2 border-2 p-3.5 rounded-2xl grid grid-cols-2 gap-3 shadow-sm",
+            liveDuplicateCheck.overlappingBooks.length > 0
+              ? "bg-rose-50/90 border-rose-400 shadow-rose-100"
+              : "bg-blue-100/90 border-blue-300 shadow-blue-50"
+          )}>
             <div>
               <InputField 
                 label="Books (25 coupons each)" 
@@ -625,8 +683,13 @@ const TransactionForm: React.FC<TransactionFormProps> = ({
                 placeholder="e.g. 1-25" 
                 value={formData.bookNumber}
                 onChange={(e: any) => handleBookNumberChange(e.target.value)}
-                bgClass="bg-white border-blue-400 text-blue-950 placeholder:text-blue-400 focus:ring-blue-600 focus:border-blue-600 font-bold"
-                labelClass="text-blue-950 font-black"
+                bgClass={cn(
+                  "bg-white font-bold",
+                  liveDuplicateCheck.overlappingBooks.length > 0
+                    ? "border-rose-500 text-rose-900 focus:ring-rose-500 focus:border-rose-500"
+                    : "border-blue-400 text-blue-950 placeholder:text-blue-400 focus:ring-blue-600 focus:border-blue-600"
+                )}
+                labelClass={liveDuplicateCheck.overlappingBooks.length > 0 ? "text-rose-800 font-black" : "text-blue-950 font-black"}
               />
             </div>
           </div>
@@ -654,6 +717,12 @@ const TransactionForm: React.FC<TransactionFormProps> = ({
               placeholder="e.g. 1-10=10 coupons" 
               value={formData.couponNumber}
               onChange={(e: any) => handleCouponNumberChange(e.target.value)}
+              bgClass={cn(
+                liveDuplicateCheck.overlappingCoupons.length > 0
+                  ? "bg-rose-50/70 border-rose-500 text-rose-900 focus:ring-rose-500 focus:border-rose-500"
+                  : "bg-slate-50"
+              )}
+              labelClass={liveDuplicateCheck.overlappingCoupons.length > 0 ? "text-rose-700 font-black" : "text-slate-600"}
             />
             {formData.couponNumber && calculateCountFromRangeString(formData.couponNumber) !== null && (
               <p className="text-[10px] font-bold text-slate-600 mt-1 flex items-center gap-1 leading-tight">
@@ -662,6 +731,49 @@ const TransactionForm: React.FC<TransactionFormProps> = ({
               </p>
             )}
           </div>
+
+          {liveDuplicateCheck.hasDuplicate && (
+            <div
+              ref={duplicateAlertRef}
+              className="col-span-1 md:col-span-2 bg-rose-50 border-2 border-rose-300 rounded-2xl p-3.5 text-rose-900 space-y-2 animate-in fade-in duration-200"
+            >
+              <div className="flex items-start gap-2">
+                <AlertCircle size={18} className="text-rose-600 shrink-0 mt-0.5" />
+                <div className="space-y-1 min-w-0 flex-1">
+                  <div className="flex items-center flex-wrap gap-1.5">
+                    <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-rose-600 text-white">
+                      Duplicate / Repeat Entry
+                    </span>
+                    <span className="text-xs font-extrabold text-rose-900">
+                      Repeat ബുക്ക് / കൂപ്പൺ നമ്പർ add ചെയ്യാൻ കഴിയില്ല!
+                    </span>
+                  </div>
+                  <div className="text-[11px] font-bold text-rose-800 space-y-0.5">
+                    {liveDuplicateCheck.overlappingBooks.length > 0 && (
+                      <p>Repeated Book No: <span className="font-mono bg-white px-1.5 py-0.5 rounded border border-rose-200">{liveDuplicateCheck.overlappingBooks.join(', ')}</span></p>
+                    )}
+                    {liveDuplicateCheck.overlappingCoupons.length > 0 && (
+                      <p>Repeated Coupon No: <span className="font-mono bg-white px-1.5 py-0.5 rounded border border-rose-200">{liveDuplicateCheck.overlappingCoupons.join(', ')}</span></p>
+                    )}
+                  </div>
+                  <div className="pt-1 space-y-1">
+                    {liveDuplicateCheck.conflicts.slice(0, 3).map((c) => (
+                      <div key={c.transaction.id} className="text-[11px] bg-white/90 border border-rose-200 rounded-lg px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-bold text-slate-900">
+                          Existing: {c.transaction.name} ({c.transaction.area})
+                        </span>
+                        <span className="text-[10px] font-mono font-bold text-rose-700">
+                          {c.transaction.bookNumber ? `Book: ${c.transaction.bookNumber}` : ''}
+                          {c.transaction.bookNumber && c.transaction.couponNumber ? ' • ' : ''}
+                          {c.transaction.couponNumber ? `Coupon: ${c.transaction.couponNumber}` : ''}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="space-y-2 md:space-y-3">
@@ -825,6 +937,13 @@ const TransactionForm: React.FC<TransactionFormProps> = ({
           </div>
         )}
 
+        {duplicateBlockedNotice && (
+          <div className="bg-rose-50 border border-rose-300 text-rose-800 px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-2">
+            <AlertCircle size={15} className="text-rose-600 shrink-0" />
+            <span>{duplicateBlockedNotice}</span>
+          </div>
+        )}
+
         <div className="bg-slate-50 p-3 md:p-5 rounded-xl md:rounded-2xl border border-slate-100 flex items-center justify-between gap-3">
           <div>
             <p className="text-slate-500 text-[9px] md:text-[10px] font-bold uppercase tracking-wider">Total Amount</p>
@@ -832,16 +951,22 @@ const TransactionForm: React.FC<TransactionFormProps> = ({
           </div>
           <button 
             type="submit"
-            disabled={editingTransaction ? (permissions?.canEdit === false) : (permissions?.canAdd === false)}
+            disabled={(editingTransaction ? (permissions?.canEdit === false) : (permissions?.canAdd === false)) || liveDuplicateCheck.hasDuplicate}
             className={cn(
               "text-white px-4 py-2.5 md:px-6 md:py-3.5 rounded-lg md:rounded-xl font-bold flex items-center gap-1.5 shadow-md transition-all active:scale-95 text-xs md:text-sm cursor-pointer",
-              (editingTransaction ? (permissions?.canEdit === false) : (permissions?.canAdd === false))
-                ? "bg-slate-300 border border-slate-400 cursor-not-allowed opacity-50 shadow-none text-slate-500"
-                : "bg-blue-600 hover:bg-blue-700 shadow-blue-600/20"
+              liveDuplicateCheck.hasDuplicate
+                ? "bg-rose-100 border border-rose-300 cursor-not-allowed shadow-none text-rose-600"
+                : (editingTransaction ? (permissions?.canEdit === false) : (permissions?.canAdd === false))
+                  ? "bg-slate-300 border border-slate-400 cursor-not-allowed opacity-50 shadow-none text-slate-500"
+                  : "bg-blue-600 hover:bg-blue-700 shadow-blue-600/20"
             )}
           >
-            <Save size={16} />
-            {editingTransaction ? 'Update Sale' : 'Save'}
+            {liveDuplicateCheck.hasDuplicate ? <AlertCircle size={16} /> : <Save size={16} />}
+            {liveDuplicateCheck.hasDuplicate
+              ? 'Repeat Entry Blocked'
+              : editingTransaction
+                ? 'Update Sale'
+                : 'Save'}
           </button>
         </div>
 
