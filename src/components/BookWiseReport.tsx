@@ -546,13 +546,13 @@ const BookWiseReport: React.FC<BookWiseReportProps> = ({
   const totalTransactionsCount = transactions?.length || 0;
 
   return (
-    <div className="space-y-5 animate-in fade-in duration-300">
+    <div className="space-y-3 md:space-y-5 animate-in fade-in duration-300">
       {/* Page Header & Save / Print Actions */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 print:hidden">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 md:gap-3 print:hidden">
         <div>
-          <div className="flex items-center gap-2.5">
-            <BookOpen size={22} className="text-blue-600 shrink-0" />
-            <h1 className="text-xl md:text-2xl font-bold text-slate-900 tracking-tight">
+          <div className="flex items-center gap-2">
+            <BookOpen size={20} className="text-blue-600 shrink-0 md:w-[22px] md:h-[22px]" />
+            <h1 className="text-lg md:text-2xl font-bold text-slate-900 tracking-tight">
               Book Wise Sales
             </h1>
           </div>
@@ -561,13 +561,13 @@ const BookWiseReport: React.FC<BookWiseReportProps> = ({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="grid grid-cols-3 md:flex items-center gap-2 w-full md:w-auto shrink-0">
           <button
             type="button"
             disabled={!canExport || isExportingPdf || filteredRows.length === 0}
             onClick={handleSavePDF}
             className={cn(
-              'inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer',
+              'inline-flex items-center justify-center gap-1.5 px-2.5 md:px-4 py-2 rounded-xl text-[11px] md:text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer',
               !canExport || filteredRows.length === 0
                 ? 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
                 : 'bg-blue-600 hover:bg-blue-700 text-white shadow-sm'
@@ -587,7 +587,7 @@ const BookWiseReport: React.FC<BookWiseReportProps> = ({
             disabled={!canExport || filteredRows.length === 0}
             onClick={handlePrint}
             className={cn(
-              'inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer border',
+              'inline-flex items-center justify-center gap-1.5 px-2.5 md:px-4 py-2 rounded-xl text-[11px] md:text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer border',
               !canExport || filteredRows.length === 0
                 ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'
                 : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200'
@@ -603,7 +603,7 @@ const BookWiseReport: React.FC<BookWiseReportProps> = ({
             disabled={!canExport || filteredRows.length === 0}
             onClick={handleSaveCSV}
             className={cn(
-              'inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer border',
+              'inline-flex items-center justify-center gap-1.5 px-2.5 md:px-4 py-2 rounded-xl text-[11px] md:text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer border',
               !canExport || filteredRows.length === 0
                 ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'
                 : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200'
@@ -653,70 +653,86 @@ const BookWiseReport: React.FC<BookWiseReportProps> = ({
       </div>
 
       {/* 4-Column Summary Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 print:hidden">
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <div className="text-xs font-medium text-slate-500">Sold Books</div>
-          <div className="mt-1 text-2xl font-bold text-slate-900 tabular-nums font-mono">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 md:gap-3 print:hidden">
+        <div className="bg-white border border-slate-200 rounded-xl p-3 md:p-4">
+          <div className="text-[11px] md:text-xs font-medium text-slate-500">Sold Books</div>
+          <div className="mt-0.5 md:mt-1 text-xl md:text-2xl font-bold text-slate-900 tabular-nums font-mono">
             {summary.totalRows.toLocaleString('en-IN')}
           </div>
-          <div className="mt-1 text-xs text-slate-500 tabular-nums">
+          <div className="mt-0.5 md:mt-1 text-[11px] md:text-xs text-slate-500 tabular-nums truncate">
             {summary.uniqueBooks.toLocaleString('en-IN')} unique book nos
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <div className="text-xs font-medium text-slate-500">Coupons Covered</div>
-          <div className="mt-1 text-2xl font-bold text-slate-900 tabular-nums font-mono">
+        <div className="bg-white border border-slate-200 rounded-xl p-3 md:p-4">
+          <div className="text-[11px] md:text-xs font-medium text-slate-500">Coupons Covered</div>
+          <div className="mt-0.5 md:mt-1 text-xl md:text-2xl font-bold text-slate-900 tabular-nums font-mono">
             {summary.totalCoupons.toLocaleString('en-IN')}
           </div>
-          <div className="mt-1 text-xs text-slate-500 tabular-nums">
+          <div className="mt-0.5 md:mt-1 text-[11px] md:text-xs text-slate-500 tabular-nums truncate">
             {COUPONS_PER_BOOK} coupons per full book
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <div className="text-xs font-medium text-slate-500">Total Sale Value</div>
-          <div className="mt-1 text-2xl font-bold text-slate-900 tabular-nums font-mono">
+        <div className="bg-white border border-slate-200 rounded-xl p-3 md:p-4">
+          <div className="text-[11px] md:text-xs font-medium text-slate-500">Total Sale Value</div>
+          <div className="mt-0.5 md:mt-1 text-xl md:text-2xl font-bold text-slate-900 tabular-nums font-mono">
             ₹{summary.totalAmount.toLocaleString('en-IN')}
           </div>
-          <div className="mt-1 text-xs text-slate-500 tabular-nums">
+          <div className="mt-0.5 md:mt-1 text-[11px] md:text-xs text-slate-500 tabular-nums truncate">
             Paid ₹{summary.paidAmount.toLocaleString('en-IN')} · Credit ₹{summary.creditAmount.toLocaleString('en-IN')}
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <div className="text-xs font-medium text-slate-500">Treasurer Handover</div>
-          <div className="mt-1 text-2xl font-bold text-slate-900 tabular-nums font-mono">
+        <div className="bg-white border border-slate-200 rounded-xl p-3 md:p-4">
+          <div className="text-[11px] md:text-xs font-medium text-slate-500">Treasurer Handover</div>
+          <div className="mt-0.5 md:mt-1 text-xl md:text-2xl font-bold text-slate-900 tabular-nums font-mono">
             {summary.treasurerPaidCount} / {summary.totalRows}
           </div>
-          <div className="mt-1 text-xs text-slate-500 tabular-nums">
+          <div className="mt-0.5 md:mt-1 text-[11px] md:text-xs text-slate-500 tabular-nums truncate">
             {summary.totalRows - summary.treasurerPaidCount} pending handover
           </div>
         </div>
       </div>
 
-      {/* Search, View Mode & Filters */}
-      <div className="bg-white border border-slate-200 rounded-xl p-3 space-y-3 print:hidden">
-        <div className="flex flex-col lg:flex-row gap-2.5 lg:items-center justify-between">
+      {/* Search, View Mode & Filters (Compact 2-line mobile button grids) */}
+      <div className="bg-white border border-slate-200 rounded-xl p-2.5 md:p-3 space-y-2 print:hidden">
+        <div className="flex flex-col lg:flex-row gap-2 lg:items-center justify-between">
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search Book No (e.g. 71), Coupon No, Buyer Name, Phone, or Area..."
-              className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 placeholder:text-slate-400 focus:ring-2 focus:ring-blue-500 focus:bg-white outline-none transition-colors"
+              placeholder="Search Book No, Coupon No, Name, Phone, Area..."
+              className={cn(
+                'w-full pl-8 py-1.5 md:py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs md:text-sm text-slate-900 placeholder:text-slate-400 focus:ring-2 focus:ring-blue-500 focus:bg-white outline-none transition-colors',
+                searchTerm || statusFilter !== 'all' ? 'pr-20' : 'pr-3'
+              )}
             />
+            {(searchTerm || statusFilter !== 'all') && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchTerm('');
+                  setStatusFilter('all');
+                }}
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 bg-white border border-slate-200 rounded-md cursor-pointer whitespace-nowrap"
+              >
+                <RotateCcw size={11} />
+                <span>Reset</span>
+              </button>
+            )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {/* Segmented Mode Toggle */}
-            <div className="inline-flex items-center p-1 bg-slate-100 rounded-lg">
+          {/* Filter Line 1: Mode Switch + Sort */}
+          <div className="grid grid-cols-2 lg:flex items-center gap-2 shrink-0">
+            <div className="grid grid-cols-2 p-0.5 bg-slate-100 rounded-lg border border-slate-200/60">
               <button
                 type="button"
                 onClick={() => setViewMode('individual')}
                 className={cn(
-                  'px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer',
+                  'px-2 md:px-3 py-1.5 text-[11px] md:text-xs font-semibold rounded-md transition-colors whitespace-nowrap text-center cursor-pointer',
                   viewMode === 'individual'
                     ? 'bg-white text-slate-900 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
@@ -728,7 +744,7 @@ const BookWiseReport: React.FC<BookWiseReportProps> = ({
                 type="button"
                 onClick={() => setViewMode('entry')}
                 className={cn(
-                  'px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer',
+                  'px-2 md:px-3 py-1.5 text-[11px] md:text-xs font-semibold rounded-md transition-colors whitespace-nowrap text-center cursor-pointer',
                   viewMode === 'entry'
                     ? 'bg-white text-slate-900 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
@@ -738,12 +754,11 @@ const BookWiseReport: React.FC<BookWiseReportProps> = ({
               </button>
             </div>
 
-            {/* Sort Selector */}
             <select
               value={sortMode}
               onChange={(e) => setSortMode(e.target.value as SortMode)}
               aria-label="Sort books"
-              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+              className="w-full lg:w-auto px-2.5 md:px-3 py-1.5 md:py-2 bg-slate-50 border border-slate-200 rounded-lg text-[11px] md:text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer truncate"
             >
               <option value="date-desc">Newest Sale First</option>
               <option value="date-asc">Oldest Sale First</option>
@@ -753,51 +768,42 @@ const BookWiseReport: React.FC<BookWiseReportProps> = ({
           </div>
         </div>
 
-        {/* Status Filter Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100">
-          <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg">
-            {(
-              [
-                { id: 'all', label: 'All Books' },
-                { id: 'paid', label: 'Paid' },
-                { id: 'credit', label: 'Credit' },
-                { id: 'treasurer-pending', label: 'Treasurer Pending' },
-                ...(repeatCount > 0
-                  ? [{ id: 'repeat', label: `Repeat (${repeatCount})` }]
-                  : []),
-              ] as Array<{ id: StatusFilter; label: string }>
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setStatusFilter(tab.id)}
-                className={cn(
-                  'px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer',
-                  statusFilter === tab.id
-                    ? tab.id === 'repeat'
-                      ? 'bg-rose-600 text-white shadow-xs'
-                      : 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                )}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-
-          {(searchTerm || statusFilter !== 'all') && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearchTerm('');
-                setStatusFilter('all');
-              }}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <RotateCcw size={13} />
-              <span>Reset filters</span>
-            </button>
+        {/* Filter Line 2: Equal-aligned Status Filter Button Grid */}
+        <div
+          className={cn(
+            'grid gap-1 p-1 bg-slate-100 rounded-lg md:inline-flex md:w-auto',
+            repeatCount > 0 ? 'grid-cols-5' : 'grid-cols-4'
           )}
+        >
+          {(
+            [
+              { id: 'all', mobileLabel: 'All', desktopLabel: 'All Books' },
+              { id: 'paid', mobileLabel: 'Paid', desktopLabel: 'Paid' },
+              { id: 'credit', mobileLabel: 'Credit', desktopLabel: 'Credit' },
+              { id: 'treasurer-pending', mobileLabel: 'Tr. Due', desktopLabel: 'Treasurer Pending' },
+              ...(repeatCount > 0
+                ? [{ id: 'repeat', mobileLabel: `Rep (${repeatCount})`, desktopLabel: `Repeat (${repeatCount})` }]
+                : []),
+            ] as Array<{ id: StatusFilter; mobileLabel: string; desktopLabel: string }>
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setStatusFilter(tab.id)}
+              className={cn(
+                'px-1.5 md:px-3 py-1.5 text-[11px] md:text-xs font-semibold rounded-md transition-colors whitespace-nowrap text-center cursor-pointer truncate',
+                statusFilter === tab.id
+                  ? tab.id === 'repeat'
+                    ? 'bg-rose-600 text-white shadow-xs'
+                    : 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              )}
+              title={tab.desktopLabel}
+            >
+              <span className="md:hidden">{tab.mobileLabel}</span>
+              <span className="hidden md:inline">{tab.desktopLabel}</span>
+            </button>
+          ))}
         </div>
       </div>
 
