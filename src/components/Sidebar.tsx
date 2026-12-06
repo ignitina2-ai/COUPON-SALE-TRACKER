@@ -15,7 +15,8 @@ import {
   Banknote,
   LogOut,
   Download,
-  CheckCircle2
+  CheckCircle2,
+  BookOpen
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { version } from '../../package.json';
@@ -52,6 +53,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   const menuItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'transactions', label: 'Transaction History', icon: History },
+    { id: 'book-wise', label: 'Book Wise', icon: BookOpen },
     { id: 'credit', label: 'Credit Management', icon: CreditCard },
     { id: 'secretary-handover', label: 'Treasury Handover', icon: Users },
     { id: 'prize-collection', label: 'Prize Collection', icon: Gift },
@@ -174,7 +176,7 @@ const Sidebar: React.FC<SidebarProps> = ({
           </div>
 
           {/* Navigation */}
-          <nav className="flex-1 py-4 px-2 space-y-2">
+          <nav className="flex-1 py-4 px-2 space-y-2 overflow-y-auto md:overflow-visible">
             {menuItems.map((item) => (
               <button
                 key={item.id}

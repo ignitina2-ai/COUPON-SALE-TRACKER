@@ -9,6 +9,7 @@ import Sidebar from './components/Sidebar';
 import Dashboard from './components/Dashboard';
 import TransactionForm from './components/TransactionForm';
 import TransactionList from './components/TransactionList';
+import BookWiseReport from './components/BookWiseReport';
 import CreditManagement from './components/CreditManagement';
 import SponsorsList from './components/SponsorsList';
 import PrizeCollection from './components/PrizeCollection';
@@ -1789,6 +1790,25 @@ export default function App() {
               }, 100);
             }}
             customPaymentLabels={labels}
+            permissions={userPermissions}
+          />
+        );
+      case 'book-wise':
+        return (
+          <BookWiseReport
+            transactions={appData.transactions}
+            customPaymentLabels={labels}
+            onToggleTreasurer={toggleTreasurer}
+            onEditTransaction={(t) => {
+              setEditingTransaction(t);
+              setActiveTab('dashboard');
+              setTimeout(() => {
+                const element = document.getElementById('dashboard-add-sale-form-container');
+                if (element) {
+                  element.scrollIntoView({ behavior: 'smooth' });
+                }
+              }, 100);
+            }}
             permissions={userPermissions}
           />
         );
