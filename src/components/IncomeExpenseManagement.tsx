@@ -22,7 +22,8 @@ import {
   X,
   Upload,
   AlertCircle,
-  Printer
+  Printer,
+  Calculator
 } from 'lucide-react';
 import { IncomeExpense, EntryType } from '@/types';
 import { cn } from '@/lib/utils';
@@ -33,6 +34,7 @@ import Papa from 'papaparse';
 import { uploadFile, deleteFileFromStorage } from '../lib/storage';
 import { auth } from '../lib/firebase';
 import ConfirmationModal from './ConfirmationModal';
+import AmountCalculatorModal from './AmountCalculatorModal';
 
 interface IncomeExpenseManagementProps {
   entries: IncomeExpense[];
@@ -76,6 +78,7 @@ const IncomeExpenseManagement: React.FC<IncomeExpenseManagementProps> = ({
     receiptName: ''
   });
   const [isUploadingReceipt, setIsUploadingReceipt] = useState(false);
+  const [isCalculatorOpen, setIsCalculatorOpen] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittingError, setSubmittingError] = useState<string | null>(null);
@@ -325,6 +328,12 @@ const IncomeExpenseManagement: React.FC<IncomeExpenseManagementProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.description || !formData.amount) return;
+
+    const parsedAmount = Number(formData.amount);
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+      setSubmittingError('Please enter a valid amount greater than 0.');
+      return;
+    }
 
     setIsSubmitting(true);
     setSubmittingError(null);
@@ -796,19 +805,37 @@ const IncomeExpenseManagement: React.FC<IncomeExpenseManagementProps> = ({
               </div>
 
               <div className="space-y-1">
-                <label className="text-[10px] font-bold text-slate-600 ml-1 uppercase tracking-wider">Amount</label>
-                <div className="relative">
-                  <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-xs">₹</div>
-                  <input 
-                    type="number"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    value={formData.amount}
-                    onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
-                    className="w-full pl-8 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-xs font-bold text-slate-900"
-                    placeholder="0"
-                    required
-                  />
+                <label className="text-[11px] font-bold text-slate-600 ml-0.5 uppercase tracking-wider block">
+                  Amount
+                </label>
+                <div className="flex items-center gap-2.5">
+                  <div className="flex-1 flex items-center gap-1.5 border-b-2 border-teal-500 focus-within:border-teal-600 pb-1.5 pt-1 bg-transparent transition-colors">
+                    <span className="text-teal-600 font-bold text-sm select-none">₹</span>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={formData.amount}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        if (/^\d*(\.\d{0,2})?$/.test(raw)) {
+                          setFormData({ ...formData, amount: raw });
+                        }
+                      }}
+                      className="w-full bg-transparent outline-none text-sm font-bold text-slate-900 tabular-nums placeholder:text-slate-300"
+                      placeholder="0"
+                      aria-label="Amount"
+                      required
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsCalculatorOpen(true)}
+                    className="w-10 h-10 rounded-full bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center shadow-sm transition active:scale-95 shrink-0 cursor-pointer"
+                    title="Open calculator"
+                    aria-label="Open amount calculator"
+                  >
+                    <Calculator size={18} />
+                  </button>
                 </div>
               </div>
 
@@ -1301,6 +1328,16 @@ const IncomeExpenseManagement: React.FC<IncomeExpenseManagementProps> = ({
         </div>,
         document.body
       )}
+
+      <AmountCalculatorModal
+        isOpen={isCalculatorOpen}
+        initialAmount={formData.amount}
+        onApply={(calculatedAmount) => {
+          setSubmittingError(null);
+          setFormData((prev) => ({ ...prev, amount: calculatedAmount }));
+        }}
+        onClose={() => setIsCalculatorOpen(false)}
+      />
     </div>
   );
 };
