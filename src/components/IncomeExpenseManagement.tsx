@@ -830,11 +830,11 @@ const IncomeExpenseManagement: React.FC<IncomeExpenseManagementProps> = ({
                   <button
                     type="button"
                     onClick={() => setIsCalculatorOpen(true)}
-                    className="w-10 h-10 rounded-full bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center shadow-sm transition active:scale-95 shrink-0 cursor-pointer"
+                    className="w-8 h-8 rounded-full bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center shadow-sm transition active:scale-95 shrink-0 cursor-pointer"
                     title="Open calculator"
                     aria-label="Open amount calculator"
                   >
-                    <Calculator size={18} />
+                    <Calculator size={15} />
                   </button>
                 </div>
               </div>

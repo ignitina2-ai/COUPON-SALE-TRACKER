@@ -315,45 +315,42 @@ const AmountCalculatorModal: React.FC<AmountCalculatorModalProps> = ({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-label="Amount Calculator"
     >
       <div
-        className="w-full sm:max-w-sm bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in slide-in-from-bottom-4 sm:zoom-in-95 duration-200"
+        className="w-full max-w-[276px] bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden animate-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-5 py-3.5 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
-          <div>
-            <h3 className="text-sm font-black text-slate-900 tracking-tight">Amount Calculator</h3>
-            <p className="text-[11px] font-medium text-slate-500">Calculate or adjust amount and apply</p>
-          </div>
+        <div className="px-3.5 py-2 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
+          <h3 className="text-xs font-black text-slate-900 tracking-tight">Amount Calculator</h3>
           <button
             type="button"
             onClick={onClose}
-            className="w-9 h-9 rounded-full bg-white border border-slate-200 text-slate-500 hover:text-slate-900 hover:bg-slate-100 flex items-center justify-center transition cursor-pointer active:scale-95"
+            className="w-7 h-7 rounded-full bg-white border border-slate-200 text-slate-500 hover:text-slate-900 hover:bg-slate-100 flex items-center justify-center transition cursor-pointer active:scale-95"
             aria-label="Close calculator"
           >
-            <X size={17} />
+            <X size={14} />
           </button>
         </div>
 
         {/* Display */}
-        <div className="px-5 py-4 bg-slate-900 text-white">
-          <div className="text-right text-xs font-medium text-slate-400 min-h-[18px] break-all tabular-nums">
+        <div className="px-3.5 py-2.5 bg-slate-900 text-white">
+          <div className="text-right text-[11px] font-medium text-slate-400 min-h-[16px] break-all tabular-nums">
             {formatExpressionDisplay(expression)}
           </div>
-          <div className="mt-1 flex items-baseline justify-between gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-teal-400">
+          <div className="mt-0.5 flex items-baseline justify-between gap-2">
+            <span className="text-[9px] font-bold uppercase tracking-wider text-teal-400">
               {errorMsg ? 'Check Input' : 'Result'}
             </span>
             <div
               className={cn(
-                'text-right text-3xl font-black tracking-tight tabular-nums truncate',
-                errorMsg ? 'text-rose-400 text-xl' : 'text-white'
+                'text-right text-xl font-black tracking-tight tabular-nums truncate',
+                errorMsg ? 'text-rose-400 text-sm' : 'text-white'
               )}
             >
               {errorMsg || displayTotal}
@@ -362,28 +359,28 @@ const AmountCalculatorModal: React.FC<AmountCalculatorModalProps> = ({
         </div>
 
         {/* Keypad */}
-        <div className="p-4 bg-white space-y-2.5">
-          <div className="grid grid-cols-4 gap-2.5">
+        <div className="p-2.5 bg-white">
+          <div className="grid grid-cols-4 gap-1.5">
             {/* Row 1 */}
             <button
               type="button"
               onClick={handleClear}
-              className="h-12 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-black text-sm transition active:scale-95 cursor-pointer"
+              className="h-9 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-black text-xs transition active:scale-95 cursor-pointer"
             >
               AC
             </button>
             <button
               type="button"
               onClick={handleBackspace}
-              className="h-12 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold flex items-center justify-center transition active:scale-95 cursor-pointer"
+              className="h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold flex items-center justify-center transition active:scale-95 cursor-pointer"
               aria-label="Backspace"
             >
-              <Delete size={19} />
+              <Delete size={15} />
             </button>
             <button
               type="button"
               onClick={() => appendOperator('/')}
-              className="h-12 rounded-2xl bg-blue-50 hover:bg-blue-100 text-blue-700 font-black text-lg transition active:scale-95 cursor-pointer"
+              className="h-9 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 font-black text-sm transition active:scale-95 cursor-pointer"
               aria-label="Divide"
             >
               ÷
@@ -391,7 +388,7 @@ const AmountCalculatorModal: React.FC<AmountCalculatorModalProps> = ({
             <button
               type="button"
               onClick={() => appendOperator('*')}
-              className="h-12 rounded-2xl bg-blue-50 hover:bg-blue-100 text-blue-700 font-black text-lg transition active:scale-95 cursor-pointer"
+              className="h-9 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 font-black text-sm transition active:scale-95 cursor-pointer"
               aria-label="Multiply"
             >
               ×
@@ -403,7 +400,7 @@ const AmountCalculatorModal: React.FC<AmountCalculatorModalProps> = ({
                 key={digit}
                 type="button"
                 onClick={() => appendDigit(digit)}
-                className="h-12 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-slate-900 font-bold text-lg tabular-nums transition active:scale-95 cursor-pointer"
+                className="h-9 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-slate-900 font-bold text-sm tabular-nums transition active:scale-95 cursor-pointer"
               >
                 {digit}
               </button>
@@ -411,7 +408,7 @@ const AmountCalculatorModal: React.FC<AmountCalculatorModalProps> = ({
             <button
               type="button"
               onClick={() => appendOperator('-')}
-              className="h-12 rounded-2xl bg-blue-50 hover:bg-blue-100 text-blue-700 font-black text-xl transition active:scale-95 cursor-pointer"
+              className="h-9 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 font-black text-base transition active:scale-95 cursor-pointer"
               aria-label="Subtract"
             >
               −
@@ -423,7 +420,7 @@ const AmountCalculatorModal: React.FC<AmountCalculatorModalProps> = ({
                 key={digit}
                 type="button"
                 onClick={() => appendDigit(digit)}
-                className="h-12 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-slate-900 font-bold text-lg tabular-nums transition active:scale-95 cursor-pointer"
+                className="h-9 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-slate-900 font-bold text-sm tabular-nums transition active:scale-95 cursor-pointer"
               >
                 {digit}
               </button>
@@ -431,7 +428,7 @@ const AmountCalculatorModal: React.FC<AmountCalculatorModalProps> = ({
             <button
               type="button"
               onClick={() => appendOperator('+')}
-              className="h-12 rounded-2xl bg-blue-50 hover:bg-blue-100 text-blue-700 font-black text-xl transition active:scale-95 cursor-pointer"
+              className="h-9 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 font-black text-base transition active:scale-95 cursor-pointer"
               aria-label="Add"
             >
               +
@@ -443,7 +440,7 @@ const AmountCalculatorModal: React.FC<AmountCalculatorModalProps> = ({
                 key={digit}
                 type="button"
                 onClick={() => appendDigit(digit)}
-                className="h-12 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-slate-900 font-bold text-lg tabular-nums transition active:scale-95 cursor-pointer"
+                className="h-9 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-slate-900 font-bold text-sm tabular-nums transition active:scale-95 cursor-pointer"
               >
                 {digit}
               </button>
@@ -451,7 +448,7 @@ const AmountCalculatorModal: React.FC<AmountCalculatorModalProps> = ({
             <button
               type="button"
               onClick={handleEquals}
-              className="h-12 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-black text-xl transition active:scale-95 cursor-pointer shadow-sm"
+              className="h-9 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black text-base transition active:scale-95 cursor-pointer shadow-sm"
               aria-label="Equals"
             >
               =
@@ -461,31 +458,31 @@ const AmountCalculatorModal: React.FC<AmountCalculatorModalProps> = ({
             <button
               type="button"
               onClick={() => appendDigit('00')}
-              className="h-12 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-slate-900 font-bold text-base tabular-nums transition active:scale-95 cursor-pointer"
+              className="h-9 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-slate-900 font-bold text-xs tabular-nums transition active:scale-95 cursor-pointer"
             >
               00
             </button>
             <button
               type="button"
               onClick={() => appendDigit('0')}
-              className="h-12 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-slate-900 font-bold text-lg tabular-nums transition active:scale-95 cursor-pointer"
+              className="h-9 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-slate-900 font-bold text-sm tabular-nums transition active:scale-95 cursor-pointer"
             >
               0
             </button>
             <button
               type="button"
               onClick={() => appendDigit('.')}
-              className="h-12 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-slate-900 font-black text-xl transition active:scale-95 cursor-pointer"
+              className="h-9 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-slate-900 font-black text-base transition active:scale-95 cursor-pointer"
             >
               .
             </button>
             <button
               type="button"
               onClick={handleApply}
-              className="h-12 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1 transition active:scale-95 cursor-pointer shadow-sm"
+              className="h-9 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-[11px] uppercase tracking-wider flex items-center justify-center gap-0.5 transition active:scale-95 cursor-pointer shadow-sm"
               aria-label="Apply calculated amount"
             >
-              <Check size={16} />
+              <Check size={13} />
               <span>OK</span>
             </button>
           </div>
