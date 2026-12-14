@@ -2151,6 +2151,12 @@ export default function App() {
         onGoHome={handleGoHomeOverview}
         user={user}
         isPrimaryAdmin={isPrimaryAdmin}
+        resolvedLogo={resolvedLogo}
+        counts={{
+          transactions: appData.transactions.length,
+          creditPending: appData.transactions.filter(t => (Number(t.creditAmount) || 0) > 0).length,
+          checklistPending: (appData.checklistItems || []).filter(i => !i.completed).length,
+        }}
         permissions={userPermissions}
         onLogout={handleGoogleLogout}
       />
@@ -2158,7 +2164,7 @@ export default function App() {
       {/* Main Content */}
       <main className={cn(
         "transition-all duration-300 ease-in-out min-h-screen",
-        isSidebarOpen ? "md:ml-64" : "md:ml-20"
+        isSidebarOpen ? "md:ml-[296px]" : "md:ml-[84px]"
       )}>
         {/* Top Header (Mobile Only) */}
         <div className="md:hidden bg-white border-b border-slate-200 p-3 flex items-center justify-between sticky top-0 z-30 font-sans">
