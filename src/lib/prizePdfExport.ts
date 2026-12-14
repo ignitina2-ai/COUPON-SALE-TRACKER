@@ -207,7 +207,8 @@ function drawTableHeaderRow(
   ctx: CanvasRenderingContext2D,
   columns: TableColumn[],
   y: number,
-  headerBg = '#1b5e20'
+  headerBg = '#1b5e20',
+  fontSize = 16
 ): number {
   const headerH = 44;
   ctx.save();
@@ -215,20 +216,20 @@ function drawTableHeaderRow(
   ctx.fillRect(MARGIN_X, y, CONTENT_W, headerH);
 
   let x = MARGIN_X;
-  ctx.font = `700 17px ${FONT_STACK}`;
+  ctx.font = `700 ${fontSize}px ${FONT_STACK}`;
   ctx.fillStyle = '#ffffff';
 
   for (const col of columns) {
-    const padX = 12;
+    const padX = 10;
     if (col.align === 'center') {
       ctx.textAlign = 'center';
-      ctx.fillText(col.header, x + col.width / 2, y + 13);
+      ctx.fillText(col.header, x + col.width / 2, y + 14);
     } else if (col.align === 'right') {
       ctx.textAlign = 'right';
-      ctx.fillText(col.header, x + col.width - padX, y + 13);
+      ctx.fillText(col.header, x + col.width - padX, y + 14);
     } else {
       ctx.textAlign = 'left';
-      ctx.fillText(col.header, x + padX, y + 13);
+      ctx.fillText(col.header, x + padX, y + 14);
     }
     x += col.width;
   }
@@ -410,12 +411,13 @@ export async function exportPrizeCollectionPDF(options: PrizeReportExportOptions
     y += 30;
 
     const trustCols: TableColumn[] = [
-      { header: '#', width: 60, align: 'center' },
-      { header: 'Prize No', width: 140, bold: true, color: '#065f46' },
-      { header: 'Prize Item', width: 250, bold: true },
-      { header: 'Sponsor Name (Malayalam)', width: 418, color: '#065f46' },
-      { header: 'Contact No.', width: 185, bold: true },
-      { header: 'Cost Amount', width: 195, align: 'right', bold: true },
+      { header: '#', width: 50, align: 'center' },
+      { header: 'Prize No', width: 115, bold: true, color: '#065f46' },
+      { header: 'Prize Item', width: 195, bold: true },
+      { header: 'Display Sponsor', width: 285, color: '#065f46' },
+      { header: 'Original Sponsor Details', width: 285, color: '#334155' },
+      { header: 'Contact No.', width: 163, bold: true },
+      { header: 'Cost Amount', width: 155, align: 'right', bold: true },
     ];
 
     const trustItems = prizes.filter((p) => prizeTracking[p.prize_no]?.status === 'TRUST');
@@ -428,21 +430,22 @@ export async function exportPrizeCollectionPDF(options: PrizeReportExportOptions
               p.prize_no,
               p.prize_item,
               p.display_sponsor || '-',
+              p.origin_sponsor || '-',
               track?.contactNumber || p.contact_number || '-',
               `Rs. ${(track?.amount || 0).toLocaleString('en-IN')}`,
             ];
           })
-        : [['-', 'None', 'No items', 'No trust purchases recorded', '-', 'Rs. 0']];
+        : [['-', 'None', 'No items', 'No trust purchases recorded', '-', '-', 'Rs. 0']];
 
-    const preparedTrust = measureAndPrepareRows(page.ctx, trustCols, trustRows);
-    y = drawTableHeaderRow(page.ctx, trustCols, y, '#b45309');
+    const preparedTrust = measureAndPrepareRows(page.ctx, trustCols, trustRows, undefined, 15, 20, 9);
+    y = drawTableHeaderRow(page.ctx, trustCols, y, '#b45309', 15);
 
     preparedTrust.forEach((row, idx) => {
       if (y + row.height > PAGE_H - MARGIN_BOTTOM) {
         page = startNewPage();
-        y = drawTableHeaderRow(page.ctx, trustCols, MARGIN_TOP, '#b45309');
+        y = drawTableHeaderRow(page.ctx, trustCols, MARGIN_TOP, '#b45309', 15);
       }
-      y = drawPreparedRow(page.ctx, trustCols, row, y, idx % 2 === 1);
+      y = drawPreparedRow(page.ctx, trustCols, row, y, idx % 2 === 1, 15, 20, 9);
     });
 
     y += 34;
@@ -459,12 +462,13 @@ export async function exportPrizeCollectionPDF(options: PrizeReportExportOptions
     y += 30;
 
     const cashCols: TableColumn[] = [
-      { header: '#', width: 60, align: 'center' },
-      { header: 'Prize No', width: 140, bold: true, color: '#b45309' },
-      { header: 'Prize Item', width: 250, bold: true },
-      { header: 'Sponsor Name (Malayalam)', width: 418, color: '#065f46' },
-      { header: 'Contact No.', width: 185, bold: true },
-      { header: 'Cash Amount', width: 195, align: 'right', bold: true, color: '#b45309' },
+      { header: '#', width: 50, align: 'center' },
+      { header: 'Prize No', width: 115, bold: true, color: '#b45309' },
+      { header: 'Prize Item', width: 195, bold: true },
+      { header: 'Display Sponsor', width: 285, color: '#065f46' },
+      { header: 'Original Sponsor Details', width: 285, color: '#334155' },
+      { header: 'Contact No.', width: 163, bold: true },
+      { header: 'Cash Amount', width: 155, align: 'right', bold: true, color: '#b45309' },
     ];
 
     const cashItems = prizes.filter((p) => prizeTracking[p.prize_no]?.status === 'CASH');
@@ -477,21 +481,22 @@ export async function exportPrizeCollectionPDF(options: PrizeReportExportOptions
               p.prize_no,
               p.prize_item,
               p.display_sponsor || '-',
+              p.origin_sponsor || '-',
               track?.contactNumber || p.contact_number || '-',
               `Rs. ${(track?.amount || 0).toLocaleString('en-IN')}`,
             ];
           })
-        : [['-', 'None', 'No items', 'No cash collected prizes recorded', '-', 'Rs. 0']];
+        : [['-', 'None', 'No items', 'No cash collected prizes recorded', '-', '-', 'Rs. 0']];
 
-    const preparedCash = measureAndPrepareRows(page.ctx, cashCols, cashRows);
-    y = drawTableHeaderRow(page.ctx, cashCols, y, '#d97706');
+    const preparedCash = measureAndPrepareRows(page.ctx, cashCols, cashRows, undefined, 15, 20, 9);
+    y = drawTableHeaderRow(page.ctx, cashCols, y, '#d97706', 15);
 
     preparedCash.forEach((row, idx) => {
       if (y + row.height > PAGE_H - MARGIN_BOTTOM) {
         page = startNewPage();
-        y = drawTableHeaderRow(page.ctx, cashCols, MARGIN_TOP, '#d97706');
+        y = drawTableHeaderRow(page.ctx, cashCols, MARGIN_TOP, '#d97706', 15);
       }
-      y = drawPreparedRow(page.ctx, cashCols, row, y, idx % 2 === 1);
+      y = drawPreparedRow(page.ctx, cashCols, row, y, idx % 2 === 1, 15, 20, 9);
     });
 
     y += 34;
@@ -563,11 +568,12 @@ export async function exportPrizeCollectionPDF(options: PrizeReportExportOptions
 
     // Total width = 1248 (= CONTENT_W = 1360 - 112)
     const columns: TableColumn[] = [
-      { header: 'Prize No.', width: 136, bold: true, color: '#065f46' },
-      { header: 'Prize Item', width: 256, bold: true, color: '#0f172a' },
-      { header: 'Display Sponsor (Malayalam)', width: 472, color: '#065f46' },
-      { header: 'Contact Number', width: 194, bold: true, color: '#1e293b' },
-      { header: 'Status', width: 190, bold: true },
+      { header: 'Prize No.', width: 108, bold: true, color: '#065f46' },
+      { header: 'Prize Item', width: 195, bold: true, color: '#0f172a' },
+      { header: 'Display Sponsor', width: 315, color: '#065f46' },
+      { header: 'Original Sponsor Details', width: 315, color: '#334155' },
+      { header: 'Contact Number', width: 165, bold: true, color: '#1e293b' },
+      { header: 'Status', width: 150, bold: true },
     ];
 
     const rowStyles: TableRowStyle[] = [];
@@ -596,27 +602,28 @@ export async function exportPrizeCollectionPDF(options: PrizeReportExportOptions
 
       rowStyles.push({
         fillBg,
-        textColors: [undefined, undefined, undefined, contactNo !== '-' ? '#0f172a' : '#94a3b8', statusColor],
+        textColors: [undefined, undefined, undefined, undefined, contactNo !== '-' ? '#0f172a' : '#94a3b8', statusColor],
       });
 
       return [
         p.prize_no,
         p.prize_item,
         p.display_sponsor || '-',
+        p.origin_sponsor || '-',
         contactNo,
         statusText,
       ];
     });
 
-    const prepared = measureAndPrepareRows(page.ctx, columns, rawRows, rowStyles, 17, 23, 10);
-    y = drawTableHeaderRow(page.ctx, columns, y);
+    const prepared = measureAndPrepareRows(page.ctx, columns, rawRows, rowStyles, 15, 20, 9);
+    y = drawTableHeaderRow(page.ctx, columns, y, '#1b5e20', 15);
 
     prepared.forEach((row, idx) => {
       if (y + row.height > PAGE_H - MARGIN_BOTTOM) {
         page = startNewPage();
-        y = drawTableHeaderRow(page.ctx, columns, MARGIN_TOP);
+        y = drawTableHeaderRow(page.ctx, columns, MARGIN_TOP, '#1b5e20', 15);
       }
-      y = drawPreparedRow(page.ctx, columns, row, y, idx % 2 === 1, 17, 23, 10);
+      y = drawPreparedRow(page.ctx, columns, row, y, idx % 2 === 1, 15, 20, 9);
     });
   }
 
