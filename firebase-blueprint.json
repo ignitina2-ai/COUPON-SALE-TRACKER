@@ -146,6 +146,27 @@
         "enabled": { "type": "boolean", "description": "Whether push notifications are enabled on this device" }
       },
       "required": ["endpoint", "keys", "userEmail", "updatedAt"]
+    },
+    "ChecklistItem": {
+      "title": "ChecklistItem",
+      "description": "Shared operational checklist item for coupon sale, prize, and event coordination",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "completed": { "type": "boolean" },
+        "category": { "type": "string", "maxLength": 60 },
+        "priority": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH"] },
+        "dueDate": { "type": "string", "maxLength": 32 },
+        "assignedTo": { "type": "string", "maxLength": 100 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "createdBy": { "type": "string", "maxLength": 254 },
+        "completedAt": { "type": "string", "maxLength": 64 },
+        "completedBy": { "type": "string", "maxLength": 254 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "title", "completed", "createdAt"]
     }
   },
   "firestore": {
@@ -184,6 +205,10 @@
     "/pushSubscriptions/{subscriptionId}": {
       "schema": "PushSubscriptionRecord",
       "description": "Registered Web Push device subscriptions for closed-app background notifications"
+    },
+    "/checklistItems/{checklistId}": {
+      "schema": "ChecklistItem",
+      "description": "Shared operational checklist items for the team"
     }
   }
 }

@@ -68,6 +68,7 @@ export interface AppData {
   sponsors: Sponsor[];
   incomeExpenses: IncomeExpense[];
   secretaryHandovers: SecretaryHandover[];
+  checklistItems?: ChecklistItem[];
   logo?: string;
   logoMobile?: string;
   logoDesktop?: string;
@@ -108,6 +109,24 @@ export interface IncomeExpense {
   category?: string;
   receiptUrl?: string;
   receiptName?: string;
+}
+
+export type ChecklistPriority = 'LOW' | 'MEDIUM' | 'HIGH';
+
+export interface ChecklistItem {
+  id: string;
+  title: string;
+  completed: boolean;
+  category?: string;
+  priority?: ChecklistPriority;
+  dueDate?: string;
+  assignedTo?: string;
+  notes?: string;
+  createdAt: string;
+  createdBy?: string;
+  completedAt?: string;
+  completedBy?: string;
+  updatedAt?: string;
 }
 
 export const COUPON_PRICE = 100;

@@ -109,6 +109,45 @@ service cloud.firestore {
       allow delete: if canUseApp();
     }
 
+    function isValidChecklistId(checklistId) {
+      return checklistId is string
+        && checklistId.size() >= 1
+        && checklistId.size() <= 128
+        && checklistId.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidChecklistItem(data) {
+      return data.keys().hasAll(['id', 'title', 'completed', 'createdAt'])
+        && data.keys().hasOnly([
+          'id', 'title', 'completed', 'category', 'priority', 'dueDate',
+          'assignedTo', 'notes', 'createdAt', 'createdBy',
+          'completedAt', 'completedBy', 'updatedAt'
+        ])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 128
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.completed is bool
+        && data.createdAt is string && data.createdAt.size() >= 1 && data.createdAt.size() <= 64
+        && (!('category' in data) || (data.category is string && data.category.size() <= 60))
+        && (!('priority' in data) || (data.priority in ['LOW', 'MEDIUM', 'HIGH']))
+        && (!('dueDate' in data) || (data.dueDate is string && data.dueDate.size() <= 32))
+        && (!('assignedTo' in data) || (data.assignedTo is string && data.assignedTo.size() <= 100))
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 500))
+        && (!('createdBy' in data) || (data.createdBy is string && data.createdBy.size() <= 254))
+        && (!('completedAt' in data) || (data.completedAt is string && data.completedAt.size() <= 64))
+        && (!('completedBy' in data) || (data.completedBy is string && data.completedBy.size() <= 254))
+        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64));
+    }
+
+    // Checklist Items (Shared Operational Checklist)
+    match /checklistItems/{checklistId} {
+      allow read: if canUseApp();
+      allow create, update: if canUseApp()
+        && isValidChecklistId(checklistId)
+        && isValidChecklistItem(request.resource.data)
+        && request.resource.data.id == checklistId;
+      allow delete: if canUseApp() && isValidChecklistId(checklistId);
+    }
+
     // Test connection
     match /test/{testId} {
       allow read: if request.auth != null;

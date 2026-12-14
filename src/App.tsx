@@ -16,6 +16,7 @@ import PrizeCollection from './components/PrizeCollection';
 import PrizeCollectionSettings from './components/PrizeCollectionSettings';
 import IncomeExpenseManagement from './components/IncomeExpenseManagement';
 import TreasuryHandoverManagement from './components/TreasuryHandoverManagement';
+import ChecklistManagement from './components/ChecklistManagement';
 import Settings from './components/Settings';
 import LoginPage from './components/LoginPage';
 import { SplashComponent } from './components/SplashComponent';
@@ -27,6 +28,7 @@ import {
   IncomeExpense, 
   CreditSettings, 
   SecretaryHandover, 
+  ChecklistItem,
   PaymentMethod, 
   DEFAULT_PAYMENT_LABELS, 
   CustomPaymentMethod, 
@@ -184,6 +186,7 @@ export default function App() {
           sponsors: Array.isArray(parsed.sponsors) ? parsed.sponsors : [],
           incomeExpenses: Array.isArray(parsed.incomeExpenses) ? parsed.incomeExpenses : [],
           secretaryHandovers: Array.isArray(parsed.secretaryHandovers) ? parsed.secretaryHandovers : [],
+          checklistItems: Array.isArray(parsed.checklistItems) ? parsed.checklistItems : [],
           logo: parsed.logo || '',
           logoMobile: parsed.logoMobile || '',
           logoDesktop: parsed.logoDesktop || '',
@@ -201,6 +204,7 @@ export default function App() {
       sponsors: [],
       incomeExpenses: [],
       secretaryHandovers: [],
+      checklistItems: [],
       logo: '',
       logoMobile: '',
       logoDesktop: '',
@@ -789,6 +793,35 @@ export default function App() {
         console.warn("Prize Collection state sync notice:", err);
       });
       activeSubscriptions.push(unsubPrizeCollectionState);
+
+      // 9. Checklist Items Listener
+      let isInitialChecklist = true;
+      const unsubChecklistItems = onSnapshot(collection(db, 'checklistItems'), (snap) => {
+        const list: ChecklistItem[] = [];
+        snap.forEach((docSnap) => {
+          list.push({ ...docSnap.data(), id: docSnap.id } as ChecklistItem);
+        });
+
+        if (!isInitialChecklist && notificationsEnabledRef.current) {
+          snap.docChanges().forEach((change) => {
+            if (change.type === 'added' && !change.doc.metadata.hasPendingWrites) {
+              const docData = change.doc.data() as ChecklistItem;
+              sendNotification('New Checklist Task', {
+                body: docData.title,
+              });
+            }
+          });
+        }
+
+        if (isInitialChecklist) {
+          isInitialChecklist = false;
+        }
+        setAppData((prev) => ({ ...prev, checklistItems: list }));
+        clearErrorOnSuccess();
+      }, (err) => {
+        handleSyncError("Checklist", err);
+      });
+      activeSubscriptions.push(unsubChecklistItems);
     }
 
     return () => {
@@ -1587,6 +1620,67 @@ export default function App() {
     }
   };
 
+  const addChecklistItem = async (item: Omit<ChecklistItem, 'id' | 'createdAt'>) => {
+    if (!userPermissions.canAdd) {
+      setFirestoreError("നിങ്ങൾക്ക് ചെക്ക്‌ലിസ്റ്റ് ചേർക്കാൻ അനുവാദമില്ല! (You do not have permission to add checklist items.)");
+      return;
+    }
+    const checklistId = generateSafeId();
+    const nowIso = new Date().toISOString();
+    const docData: ChecklistItem = {
+      ...item,
+      id: checklistId,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+
+    try {
+      await commitFirestoreWrite(
+        setDoc(doc(db, 'checklistItems', checklistId), cleanUndefined(docData)),
+        `checklistItems/${checklistId}`
+      );
+      if (appData.notificationsEnabled) {
+        sendNotification('New Checklist Task', {
+          body: docData.title,
+        });
+      }
+    } catch (err) {
+      handleFirestoreError(err, OperationType.CREATE, `checklistItems/${checklistId}`);
+    }
+  };
+
+  const updateChecklistItem = async (id: string, updates: Partial<ChecklistItem>) => {
+    if (!userPermissions.canEdit) {
+      setFirestoreError("നിങ്ങൾക്ക് ചെക്ക്‌ലിസ്റ്റ് എഡിറ്റ് ചെയ്യാൻ അനുവാദമില്ല! (You do not have permission to edit checklist items.)");
+      return;
+    }
+    try {
+      await commitFirestoreWrite(
+        updateDoc(doc(db, 'checklistItems', id), cleanUndefined(updates)),
+        `checklistItems/${id}`
+      );
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `checklistItems/${id}`);
+    }
+  };
+
+  const deleteChecklistItem = async (ids: string[]) => {
+    if (!userPermissions.canDelete) {
+      setFirestoreError("നിങ്ങൾക്ക് ഡാറ്റ ഇല്ലാതാക്കാൻ (Delete) അനുവാദമില്ല! (You do not have permission to delete checklist items.)");
+      return;
+    }
+    try {
+      for (const id of ids) {
+        await commitFirestoreWrite(
+          deleteDoc(doc(db, 'checklistItems', id)),
+          `checklistItems/${id}`
+        );
+      }
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `checklistItems/${ids.join(',')}`);
+    }
+  };
+
   const updateLogo = async (logo: string) => {
     try {
       await commitFirestoreWrite(
@@ -1698,6 +1792,12 @@ export default function App() {
           batch.set(doc(db, 'secretaryHandovers', sh.id), cleanUndefined(sh));
         }
       }
+      // Upload checklist items
+      if (Array.isArray(data.checklistItems)) {
+        for (const ci of data.checklistItems) {
+          batch.set(doc(db, 'checklistItems', ci.id), cleanUndefined(ci));
+        }
+      }
       
       // Upload branding/settings
       batch.set(doc(db, 'settings', 'global'), {
@@ -1731,6 +1831,9 @@ export default function App() {
       }
       for (const sh of appData.secretaryHandovers) {
         batch.delete(doc(db, 'secretaryHandovers', sh.id));
+      }
+      for (const ci of (appData.checklistItems || [])) {
+        batch.delete(doc(db, 'checklistItems', ci.id));
       }
       await batch.commit();
     } catch (e) {
@@ -1899,6 +2002,18 @@ export default function App() {
             transactions={appData.transactions}
             paymentMethodsList={appData.paymentMethodsList}
             customPaymentLabels={labels}
+            permissions={userPermissions}
+          />
+        );
+      case 'checklist':
+        return (
+          <ChecklistManagement
+            items={appData.checklistItems || []}
+            currentUserEmail={user?.email}
+            currentUserName={user?.displayName}
+            onAddItem={addChecklistItem}
+            onUpdateItem={updateChecklistItem}
+            onDeleteItem={deleteChecklistItem}
             permissions={userPermissions}
           />
         );

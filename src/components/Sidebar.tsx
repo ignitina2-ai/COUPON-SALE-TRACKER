@@ -16,7 +16,8 @@ import {
   LogOut,
   Download,
   CheckCircle2,
-  BookOpen
+  BookOpen,
+  ListChecks
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { version } from '../../package.json';
@@ -59,6 +60,7 @@ const Sidebar: React.FC<SidebarProps> = ({
     { id: 'prize-collection', label: 'Prize Collection', icon: Gift },
     { id: 'prize-settings', label: 'Prize Settings', icon: SlidersHorizontal },
     { id: 'income-expense', label: 'Income & Expense', icon: Banknote },
+    { id: 'checklist', label: 'Checklist', icon: ListChecks },
     { id: 'settings', label: 'Settings & Backup', icon: SettingsIcon },
   ].filter((item) => {
     if (item.id === 'income-expense' && permissions?.hideIncomeExpense) {
