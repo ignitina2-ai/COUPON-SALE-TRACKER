@@ -10,6 +10,8 @@ export interface PrizeReportExportOptions {
     total: number;
     collectedCount: number;
     percentCollected: number;
+    cashCount?: number;
+    cashTotalAmount?: number;
     trustTotalAmount: number;
     totalReceivedAmount?: number;
     balanceAmount?: number;
@@ -20,6 +22,7 @@ export interface PrizeReportExportOptions {
     collected: number;
     percent: number;
     sponsorCount: number;
+    cashCount?: number;
     trustCount: number;
     pending: number;
   }>;
@@ -357,14 +360,15 @@ export async function exportPrizeCollectionPDF(options: PrizeReportExportOptions
     );
 
     const columns: TableColumn[] = [
-      { header: '#', width: 68, align: 'center' },
-      { header: 'Category Name', width: 420, bold: true },
-      { header: 'Total', width: 120, align: 'center' },
-      { header: 'Collected', width: 130, align: 'center', bold: true },
-      { header: 'Progress', width: 130, align: 'center' },
-      { header: 'Sponsor', width: 125, align: 'center' },
+      { header: '#', width: 60, align: 'center' },
+      { header: 'Category Name', width: 368, bold: true },
+      { header: 'Total', width: 100, align: 'center' },
+      { header: 'Collected', width: 120, align: 'center', bold: true },
+      { header: 'Progress', width: 120, align: 'center' },
+      { header: 'Sponsor', width: 115, align: 'center' },
+      { header: 'Cash', width: 115, align: 'center' },
       { header: 'Trust', width: 125, align: 'center' },
-      { header: 'Pending', width: 130, align: 'center' },
+      { header: 'Pending', width: 125, align: 'center' },
     ];
 
     const rawRows = categoriesBreakdown.map((cat, idx) => [
@@ -374,6 +378,7 @@ export async function exportPrizeCollectionPDF(options: PrizeReportExportOptions
       String(cat.collected),
       `${cat.percent}%`,
       String(cat.sponsorCount),
+      String(cat.cashCount || 0),
       String(cat.trustCount),
       String(cat.pending),
     ]);
@@ -394,7 +399,7 @@ export async function exportPrizeCollectionPDF(options: PrizeReportExportOptions
       page.ctx,
       'Kollam, Kerala • Lucky Draw 2026 Prize Collection Management',
       'Prize Collection Financial & Ledger Report',
-      `Generated: ${dateStr} | Trust Expense: Rs. ${stats.trustTotalAmount.toLocaleString('en-IN')} | Received: Rs. ${(stats.totalReceivedAmount || 0).toLocaleString('en-IN')} | Net Balance: Rs. ${(stats.balanceAmount || 0).toLocaleString('en-IN')}`
+      `Generated: ${dateStr} | Prize Cash: Rs. ${(stats.cashTotalAmount || 0).toLocaleString('en-IN')} | Received Ledger: Rs. ${(stats.totalReceivedAmount || 0).toLocaleString('en-IN')} | Trust Expense: Rs. ${stats.trustTotalAmount.toLocaleString('en-IN')} | Net Balance: Rs. ${(stats.balanceAmount || 0).toLocaleString('en-IN')}`
     );
 
     // Section 1: Trust Purchased Prizes (includes Malayalam sponsor + contact number)
@@ -446,11 +451,60 @@ export async function exportPrizeCollectionPDF(options: PrizeReportExportOptions
       y = MARGIN_TOP;
     }
 
-    // Section 2: Received Sponsorship Contributions
+    // Section 2: Cash Collected Prizes
     page.ctx.font = `700 20px ${FONT_STACK}`;
     page.ctx.fillStyle = '#0f172a';
     page.ctx.textAlign = 'left';
-    page.ctx.fillText('2. Received Sponsorship Contributions:', MARGIN_X, y);
+    page.ctx.fillText('2. Cash Collected Prizes:', MARGIN_X, y);
+    y += 30;
+
+    const cashCols: TableColumn[] = [
+      { header: '#', width: 60, align: 'center' },
+      { header: 'Prize No', width: 140, bold: true, color: '#b45309' },
+      { header: 'Prize Item', width: 250, bold: true },
+      { header: 'Sponsor Name (Malayalam)', width: 418, color: '#065f46' },
+      { header: 'Contact No.', width: 185, bold: true },
+      { header: 'Cash Amount', width: 195, align: 'right', bold: true, color: '#b45309' },
+    ];
+
+    const cashItems = prizes.filter((p) => prizeTracking[p.prize_no]?.status === 'CASH');
+    const cashRows =
+      cashItems.length > 0
+        ? cashItems.map((p, idx) => {
+            const track = prizeTracking[p.prize_no];
+            return [
+              String(idx + 1),
+              p.prize_no,
+              p.prize_item,
+              p.display_sponsor || '-',
+              track?.contactNumber || p.contact_number || '-',
+              `Rs. ${(track?.amount || 0).toLocaleString('en-IN')}`,
+            ];
+          })
+        : [['-', 'None', 'No items', 'No cash collected prizes recorded', '-', 'Rs. 0']];
+
+    const preparedCash = measureAndPrepareRows(page.ctx, cashCols, cashRows);
+    y = drawTableHeaderRow(page.ctx, cashCols, y, '#d97706');
+
+    preparedCash.forEach((row, idx) => {
+      if (y + row.height > PAGE_H - MARGIN_BOTTOM) {
+        page = startNewPage();
+        y = drawTableHeaderRow(page.ctx, cashCols, MARGIN_TOP, '#d97706');
+      }
+      y = drawPreparedRow(page.ctx, cashCols, row, y, idx % 2 === 1);
+    });
+
+    y += 34;
+    if (y + 110 > PAGE_H - MARGIN_BOTTOM) {
+      page = startNewPage();
+      y = MARGIN_TOP;
+    }
+
+    // Section 3: Received Sponsorship Contributions
+    page.ctx.font = `700 20px ${FONT_STACK}`;
+    page.ctx.fillStyle = '#0f172a';
+    page.ctx.textAlign = 'left';
+    page.ctx.fillText('3. Received Sponsorship Contributions:', MARGIN_X, y);
     y += 30;
 
     const recvCols: TableColumn[] = [
@@ -489,7 +543,7 @@ export async function exportPrizeCollectionPDF(options: PrizeReportExportOptions
       title = 'St. Casimir Lucky Draw 2026 — Collected Prizes Report';
       list = prizes.filter((p) => {
         const s = prizeTracking[p.prize_no]?.status;
-        return s === 'SPONSOR' || s === 'TRUST';
+        return s === 'SPONSOR' || s === 'TRUST' || s === 'CASH';
       });
     } else if (type === 'pending') {
       title = 'St. Casimir Lucky Draw 2026 — Pending Prizes Report';
@@ -504,7 +558,7 @@ export async function exportPrizeCollectionPDF(options: PrizeReportExportOptions
       page.ctx,
       'Kollam, Kerala • Lucky Draw 2026 Prize Collection Management',
       title,
-      `Generated: ${dateStr} | Showing: ${list.length} Items | Total Prizes: ${stats.total} | Collected: ${stats.collectedCount} (${stats.percentCollected}%) | Trust Cost: Rs. ${stats.trustTotalAmount.toLocaleString('en-IN')}`
+      `Generated: ${dateStr} | Showing: ${list.length} Items | Total Prizes: ${stats.total} | Collected: ${stats.collectedCount} (${stats.percentCollected}%) | Cash: Rs. ${(stats.cashTotalAmount || 0).toLocaleString('en-IN')} | Trust Cost: Rs. ${stats.trustTotalAmount.toLocaleString('en-IN')}`
     );
 
     // Total width = 1248 (= CONTENT_W = 1360 - 112)
@@ -528,6 +582,12 @@ export async function exportPrizeCollectionPDF(options: PrizeReportExportOptions
         statusText = 'Own / Sponsor';
         statusColor = '#1d4ed8';
         fillBg = '#eff6ff';
+      } else if (track.status === 'CASH') {
+        statusText = (track.amount && Number(track.amount) > 0)
+          ? `Cash Collected\n(Rs. ${Number(track.amount).toLocaleString('en-IN')})`
+          : 'Cash Collected';
+        statusColor = '#b45309';
+        fillBg = '#fffbeb';
       } else if (track.status === 'TRUST') {
         statusText = `Trust Purchase\n(Rs. ${(track.amount || 0).toLocaleString('en-IN')})`;
         statusColor = '#047857';

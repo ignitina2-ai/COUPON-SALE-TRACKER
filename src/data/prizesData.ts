@@ -8,7 +8,7 @@ export interface PrizeItem {
 }
 
 export interface PrizeTrackingInfo {
-  status: 'PENDING' | 'SPONSOR' | 'TRUST';
+  status: 'PENDING' | 'SPONSOR' | 'TRUST' | 'CASH';
   amount?: number;
   contactNumber?: string;
   contactName?: string;

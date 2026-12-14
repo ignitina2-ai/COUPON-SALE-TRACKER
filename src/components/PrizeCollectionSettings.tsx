@@ -212,7 +212,7 @@ export default function PrizeCollectionSettings({ setActiveTab }: PrizeCollectio
             localStorage.setItem(STORAGE_KEY_TRACKING, JSON.stringify(updatedMap));
             const colMap: Record<string, boolean> = {};
             (Object.entries(updatedMap) as [string, PrizeTrackingInfo][]).forEach(([key, val]) => {
-              colMap[key] = (val.status === 'SPONSOR' || val.status === 'TRUST');
+              colMap[key] = (val.status === 'SPONSOR' || val.status === 'TRUST' || val.status === 'CASH');
             });
             localStorage.setItem(STORAGE_KEY_COLLECTED, JSON.stringify(colMap));
             localStorage.setItem(STORAGE_KEY_LEGACY, JSON.stringify(colMap));
@@ -232,7 +232,7 @@ export default function PrizeCollectionSettings({ setActiveTab }: PrizeCollectio
           const localReceived = localStorage.getItem(STORAGE_KEY_RECEIVED);
           const parsedT: PrizeTrackingMap = localTracking ? JSON.parse(localTracking) : {};
           const parsedR: ReceivedAmountEntry[] = localReceived ? JSON.parse(localReceived) : [];
-          const hasRealCollections = Object.values(parsedT).some(t => t.status === 'SPONSOR' || t.status === 'TRUST');
+          const hasRealCollections = Object.values(parsedT).some(t => t.status === 'SPONSOR' || t.status === 'TRUST' || t.status === 'CASH');
           if (hasRealCollections || parsedR.length > 0) {
             savePrizeStateToFirestore(parsedT, parsedR, auth.currentUser?.email || undefined);
           }
@@ -250,7 +250,7 @@ export default function PrizeCollectionSettings({ setActiveTab }: PrizeCollectio
       localStorage.setItem(STORAGE_KEY_TRACKING, JSON.stringify(updated));
       const colMap: Record<string, boolean> = {};
       (Object.entries(updated) as [string, PrizeTrackingInfo][]).forEach(([key, val]) => {
-        colMap[key] = (val.status === 'SPONSOR' || val.status === 'TRUST');
+        colMap[key] = (val.status === 'SPONSOR' || val.status === 'TRUST' || val.status === 'CASH');
       });
       localStorage.setItem(STORAGE_KEY_COLLECTED, JSON.stringify(colMap));
       localStorage.setItem(STORAGE_KEY_LEGACY, JSON.stringify(colMap));
@@ -385,7 +385,9 @@ export default function PrizeCollectionSettings({ setActiveTab }: PrizeCollectio
     const total = prizes.length;
     let collectedCount = 0;
     let sponsorCount = 0;
+    let cashCount = 0;
     let trustCount = 0;
+    let cashTotalAmount = 0;
     let trustTotalAmount = 0;
 
     prizes.forEach(p => {
@@ -394,6 +396,10 @@ export default function PrizeCollectionSettings({ setActiveTab }: PrizeCollectio
       if (track.status === 'SPONSOR') {
         collectedCount++;
         sponsorCount++;
+      } else if (track.status === 'CASH') {
+        collectedCount++;
+        cashCount++;
+        cashTotalAmount += (Number(track.amount) || 0);
       } else if (track.status === 'TRUST') {
         collectedCount++;
         trustCount++;
@@ -404,15 +410,17 @@ export default function PrizeCollectionSettings({ setActiveTab }: PrizeCollectio
     const pendingCount = total - collectedCount;
     const percentCollected = total > 0 ? Math.round((collectedCount / total) * 100) : 0;
     const totalReceivedAmount = receivedAmounts.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
-    const balanceAmount = totalReceivedAmount - trustTotalAmount;
+    const balanceAmount = totalReceivedAmount + cashTotalAmount - trustTotalAmount;
 
     return {
       total,
       collectedCount,
       sponsorCount,
+      cashCount,
       trustCount,
       pendingCount,
       percentCollected,
+      cashTotalAmount,
       trustTotalAmount,
       totalReceivedAmount,
       balanceAmount
@@ -426,6 +434,7 @@ export default function PrizeCollectionSettings({ setActiveTab }: PrizeCollectio
       total: number;
       collected: number;
       sponsorCount: number;
+      cashCount: number;
       trustCount: number;
       pending: number;
       percent: number;
@@ -440,6 +449,7 @@ export default function PrizeCollectionSettings({ setActiveTab }: PrizeCollectio
           total: 0,
           collected: 0,
           sponsorCount: 0,
+          cashCount: 0,
           trustCount: 0,
           pending: 0,
           percent: 0,
@@ -452,6 +462,9 @@ export default function PrizeCollectionSettings({ setActiveTab }: PrizeCollectio
       if (tracking.status === 'SPONSOR') {
         map[cat].collected++;
         map[cat].sponsorCount++;
+      } else if (tracking.status === 'CASH') {
+        map[cat].collected++;
+        map[cat].cashCount++;
       } else if (tracking.status === 'TRUST') {
         map[cat].collected++;
         map[cat].trustCount++;
@@ -505,12 +518,13 @@ export default function PrizeCollectionSettings({ setActiveTab }: PrizeCollectio
         collected: stats.collectedCount,
         pending: stats.pendingCount,
         percent: stats.percentCollected,
+        cashCollectedAmount: stats.cashTotalAmount,
         trustExpenditure: stats.trustTotalAmount,
         sponsorshipReceived: stats.totalReceivedAmount
       },
       prizeTracking,
       collectedPrizes: Object.fromEntries(
-        (Object.entries(prizeTracking) as [string, PrizeTrackingInfo][]).map(([k, v]) => [k, v.status === 'SPONSOR' || v.status === 'TRUST'])
+        (Object.entries(prizeTracking) as [string, PrizeTrackingInfo][]).map(([k, v]) => [k, v.status === 'SPONSOR' || v.status === 'TRUST' || v.status === 'CASH'])
       ),
       receivedAmounts,
       tickerSpeed,
@@ -550,7 +564,7 @@ export default function PrizeCollectionSettings({ setActiveTab }: PrizeCollectio
 
       if (parsed.prizeTracking) {
         trackingCount = Object.keys(parsed.prizeTracking).length;
-        collectedCount = Object.values(parsed.prizeTracking).filter((v: any) => v && (v.status === 'SPONSOR' || v.status === 'TRUST')).length;
+        collectedCount = Object.values(parsed.prizeTracking).filter((v: any) => v && (v.status === 'SPONSOR' || v.status === 'TRUST' || v.status === 'CASH')).length;
       } else if (parsed.collectedPrizes) {
         trackingCount = Object.keys(parsed.collectedPrizes).length;
         collectedCount = Object.values(parsed.collectedPrizes).filter(Boolean).length;
@@ -831,18 +845,22 @@ export default function PrizeCollectionSettings({ setActiveTab }: PrizeCollectio
                     </div>
 
                     {/* Count Stats Breakdown */}
-                    <div className="grid grid-cols-4 gap-1 text-center mt-3 pt-2 border-t border-slate-200/60 text-xs">
+                    <div className="grid grid-cols-5 gap-1 text-center mt-3 pt-2 border-t border-slate-200/60 text-xs">
                       <div>
                         <div className="text-[10px] text-slate-400 font-semibold">Total</div>
                         <div className="font-bold text-slate-800">{cat.total}</div>
                       </div>
                       <div>
-                        <div className="text-[10px] text-emerald-600 font-semibold">Sponsor</div>
-                        <div className="font-bold text-emerald-700">{cat.sponsorCount}</div>
+                        <div className="text-[10px] text-blue-600 font-semibold">Sponsor</div>
+                        <div className="font-bold text-blue-700">{cat.sponsorCount}</div>
                       </div>
                       <div>
-                        <div className="text-[10px] text-amber-600 font-semibold">Trust</div>
-                        <div className="font-bold text-amber-700">{cat.trustCount}</div>
+                        <div className="text-[10px] text-amber-600 font-semibold">Cash</div>
+                        <div className="font-bold text-amber-700">{cat.cashCount}</div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] text-emerald-600 font-semibold">Trust</div>
+                        <div className="font-bold text-emerald-700">{cat.trustCount}</div>
                       </div>
                       <div>
                         <div className="text-[10px] text-rose-500 font-semibold">Pending</div>
@@ -874,11 +892,12 @@ export default function PrizeCollectionSettings({ setActiveTab }: PrizeCollectio
                             </div>
                             <span className={cn(
                               "text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0",
-                              item.tracking.status === 'SPONSOR' && "bg-emerald-100 text-emerald-800",
-                              item.tracking.status === 'TRUST' && "bg-amber-100 text-amber-800",
+                              item.tracking.status === 'SPONSOR' && "bg-blue-100 text-blue-800",
+                              item.tracking.status === 'CASH' && "bg-amber-100 text-amber-800",
+                              item.tracking.status === 'TRUST' && "bg-emerald-100 text-emerald-800",
                               item.tracking.status === 'PENDING' && "bg-slate-100 text-slate-600"
                             )}>
-                              {item.tracking.status}
+                              {item.tracking.status === 'CASH' ? 'CASH COLLECTED' : item.tracking.status}
                             </span>
                           </div>
                         ))}
@@ -1117,7 +1136,7 @@ export default function PrizeCollectionSettings({ setActiveTab }: PrizeCollectio
                 </div>
                 <h3 className="font-bold text-emerald-950 text-sm mt-3">Collected Items Only</h3>
                 <p className="text-xs text-emerald-700">
-                  Current list of {stats.collectedCount} collected prizes (Sponsor confirmed & Trust purchased).
+                  Current list of {stats.collectedCount} collected prizes (Sponsor, Cash collected & Trust purchased).
                 </p>
               </div>
               <button

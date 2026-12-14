@@ -891,7 +891,7 @@ function writePrizeCollectionTab(ss, payload) {
 
   var headers = [
     'Sl No', 'Prize No', 'Prize Item', 'Display Sponsor / Donor',
-    'Origin Sponsor / Remarks', 'Status', 'Trust Cost (₹)', 'Last Updated'
+    'Origin Sponsor / Remarks', 'Status', 'Amount (₹)', 'Last Updated'
   ];
 
   var rows = [];
@@ -902,8 +902,8 @@ function writePrizeCollectionTab(ss, payload) {
 
   prizes.forEach(function(p, idx) {
     var track = tracking[p.prize_no] || { status: 'PENDING', amount: 0 };
-    var statusLabel = track.status === 'SPONSOR' ? 'SPONSOR (Collected)' : (track.status === 'TRUST' ? 'TRUST (Purchased)' : 'PENDING');
-    var cost = track.status === 'TRUST' ? (Number(track.amount) || 0) : 0;
+    var statusLabel = track.status === 'SPONSOR' ? 'SPONSOR (Collected)' : (track.status === 'CASH' ? 'CASH (Cash Collected)' : (track.status === 'TRUST' ? 'TRUST (Purchased)' : 'PENDING'));
+    var cost = (track.status === 'TRUST' || track.status === 'CASH') ? (Number(track.amount) || 0) : 0;
     rows.push([
       idx + 1,
       p.prize_no || '',

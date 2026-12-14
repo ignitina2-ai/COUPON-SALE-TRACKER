@@ -32,7 +32,8 @@ import {
   ShieldCheck,
   Phone,
   PhoneCall,
-  Contact
+  Contact,
+  Banknote
 } from 'lucide-react';
 import { INITIAL_PRIZES_DATA, PrizeItem, PrizeTrackingInfo, PrizeTrackingMap, ReceivedAmountEntry } from '@/data/prizesData';
 import { exportPrizeCollectionPDF } from '@/lib/prizePdfExport';
@@ -123,7 +124,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
   // Filters & Views
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('ALL');
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING' | 'COLLECTED' | 'SPONSOR' | 'TRUST'>('ALL');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING' | 'COLLECTED' | 'SPONSOR' | 'CASH' | 'TRUST'>('ALL');
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
   const [showCategoryDrawer, setShowCategoryDrawer] = useState(false);
   const [showConfirmReset, setShowConfirmReset] = useState(false);
@@ -351,7 +352,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
             const collectedMap: Record<string, boolean> = {};
             Object.keys(updatedMap).forEach(k => {
               const s = updatedMap[k]?.status;
-              collectedMap[k] = (s === 'SPONSOR' || s === 'TRUST');
+              collectedMap[k] = (s === 'SPONSOR' || s === 'TRUST' || s === 'CASH');
             });
             localStorage.setItem(STORAGE_KEY_COLLECTED, JSON.stringify(collectedMap));
           } catch (e) {}
@@ -372,7 +373,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
           const parsedT: PrizeTrackingMap = localTracking ? JSON.parse(localTracking) : {};
           const parsedR: ReceivedAmountEntry[] = localReceived ? JSON.parse(localReceived) : [];
           const hasRealCollections = Object.values(parsedT).some(
-            t => t.status === 'SPONSOR' || t.status === 'TRUST' || Boolean(t.contactNumber && t.contactNumber.trim() !== '')
+            t => t.status === 'SPONSOR' || t.status === 'TRUST' || t.status === 'CASH' || Boolean(t.contactNumber && t.contactNumber.trim() !== '')
           );
           if (hasRealCollections || parsedR.length > 0) {
             savePrizeStateToFirestore(parsedT, parsedR, auth.currentUser?.email || undefined);
@@ -422,7 +423,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
           const colMap: Record<string, boolean> = {};
           Object.keys(updatedMap).forEach(k => {
             const s = updatedMap[k]?.status;
-            colMap[k] = (s === 'SPONSOR' || s === 'TRUST');
+            colMap[k] = (s === 'SPONSOR' || s === 'TRUST' || s === 'CASH');
           });
           localStorage.setItem(STORAGE_KEY_COLLECTED, JSON.stringify(colMap));
           localStorage.setItem(STORAGE_KEY_RECEIVED, JSON.stringify(cloudState.receivedAmounts));
@@ -453,7 +454,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
       const collectedMap: Record<string, boolean> = {};
       Object.keys(updatedTracking).forEach(k => {
         const s = updatedTracking[k]?.status;
-        collectedMap[k] = (s === 'SPONSOR' || s === 'TRUST');
+        collectedMap[k] = (s === 'SPONSOR' || s === 'TRUST' || s === 'CASH');
       });
       localStorage.setItem(STORAGE_KEY_COLLECTED, JSON.stringify(collectedMap));
     } catch (e) {
@@ -603,16 +604,22 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
   };
 
   // Status Change Handler
-  const handleStatusChange = (prizeNo: string, newStatus: 'PENDING' | 'SPONSOR' | 'TRUST') => {
+  const handleStatusChange = (prizeNo: string, newStatus: 'PENDING' | 'SPONSOR' | 'TRUST' | 'CASH') => {
     const latestMap = prizeTrackingRef.current;
     const current = latestMap[prizeNo] || { status: 'PENDING', amount: 0 };
     if (current.status === newStatus) return;
+
+    const nextAmount =
+      newStatus === 'CASH' || newStatus === 'TRUST'
+        ? (current.status === newStatus ? (Number(current.amount) || 0) : 0)
+        : 0;
 
     const updated = {
       ...latestMap,
       [prizeNo]: {
         ...current,
-        status: newStatus
+        status: newStatus,
+        amount: nextAmount
       }
     };
     saveTrackingState(updated);
@@ -623,6 +630,8 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
     if (newStatus === 'SPONSOR') {
       const sponsorInfo = prize?.display_sponsor ? ` (Sponsor: ${prize.display_sponsor})` : '';
       statusDesc = `Marked as SPONSOR${sponsorInfo}`;
+    } else if (newStatus === 'CASH') {
+      statusDesc = `Marked as CASH COLLECTED`;
     } else if (newStatus === 'TRUST') {
       statusDesc = `Marked as TRUST (Purchased)`;
     } else {
@@ -641,13 +650,13 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
     });
   };
 
-  // Trust Cost Input Handler
-  const handleTrustCostChange = (prizeNo: string, costStr: string) => {
+  // Trust Cost / Cash Collected Amount Input Handler
+  const handlePrizeAmountChange = (prizeNo: string, costStr: string, mode: 'TRUST' | 'CASH') => {
     const num = parseFloat(costStr);
     const validAmount = isNaN(num) || num < 0 ? 0 : num;
     const latestMap = prizeTrackingRef.current;
-    const current = latestMap[prizeNo] || { status: 'TRUST', amount: 0 };
-    if (current.amount === validAmount) return;
+    const current = latestMap[prizeNo] || { status: mode, amount: 0 };
+    if ((Number(current.amount) || 0) === validAmount) return;
 
     const updated = {
       ...latestMap,
@@ -660,13 +669,14 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
 
     const prize = prizes.find(p => p.prize_no === prizeNo);
     const prizeItemName = prize ? `${prize.prize_no}. ${prize.prize_item}` : `Prize #${prizeNo}`;
-    sendNotification('Prize Cost Updated', {
-      body: `${prizeItemName} Trust Cost set to ₹${validAmount.toLocaleString('en-IN')}`,
+    const label = mode === 'CASH' ? 'Cash Collected' : 'Trust Cost';
+    sendNotification(mode === 'CASH' ? 'Cash Collected Updated' : 'Prize Cost Updated', {
+      body: `${prizeItemName} ${label} set to ₹${validAmount.toLocaleString('en-IN')}`,
       tag: `prize-cost-${prizeNo}`,
     });
     void broadcastBackgroundPush({
-      title: 'Prize Cost Updated',
-      body: `${prizeItemName} Trust Cost set to ₹${validAmount.toLocaleString('en-IN')}`,
+      title: mode === 'CASH' ? 'Cash Collected Updated' : 'Prize Cost Updated',
+      body: `${prizeItemName} ${label} set to ₹${validAmount.toLocaleString('en-IN')}`,
       tag: `prize-cost-${prizeNo}`,
       url: '/',
     });
@@ -1100,7 +1110,9 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
     const total = prizes.length;
     let collectedCount = 0;
     let sponsorCount = 0;
+    let cashCount = 0;
     let trustCount = 0;
+    let cashTotalAmount = 0;
     let trustTotalAmount = 0;
 
     prizes.forEach(p => {
@@ -1109,6 +1121,10 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
       if (track.status === 'SPONSOR') {
         collectedCount++;
         sponsorCount++;
+      } else if (track.status === 'CASH') {
+        collectedCount++;
+        cashCount++;
+        cashTotalAmount += (Number(track.amount) || 0);
       } else if (track.status === 'TRUST') {
         collectedCount++;
         trustCount++;
@@ -1119,17 +1135,21 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
     const pendingCount = total - collectedCount;
     const percentCollected = total > 0 ? Math.round((collectedCount / total) * 100) : 0;
     const totalReceivedAmount = receivedAmounts.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
-    const balanceAmount = totalReceivedAmount - trustTotalAmount;
+    const totalCashIn = totalReceivedAmount + cashTotalAmount;
+    const balanceAmount = totalCashIn - trustTotalAmount;
 
     return {
       total,
       collectedCount,
       sponsorCount,
+      cashCount,
       trustCount,
       pendingCount,
       percentCollected,
+      cashTotalAmount,
       trustTotalAmount,
       totalReceivedAmount,
+      totalCashIn,
       balanceAmount
     };
   }, [prizes, prizeTracking, receivedAmounts]);
@@ -1142,7 +1162,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
       if (!map[cat]) map[cat] = { total: 0, collected: 0 };
       map[cat].total++;
       const track = prizeTracking[p.prize_no];
-      if (track && (track.status === 'SPONSOR' || track.status === 'TRUST')) {
+      if (track && (track.status === 'SPONSOR' || track.status === 'TRUST' || track.status === 'CASH')) {
         map[cat].collected++;
       }
     });
@@ -1170,11 +1190,13 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
 
       let matchStatus = true;
       if (statusFilter === 'COLLECTED') {
-        matchStatus = (track.status === 'SPONSOR' || track.status === 'TRUST');
+        matchStatus = (track.status === 'SPONSOR' || track.status === 'TRUST' || track.status === 'CASH');
       } else if (statusFilter === 'PENDING') {
         matchStatus = (track.status === 'PENDING');
       } else if (statusFilter === 'SPONSOR') {
         matchStatus = (track.status === 'SPONSOR');
+      } else if (statusFilter === 'CASH') {
+        matchStatus = (track.status === 'CASH');
       } else if (statusFilter === 'TRUST') {
         matchStatus = (track.status === 'TRUST');
       }
@@ -1191,7 +1213,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
       createdDate: new Date().toISOString(),
       prizeTracking,
       collectedPrizes: Object.fromEntries(
-        (Object.entries(prizeTracking) as [string, PrizeTrackingInfo][]).map(([k, v]) => [k, v.status === 'SPONSOR' || v.status === 'TRUST'])
+        (Object.entries(prizeTracking) as [string, PrizeTrackingInfo][]).map(([k, v]) => [k, v.status === 'SPONSOR' || v.status === 'TRUST' || v.status === 'CASH'])
       ),
       receivedAmounts,
       tickerSpeed,
@@ -1394,7 +1416,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
               </span>
             </div>
             <p className="text-[10px] font-bold text-emerald-600 mt-1 truncate">
-              <AnimatedNumber value={stats.sponsorCount} suffix=" Sponsor" /> • <AnimatedNumber value={stats.trustCount} suffix=" Trust" />
+              <AnimatedNumber value={stats.sponsorCount} suffix=" Sponsor" /> • <AnimatedNumber value={stats.cashCount} suffix=" Cash" /> • <AnimatedNumber value={stats.trustCount} suffix=" Trust" />
             </p>
           </div>
         </div>
@@ -1433,20 +1455,24 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
           </div>
         </div>
 
-        {/* 5. Received Amount */}
+        {/* 5. Received & Cash Collected */}
         <div className="bg-blue-50/50 p-3.5 sm:p-4 rounded-2xl border border-blue-200 shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between text-blue-800 text-[10px] font-black uppercase tracking-wider">
-            <span>Received Amount</span>
+            <span>Received / Cash</span>
             <HandCoins size={16} className="text-blue-600" />
           </div>
           <div className="mt-2">
             <div className="flex items-baseline justify-between">
               <span className="text-lg sm:text-xl font-black text-blue-800 truncate">
-                <AnimatedNumber value={stats.totalReceivedAmount} prefix="₹" />
+                <AnimatedNumber value={stats.totalCashIn} prefix="₹" />
               </span>
             </div>
             <p className="text-[10px] font-bold text-blue-600 mt-1 truncate">
-              <AnimatedNumber value={receivedAmounts.length} suffix=" Sponsor Entries" />
+              {stats.cashCount > 0 || stats.cashTotalAmount > 0 ? (
+                <>Cash ₹{stats.cashTotalAmount.toLocaleString('en-IN')} ({stats.cashCount}) • Ledger ₹{stats.totalReceivedAmount.toLocaleString('en-IN')}</>
+              ) : (
+                <AnimatedNumber value={receivedAmounts.length} suffix=" Sponsor Entries" />
+              )}
             </p>
           </div>
         </div>
@@ -1467,7 +1493,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
               </span>
             </div>
             <p className="text-[10px] font-bold text-purple-600 mt-1 truncate">
-              Received - Trust Exp.
+              (Received + Cash) - Trust
             </p>
           </div>
         </div>
@@ -1483,8 +1509,15 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
               {receivedAmounts.length} Entries
             </span>
           </div>
-          <div className="text-sm font-black text-blue-700 bg-blue-50 px-3 py-1.5 rounded-xl border border-blue-200">
-            Total Received: ₹{stats.totalReceivedAmount.toLocaleString('en-IN')}
+          <div className="flex flex-wrap items-center gap-2">
+            {(stats.cashCount > 0 || stats.cashTotalAmount > 0) && (
+              <div className="text-xs sm:text-sm font-black text-amber-800 bg-amber-50 px-3 py-1.5 rounded-xl border border-amber-200">
+                Cash Collected ({stats.cashCount}): ₹{stats.cashTotalAmount.toLocaleString('en-IN')}
+              </div>
+            )}
+            <div className="text-xs sm:text-sm font-black text-blue-700 bg-blue-50 px-3 py-1.5 rounded-xl border border-blue-200">
+              Total Received: ₹{stats.totalReceivedAmount.toLocaleString('en-IN')}
+            </div>
           </div>
         </div>
 
@@ -1627,6 +1660,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
               <option value="PENDING">Pending Only ({stats.pendingCount})</option>
               <option value="COLLECTED">Collected (All) ({stats.collectedCount})</option>
               <option value="SPONSOR">Own / Sponsor ({stats.sponsorCount})</option>
+              <option value="CASH">Cash Collected ({stats.cashCount})</option>
               <option value="TRUST">Trust Purchase ({stats.trustCount})</option>
             </select>
           </div>
@@ -1717,6 +1751,10 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
               cardBorder = 'border-blue-200/90 bg-blue-50/30';
               badgeBg = 'bg-blue-600 text-white';
               selectBorder = 'border-blue-300 text-blue-800 bg-blue-50';
+            } else if (status === 'CASH') {
+              cardBorder = 'border-amber-300 bg-amber-50/40 ring-1 ring-amber-200/60';
+              badgeBg = 'bg-amber-600 text-white';
+              selectBorder = 'border-amber-300 text-amber-900 bg-amber-50';
             } else if (status === 'TRUST') {
               cardBorder = 'border-emerald-300 bg-emerald-50/40 ring-1 ring-emerald-200/60';
               badgeBg = 'bg-emerald-600 text-white';
@@ -1748,6 +1786,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                     >
                       <option value="PENDING">⏳ Pending</option>
                       <option value="SPONSOR">🎁 Own / Sponsor</option>
+                      <option value="CASH">💵 Cash Collected</option>
                       <option value="TRUST">🛒 Trust Purchase</option>
                     </select>
                   </div>
@@ -1808,6 +1847,34 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                     </div>
                   </div>
 
+                  {/* Cash Collected Amount Field */}
+                  {status === 'CASH' && (
+                    <div className="mt-3 bg-amber-50 border border-amber-200 rounded-xl p-2.5 flex items-center justify-between gap-2 shadow-2xs">
+                      <div className="flex items-center gap-1.5 text-amber-900 font-black text-xs shrink-0">
+                        <Banknote size={14} className="text-amber-700" />
+                        <span>Cash Collected:</span>
+                      </div>
+                      <div className="flex items-center gap-1 flex-1 max-w-[140px]">
+                        <span className="text-xs font-bold text-amber-900">₹</span>
+                        <input
+                          key={`${p.prize_no}-CASH-${amount}`}
+                          type="number"
+                          min="0"
+                          step="any"
+                          placeholder="Amount"
+                          defaultValue={amount > 0 ? amount : ''}
+                          onBlur={(e) => handlePrizeAmountChange(p.prize_no, e.target.value, 'CASH')}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              handlePrizeAmountChange(p.prize_no, (e.target as HTMLInputElement).value, 'CASH');
+                            }
+                          }}
+                          className="w-full text-xs font-black px-2 py-1 bg-white border border-amber-300 rounded-lg text-amber-950 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-inner"
+                        />
+                      </div>
+                    </div>
+                  )}
+
                   {/* Trust Purchase Cost Field */}
                   {status === 'TRUST' && (
                     <div className="mt-3 bg-teal-50 border border-teal-200 rounded-xl p-2.5 flex items-center justify-between gap-2 shadow-2xs">
@@ -1818,15 +1885,16 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                       <div className="flex items-center gap-1 flex-1 max-w-[140px]">
                         <span className="text-xs font-bold text-teal-900">₹</span>
                         <input
+                          key={`${p.prize_no}-TRUST-${amount}`}
                           type="number"
                           min="0"
                           step="any"
                           placeholder="Amount"
                           defaultValue={amount > 0 ? amount : ''}
-                          onBlur={(e) => handleTrustCostChange(p.prize_no, e.target.value)}
+                          onBlur={(e) => handlePrizeAmountChange(p.prize_no, e.target.value, 'TRUST')}
                           onKeyDown={(e) => {
                             if (e.key === 'Enter') {
-                              handleTrustCostChange(p.prize_no, (e.target as HTMLInputElement).value);
+                              handlePrizeAmountChange(p.prize_no, (e.target as HTMLInputElement).value, 'TRUST');
                             }
                           }}
                           className="w-full text-xs font-black px-2 py-1 bg-white border border-teal-300 rounded-lg text-teal-950 focus:outline-none focus:ring-2 focus:ring-teal-500 shadow-inner"
@@ -1850,7 +1918,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                   <th className="py-3 px-4">Prize Item</th>
                   <th className="py-3 px-4">Display Sponsor</th>
                   <th className="py-3 px-4">Original Details</th>
-                  <th className="py-3 px-4 text-center">Status / Trust Cost</th>
+                  <th className="py-3 px-4 text-center">Status / Amount</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -1865,6 +1933,9 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                   if (status === 'SPONSOR') {
                     rowBg = 'bg-blue-50/30 hover:bg-blue-50/60';
                     selectBorder = 'border-blue-300 text-blue-800 bg-blue-50';
+                  } else if (status === 'CASH') {
+                    rowBg = 'bg-amber-50/40 hover:bg-amber-50/70';
+                    selectBorder = 'border-amber-300 text-amber-900 bg-amber-50';
                   } else if (status === 'TRUST') {
                     rowBg = 'bg-emerald-50/40 hover:bg-emerald-50/70';
                     selectBorder = 'border-emerald-300 text-emerald-800 bg-emerald-50';
@@ -1933,20 +2004,32 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                           >
                             <option value="PENDING">⏳ Pending</option>
                             <option value="SPONSOR">🎁 Sponsor</option>
+                            <option value="CASH">💵 Cash Collected</option>
                             <option value="TRUST">🛒 Trust</option>
                           </select>
 
-                          {status === 'TRUST' && (
+                          {(status === 'TRUST' || status === 'CASH') && (
                             <div className="flex items-center gap-1">
-                              <span className="text-[10px] font-bold text-teal-800">₹</span>
+                              <span className={cn("text-[10px] font-bold", status === 'CASH' ? "text-amber-800" : "text-teal-800")}>₹</span>
                               <input
+                                key={`${p.prize_no}-${status}-${amount}`}
                                 type="number"
                                 min="0"
                                 step="any"
                                 placeholder="Amount"
                                 defaultValue={amount > 0 ? amount : ''}
-                                onBlur={(e) => handleTrustCostChange(p.prize_no, e.target.value)}
-                                className="w-20 text-[11px] font-black px-1.5 py-0.5 border border-teal-300 rounded text-teal-950 bg-white focus:outline-none focus:ring-1 focus:ring-teal-500"
+                                onBlur={(e) => handlePrizeAmountChange(p.prize_no, e.target.value, status)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    handlePrizeAmountChange(p.prize_no, (e.target as HTMLInputElement).value, status);
+                                  }
+                                }}
+                                className={cn(
+                                  "w-20 text-[11px] font-black px-1.5 py-0.5 border rounded bg-white focus:outline-none focus:ring-1",
+                                  status === 'CASH'
+                                    ? "border-amber-300 text-amber-950 focus:ring-amber-500"
+                                    : "border-teal-300 text-teal-950 focus:ring-teal-500"
+                                )}
                               />
                             </div>
                           )}

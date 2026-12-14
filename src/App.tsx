@@ -1139,7 +1139,7 @@ export default function App() {
             const colMap: Record<string, boolean> = {};
             Object.keys(pData.tracking).forEach(k => {
               const s = pData.tracking[k]?.status;
-              colMap[k] = (s === 'SPONSOR' || s === 'TRUST');
+              colMap[k] = (s === 'SPONSOR' || s === 'TRUST' || s === 'CASH');
             });
             localStorage.setItem('stCasimirLuckyDraw2026_collected', JSON.stringify(colMap));
             localStorage.setItem('luckyDrawCollectedPrizesV11', JSON.stringify(colMap));

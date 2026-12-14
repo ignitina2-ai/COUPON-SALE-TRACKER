@@ -16,8 +16,10 @@ export interface PrizeSyncStats {
   total: number;
   collectedCount: number;
   sponsorCount: number;
+  cashCount: number;
   trustCount: number;
   pendingCount: number;
+  cashTotalAmount: number;
   trustTotalAmount: number;
   totalReceivedAmount: number;
   balanceAmount: number;
@@ -31,7 +33,9 @@ export function calculatePrizeStats(
   const total = prizes.length;
   let collectedCount = 0;
   let sponsorCount = 0;
+  let cashCount = 0;
   let trustCount = 0;
+  let cashTotalAmount = 0;
   let trustTotalAmount = 0;
 
   prizes.forEach(p => {
@@ -40,6 +44,10 @@ export function calculatePrizeStats(
     if (track.status === 'SPONSOR') {
       collectedCount++;
       sponsorCount++;
+    } else if (track.status === 'CASH') {
+      collectedCount++;
+      cashCount++;
+      cashTotalAmount += (Number(track.amount) || 0);
     } else if (track.status === 'TRUST') {
       collectedCount++;
       trustCount++;
@@ -49,14 +57,16 @@ export function calculatePrizeStats(
 
   const pendingCount = total - collectedCount;
   const totalReceivedAmount = receivedAmounts.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
-  const balanceAmount = totalReceivedAmount - trustTotalAmount;
+  const balanceAmount = totalReceivedAmount + cashTotalAmount - trustTotalAmount;
 
   return {
     total,
     collectedCount,
     sponsorCount,
+    cashCount,
     trustCount,
     pendingCount,
+    cashTotalAmount,
     trustTotalAmount,
     totalReceivedAmount,
     balanceAmount,
@@ -138,7 +148,7 @@ export async function savePrizeStateToFirestore(
  */
 export async function saveSinglePrizeContactToFirestore(
   prizeNo: string,
-  entry: { status: 'PENDING' | 'SPONSOR' | 'TRUST'; amount?: number; contactNumber?: string },
+  entry: { status: 'PENDING' | 'SPONSOR' | 'TRUST' | 'CASH'; amount?: number; contactNumber?: string },
   userEmail?: string
 ): Promise<{ success: boolean; pending?: boolean; error?: string }> {
   const path = `prizeCollection/${FIRESTORE_PRIZE_DOC}`;
@@ -269,11 +279,13 @@ export function formatPrizeCollectionRows(
     const track = tracking[p.prize_no] || { status: 'PENDING', amount: 0 };
     const statusLabel = track.status === 'SPONSOR' 
       ? 'SPONSOR (Collected)' 
-      : track.status === 'TRUST' 
-        ? 'TRUST (Purchased)' 
-        : 'PENDING';
+      : track.status === 'CASH'
+        ? 'CASH (Cash Collected)'
+        : track.status === 'TRUST' 
+          ? 'TRUST (Purchased)' 
+          : 'PENDING';
 
-    const trustCost = track.status === 'TRUST' ? (Number(track.amount) || 0) : 0;
+    const prizeAmount = (track.status === 'TRUST' || track.status === 'CASH') ? (Number(track.amount) || 0) : 0;
     const contactNumber = track.contactNumber || p.contact_number || '';
     const nowStr = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
 
@@ -285,7 +297,7 @@ export function formatPrizeCollectionRows(
       p.origin_sponsor || '',
       contactNumber,
       statusLabel,
-      trustCost,
+      prizeAmount,
       nowStr
     ]);
   });
@@ -415,9 +427,9 @@ export async function syncPrizeCollectionToGoogleSheet(
       `Last Updated: ${nowKolkata}`,
       `Total Prizes: ${stats.total}`,
       `Sponsored: ${stats.sponsorCount}`,
-      `Trust: ${stats.trustCount}`,
+      `Cash Collected: ${stats.cashCount} (₹${stats.cashTotalAmount.toLocaleString('en-IN')})`,
+      `Trust: ${stats.trustCount} (₹${stats.trustTotalAmount.toLocaleString('en-IN')})`,
       `Pending: ${stats.pendingCount}`,
-      `Trust Expense: ₹${stats.trustTotalAmount.toLocaleString('en-IN')}`,
       `Donations Received: ₹${stats.totalReceivedAmount.toLocaleString('en-IN')}`,
       `Balance: ₹${stats.balanceAmount.toLocaleString('en-IN')}`,
       ''
@@ -433,7 +445,7 @@ export async function syncPrizeCollectionToGoogleSheet(
       'Origin Sponsor / Remarks',
       'Contact Number',
       'Status',
-      'Trust Amount (₹)',
+      'Amount (₹)',
       'Last Updated'
     ],
     // Rows 5+: 160 Prizes
