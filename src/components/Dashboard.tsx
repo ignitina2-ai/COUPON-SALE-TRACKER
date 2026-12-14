@@ -37,6 +37,7 @@ interface DashboardProps {
   transactions: Transaction[];
   sponsors: Sponsor[];
   incomeExpenses: IncomeExpense[];
+  prizeIncomeEntries?: IncomeExpense[];
   secretaryHandovers: SecretaryHandover[];
   customPaymentLabels?: Record<PaymentMethod, string>;
   paymentMethodsList?: CustomPaymentMethod[];
@@ -59,6 +60,7 @@ const Dashboard: React.FC<DashboardProps> = ({
   transactions = [], 
   sponsors = [], 
   incomeExpenses = [], 
+  prizeIncomeEntries = [],
   secretaryHandovers = [],
   customPaymentLabels = DEFAULT_PAYMENT_LABELS,
   paymentMethodsList,
@@ -261,10 +263,22 @@ const Dashboard: React.FC<DashboardProps> = ({
       }).reduce((acc, h) => acc + h.amount, 0)
     : (secretaryHandovers || []).reduce((acc, h) => acc + h.amount, 0);
 
-  // Income & Expense totals (filtered by timeframe if 'today')
+  // Income & Expense totals (including Prize Cash Collected, filtered by timeframe if 'today')
+  const combinedIncomeExpenses = [
+    ...(incomeExpenses || []),
+    ...(prizeIncomeEntries || []),
+  ];
+
   const filteredIncomeExpenses = timeframe === 'today'
-    ? (incomeExpenses || []).filter(e => getLocalDatePart(e.date) === getTodayISTStr())
-    : (incomeExpenses || []);
+    ? combinedIncomeExpenses.filter(e => getLocalDatePart(e.date) === getTodayISTStr())
+    : combinedIncomeExpenses;
+
+  const filteredPrizeIncome = timeframe === 'today'
+    ? (prizeIncomeEntries || []).filter(e => getLocalDatePart(e.date) === getTodayISTStr())
+    : (prizeIncomeEntries || []);
+
+  const prizeCashIncome = filteredPrizeIncome
+    .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
 
   const totalIncome = (filteredIncomeExpenses || [])
     .filter(e => e.type === 'INCOME')
@@ -692,6 +706,8 @@ const Dashboard: React.FC<DashboardProps> = ({
               value={totalIncome} 
               icon={TrendingUp} 
               color="bg-emerald-600" 
+              subLabel={prizeCashIncome > 0 ? "Prize Income" : undefined}
+              subValue={prizeCashIncome > 0 ? prizeCashIncome : undefined}
               onClick={() => (window as any).setActiveTab?.('income-expense')}
             />
             <StatCard 

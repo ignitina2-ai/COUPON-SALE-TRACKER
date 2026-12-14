@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Menu, X, Cloud, CloudOff, AlertCircle, CheckCircle, Bell, BellRing, Loader2, LogOut } from 'lucide-react';
 import Sidebar from './components/Sidebar';
 import Dashboard from './components/Dashboard';
@@ -39,6 +39,8 @@ import { cn } from './lib/utils';
 import { checkTransactionDuplicate } from './lib/duplicateCheck';
 import { sendNotification, requestNotificationPermission, syncPushSubscription } from './lib/notifications';
 import { publicAsset } from './lib/publicAsset';
+import { INITIAL_PRIZES_DATA, PrizeTrackingMap } from './data/prizesData';
+import { getPrizeCashIncomeEntries, PRIZE_TRACKING_UPDATED_EVENT } from './lib/prizeSync';
 
 // Firebase core modules and standard handlers
 import { 
@@ -248,6 +250,49 @@ export default function App() {
   useEffect(() => {
     notificationsEnabledRef.current = appData.notificationsEnabled;
   }, [appData.notificationsEnabled]);
+
+  const [prizeTrackingState, setPrizeTrackingState] = useState<PrizeTrackingMap>(() => {
+    try {
+      const saved = localStorage.getItem('stCasimirLuckyDraw2026_tracking');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        return parsed && typeof parsed === 'object' ? parsed : {};
+      }
+    } catch (e) {}
+    return {};
+  });
+  const [prizeStateLastUpdated, setPrizeStateLastUpdated] = useState<string | undefined>(undefined);
+
+  useEffect(() => {
+    const handlePrizeTrackingEvent = (e: any) => {
+      const nextTracking = e?.detail?.tracking;
+      if (nextTracking && typeof nextTracking === 'object') {
+        setPrizeTrackingState(nextTracking);
+        setPrizeStateLastUpdated(new Date().toISOString());
+      }
+    };
+    const handleStorageChange = (e: StorageEvent) => {
+      if (e.key === 'stCasimirLuckyDraw2026_tracking' && e.newValue) {
+        try {
+          const parsed = JSON.parse(e.newValue);
+          if (parsed && typeof parsed === 'object') {
+            setPrizeTrackingState(parsed);
+          }
+        } catch {}
+      }
+    };
+    window.addEventListener(PRIZE_TRACKING_UPDATED_EVENT, handlePrizeTrackingEvent);
+    window.addEventListener('storage', handleStorageChange);
+    return () => {
+      window.removeEventListener(PRIZE_TRACKING_UPDATED_EVENT, handlePrizeTrackingEvent);
+      window.removeEventListener('storage', handleStorageChange);
+    };
+  }, []);
+
+  const prizeIncomeEntries = useMemo(
+    () => getPrizeCashIncomeEntries(prizeTrackingState, INITIAL_PRIZES_DATA, prizeStateLastUpdated),
+    [prizeTrackingState, prizeStateLastUpdated]
+  );
 
   // Real-time Toast Notifications
   const [activeToast, setActiveToast] = useState<{ id: number; title: string; body: string; icon?: string } | null>(null);
@@ -779,6 +824,16 @@ export default function App() {
           const updatedBy = data?.updatedBy || '';
           const currentEmail = auth.currentUser?.email || '';
 
+          if (data?.tracking && typeof data.tracking === 'object') {
+            setPrizeTrackingState(data.tracking as PrizeTrackingMap);
+            if (currentTimestamp) {
+              setPrizeStateLastUpdated(currentTimestamp);
+            }
+            try {
+              localStorage.setItem('stCasimirLuckyDraw2026_tracking', JSON.stringify(data.tracking));
+            } catch (e) {}
+          }
+
           // Only trigger notification for remote updates (not our own local pending writes)
           if (!isInitialPrizeState && !hasPendingWrites && currentTimestamp && currentTimestamp !== lastRemotePrizeUpdate) {
             lastRemotePrizeUpdate = currentTimestamp;
@@ -1140,6 +1195,10 @@ export default function App() {
       if (prizeSnap && prizeSnap.exists()) {
         const pData = prizeSnap.data();
         if (pData?.tracking && Object.keys(pData.tracking).length > 0) {
+          setPrizeTrackingState(pData.tracking as PrizeTrackingMap);
+          if (pData?.lastUpdated) {
+            setPrizeStateLastUpdated(pData.lastUpdated);
+          }
           try {
             localStorage.setItem('stCasimirLuckyDraw2026_tracking', JSON.stringify(pData.tracking));
             const colMap: Record<string, boolean> = {};
@@ -1856,6 +1915,7 @@ export default function App() {
                  transactions={appData.transactions} 
                  sponsors={appData.sponsors} 
                  incomeExpenses={appData.incomeExpenses} 
+                 prizeIncomeEntries={prizeIncomeEntries}
                  secretaryHandovers={appData.secretaryHandovers}
                  customPaymentLabels={labels}
                  paymentMethodsList={appData.paymentMethodsList}
@@ -1977,6 +2037,8 @@ export default function App() {
         return (
           <IncomeExpenseManagement 
             entries={appData.incomeExpenses}
+            prizeIncomeEntries={prizeIncomeEntries}
+            onOpenPrizeCollection={() => setActiveTab('prize-collection')}
             onAddEntry={addIncomeExpense}
             onUpdateEntry={updateIncomeExpense}
             onDeleteEntry={deleteIncomeExpense}
@@ -2079,6 +2141,7 @@ export default function App() {
                  transactions={appData.transactions} 
                  sponsors={appData.sponsors} 
                  incomeExpenses={appData.incomeExpenses} 
+                 prizeIncomeEntries={prizeIncomeEntries}
                  secretaryHandovers={appData.secretaryHandovers}
                  customPaymentLabels={labels}
                  paymentMethodsList={appData.paymentMethodsList}
@@ -2236,12 +2299,12 @@ export default function App() {
               <p className="text-lg font-black text-slate-900">
                 <AnimatedNumber
                   value={
-                    (appData.incomeExpenses || [])
+                    [...(appData.incomeExpenses || []), ...prizeIncomeEntries]
                       .filter(e => e.type === 'INCOME')
-                      .reduce((acc, e) => acc + e.amount, 0) -
+                      .reduce((acc, e) => acc + (Number(e.amount) || 0), 0) -
                     (appData.incomeExpenses || [])
                       .filter(e => e.type === 'EXPENSE')
-                      .reduce((acc, e) => acc + e.amount, 0)
+                      .reduce((acc, e) => acc + (Number(e.amount) || 0), 0)
                   }
                   prefix="₹"
                 />

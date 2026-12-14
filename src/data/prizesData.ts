@@ -12,6 +12,7 @@ export interface PrizeTrackingInfo {
   amount?: number;
   contactNumber?: string;
   contactName?: string;
+  updatedAt?: string;
 }
 
 export type PrizeTrackingMap = Record<string, PrizeTrackingInfo>;

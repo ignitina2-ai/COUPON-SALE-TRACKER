@@ -45,7 +45,9 @@ import {
   subscribeToPrizeState, 
   fetchPrizeStateFromFirestore,
   syncPrizeCollectionToGoogleSheet, 
-  syncPrizeCollectionViaWebhook 
+  syncPrizeCollectionViaWebhook,
+  emitPrizeTrackingUpdated,
+  getPrizeCashIncomeEntries
 } from '@/lib/prizeSync';
 import { getCachedAccessToken, setCachedSessionOAuthToken, getCachedContactsToken, auth, db, driveGoogleProvider } from '@/lib/firebase';
 import { signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
@@ -347,6 +349,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
           });
           prizeTrackingRef.current = updatedMap;
           setPrizeTracking(updatedMap);
+          emitPrizeTrackingUpdated(updatedMap);
           try {
             localStorage.setItem(STORAGE_KEY_TRACKING, JSON.stringify(updatedMap));
             const collectedMap: Record<string, boolean> = {};
@@ -447,6 +450,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
   const saveTrackingState = async (updatedTracking: PrizeTrackingMap) => {
     prizeTrackingRef.current = updatedTracking;
     setPrizeTracking(updatedTracking);
+    emitPrizeTrackingUpdated(updatedTracking);
     try {
       localStorage.setItem(STORAGE_KEY_TRACKING, JSON.stringify(updatedTracking));
 
@@ -619,7 +623,8 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
       [prizeNo]: {
         ...current,
         status: newStatus,
-        amount: nextAmount
+        amount: nextAmount,
+        updatedAt: new Date().toISOString()
       }
     };
     saveTrackingState(updated);
@@ -662,7 +667,8 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
       ...latestMap,
       [prizeNo]: {
         ...current,
-        amount: validAmount
+        amount: validAmount,
+        updatedAt: new Date().toISOString()
       }
     };
     saveTrackingState(updated);
@@ -1154,6 +1160,11 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
     };
   }, [prizes, prizeTracking, receivedAmounts]);
 
+  const cashCollectedEntries = useMemo(
+    () => getPrizeCashIncomeEntries(prizeTracking, prizes),
+    [prizeTracking, prizes]
+  );
+
   // Category counts map for ticker and drawer
   const categoryStatsMap = useMemo(() => {
     const map: Record<string, { total: number; collected: number }> = {};
@@ -1499,14 +1510,14 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
         </div>
       </div>
 
-      {/* Received Amounts Ledger Management (Moved to Top) */}
+      {/* Prize Income & Received Amounts Ledger */}
       <div className="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200/80 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <HandCoins size={20} className="text-blue-600" />
-            <h2 className="font-black text-slate-900 text-base">Received Amount Ledger</h2>
+            <h2 className="font-black text-slate-900 text-base">Prize Income &amp; Received Ledger</h2>
             <span className="bg-blue-100 text-blue-800 text-[10px] font-bold px-2 py-0.5 rounded-full">
-              {receivedAmounts.length} Entries
+              {cashCollectedEntries.length + receivedAmounts.length} Entries
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -1515,8 +1526,8 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                 Cash Collected ({stats.cashCount}): ₹{stats.cashTotalAmount.toLocaleString('en-IN')}
               </div>
             )}
-            <div className="text-xs sm:text-sm font-black text-blue-700 bg-blue-50 px-3 py-1.5 rounded-xl border border-blue-200">
-              Total Received: ₹{stats.totalReceivedAmount.toLocaleString('en-IN')}
+            <div className="text-xs sm:text-sm font-black text-emerald-800 bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-200">
+              Total Prize Income: ₹{stats.totalCashIn.toLocaleString('en-IN')}
             </div>
           </div>
         </div>
@@ -1555,37 +1566,84 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
 
         {/* Entries List */}
         <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
-          {receivedAmounts.length === 0 ? (
-            <p className="text-xs text-slate-400 italic py-3 text-center">No received amounts added yet.</p>
+          {cashCollectedEntries.length === 0 && receivedAmounts.length === 0 ? (
+            <p className="text-xs text-slate-400 italic py-3 text-center">No prize cash or received amounts added yet.</p>
           ) : (
-            receivedAmounts.map((entry, idx) => (
-              <div 
-                key={entry.id || idx}
-                className="flex items-center justify-between gap-3 bg-blue-50/50 border border-blue-100 rounded-xl px-3.5 py-2.5"
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="w-5 h-5 bg-blue-100 text-blue-700 rounded-full flex items-center justify-center text-[10px] font-black shrink-0">
-                    {idx + 1}
-                  </span>
-                  <span className="text-xs font-bold text-slate-800 truncate">
-                    {entry.name}
-                  </span>
+            <>
+              {cashCollectedEntries.map((entry, idx) => (
+                <div
+                  key={entry.id}
+                  className="flex items-center justify-between gap-3 bg-amber-50/70 border border-amber-200/80 rounded-xl px-3.5 py-2.5"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="w-5 h-5 bg-amber-100 text-amber-800 rounded-full flex items-center justify-center text-[10px] font-black shrink-0">
+                      {idx + 1}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-xs font-black text-slate-900 truncate">
+                          {entry.prizeNo} • {entry.prizeItem}
+                        </span>
+                        <span className="text-[9px] font-black uppercase tracking-wider bg-amber-100 text-amber-800 border border-amber-200 px-1.5 py-0.5 rounded-md shrink-0">
+                          Cash Collected
+                        </span>
+                      </div>
+                      {entry.sponsorName && (
+                        <p className="font-malayalam text-[11px] font-semibold text-amber-900/80 truncate mt-0.5">
+                          {entry.sponsorName}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="text-xs font-black text-amber-900 bg-white px-2.5 py-1 rounded-lg border border-amber-200">
+                      ₹{entry.amount.toLocaleString('en-IN')}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedCategory('ALL');
+                        setStatusFilter('CASH');
+                        setSearchTerm(entry.prizeNo);
+                      }}
+                      className="px-2 py-1 text-[10px] font-black text-amber-800 bg-amber-100 hover:bg-amber-200 rounded-lg transition cursor-pointer"
+                      title="Locate Prize"
+                    >
+                      View
+                    </button>
+                  </div>
                 </div>
-                <div className="flex items-center gap-3 shrink-0">
-                  <span className="text-xs font-black text-blue-800 bg-white px-2.5 py-1 rounded-lg border border-blue-200">
-                    ₹{(Number(entry.amount) || 0).toLocaleString('en-IN')}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteReceivedAmount(idx)}
-                    className="p-1 text-rose-500 hover:text-rose-700 hover:bg-rose-100 rounded-lg transition"
-                    title="Delete Entry"
-                  >
-                    <Trash2 size={14} />
-                  </button>
+              ))}
+
+              {receivedAmounts.map((entry, idx) => (
+                <div 
+                  key={entry.id || idx}
+                  className="flex items-center justify-between gap-3 bg-blue-50/50 border border-blue-100 rounded-xl px-3.5 py-2.5"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-5 h-5 bg-blue-100 text-blue-700 rounded-full flex items-center justify-center text-[10px] font-black shrink-0">
+                      {cashCollectedEntries.length + idx + 1}
+                    </span>
+                    <span className="text-xs font-bold text-slate-800 truncate">
+                      {entry.name}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3 shrink-0">
+                    <span className="text-xs font-black text-blue-800 bg-white px-2.5 py-1 rounded-lg border border-blue-200">
+                      ₹{(Number(entry.amount) || 0).toLocaleString('en-IN')}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteReceivedAmount(idx)}
+                      className="p-1 text-rose-500 hover:text-rose-700 hover:bg-rose-100 rounded-lg transition"
+                      title="Delete Entry"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))
+              ))}
+            </>
           )}
         </div>
       </div>

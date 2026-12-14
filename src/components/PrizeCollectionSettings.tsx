@@ -37,7 +37,8 @@ import {
   savePrizeStateToFirestore, 
   subscribeToPrizeState, 
   syncPrizeCollectionToGoogleSheet, 
-  syncPrizeCollectionViaWebhook 
+  syncPrizeCollectionViaWebhook,
+  emitPrizeTrackingUpdated
 } from '@/lib/prizeSync';
 import { getCachedAccessToken, setCachedSessionOAuthToken, driveGoogleProvider, auth, db } from '@/lib/firebase';
 import { signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
@@ -208,6 +209,7 @@ export default function PrizeCollectionSettings({ setActiveTab }: PrizeCollectio
             updatedMap[p.prize_no] = cloudData.tracking[p.prize_no] || { status: 'PENDING', amount: 0 };
           });
           setPrizeTracking(updatedMap);
+          emitPrizeTrackingUpdated(updatedMap);
           try {
             localStorage.setItem(STORAGE_KEY_TRACKING, JSON.stringify(updatedMap));
             const colMap: Record<string, boolean> = {};
@@ -246,6 +248,7 @@ export default function PrizeCollectionSettings({ setActiveTab }: PrizeCollectio
   // Sync tracking to storage and Cloud Firestore
   const saveTrackingState = (updated: PrizeTrackingMap) => {
     setPrizeTracking(updated);
+    emitPrizeTrackingUpdated(updated);
     try {
       localStorage.setItem(STORAGE_KEY_TRACKING, JSON.stringify(updated));
       const colMap: Record<string, boolean> = {};

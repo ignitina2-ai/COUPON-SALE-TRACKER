@@ -9,8 +9,61 @@ import {
   SHEET_NAME 
 } from './googleDriveSheets';
 
+import { IncomeExpense } from '@/types';
+
 export const PRIZE_SHEET_TAB_NAME = 'PRIZE COLLECTION';
 export const FIRESTORE_PRIZE_DOC = 'state';
+export const PRIZE_INCOME_CATEGORY = 'Prize Income';
+export const PRIZE_TRACKING_UPDATED_EVENT = 'prize-tracking-updated';
+
+export interface PrizeCashIncomeEntry extends IncomeExpense {
+  isPrizeCash: true;
+  prizeNo: string;
+  prizeItem: string;
+  sponsorName: string;
+}
+
+export function emitPrizeTrackingUpdated(tracking: PrizeTrackingMap): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.dispatchEvent(new CustomEvent(PRIZE_TRACKING_UPDATED_EVENT, { detail: { tracking } }));
+  } catch (e) {
+    console.warn('Failed dispatching prize-tracking-updated event:', e);
+  }
+}
+
+export function getPrizeCashIncomeEntries(
+  tracking: PrizeTrackingMap,
+  prizes: PrizeItem[] = INITIAL_PRIZES_DATA,
+  fallbackDate?: string
+): PrizeCashIncomeEntry[] {
+  if (!tracking || typeof tracking !== 'object') return [];
+  const defaultDate = fallbackDate || new Date().toISOString();
+  const list: PrizeCashIncomeEntry[] = [];
+
+  prizes.forEach((p) => {
+    const track = tracking[p.prize_no];
+    if (!track || track.status !== 'CASH') return;
+    const amount = Number(track.amount) || 0;
+    if (amount <= 0) return;
+
+    const sponsor = (p.display_sponsor || p.origin_sponsor || '').trim();
+    list.push({
+      id: `prize-cash:${p.prize_no}`,
+      date: track.updatedAt || defaultDate,
+      description: `${p.prize_no} • ${p.prize_item}${sponsor ? ` (${sponsor})` : ''}`,
+      amount,
+      type: 'INCOME',
+      category: PRIZE_INCOME_CATEGORY,
+      isPrizeCash: true,
+      prizeNo: p.prize_no,
+      prizeItem: p.prize_item,
+      sponsorName: sponsor,
+    });
+  });
+
+  return list;
+}
 
 export interface PrizeSyncStats {
   total: number;

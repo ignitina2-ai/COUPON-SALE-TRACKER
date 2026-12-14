@@ -23,9 +23,12 @@ import {
   Upload,
   AlertCircle,
   Printer,
-  Calculator
+  Calculator,
+  Gift,
+  ArrowUpRight
 } from 'lucide-react';
 import { IncomeExpense, EntryType } from '@/types';
+import { PrizeCashIncomeEntry, PRIZE_INCOME_CATEGORY } from '@/lib/prizeSync';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { jsPDF } from 'jspdf';
@@ -37,8 +40,16 @@ import ConfirmationModal from './ConfirmationModal';
 import AmountCalculatorModal from './AmountCalculatorModal';
 import AnimatedNumber from './AnimatedNumber';
 
+type CombinedLedgerEntry = IncomeExpense | PrizeCashIncomeEntry;
+
+function isPrizeCashEntry(entry: CombinedLedgerEntry): entry is PrizeCashIncomeEntry {
+  return 'isPrizeCash' in entry && entry.isPrizeCash === true;
+}
+
 interface IncomeExpenseManagementProps {
   entries: IncomeExpense[];
+  prizeIncomeEntries?: PrizeCashIncomeEntry[];
+  onOpenPrizeCollection?: () => void;
   onAddEntry: (entry: Omit<IncomeExpense, 'id'>) => void;
   onUpdateEntry?: (id: string, updates: Partial<IncomeExpense>) => void;
   onDeleteEntry: (ids: string[]) => void;
@@ -51,6 +62,8 @@ interface IncomeExpenseManagementProps {
 
 const IncomeExpenseManagement: React.FC<IncomeExpenseManagementProps> = ({ 
   entries = [], 
+  prizeIncomeEntries = [],
+  onOpenPrizeCollection,
   onAddEntry, 
   onUpdateEntry,
   onDeleteEntry,
@@ -276,17 +289,25 @@ const IncomeExpenseManagement: React.FC<IncomeExpenseManagementProps> = ({
     setExpandedIds(newSet);
   };
 
-  const totalIncome = (entries || [])
-    .filter(e => e.type === 'INCOME')
-    .reduce((acc, e) => acc + e.amount, 0);
+  const allEntries: CombinedLedgerEntry[] = [
+    ...(entries || []),
+    ...(prizeIncomeEntries || []),
+  ];
 
-  const totalExpense = (entries || [])
+  const prizeIncomeTotal = (prizeIncomeEntries || [])
+    .reduce((acc, e) => acc + (Number(e.amount) || 0), 0);
+
+  const totalIncome = allEntries
+    .filter(e => e.type === 'INCOME')
+    .reduce((acc, e) => acc + (Number(e.amount) || 0), 0);
+
+  const totalExpense = allEntries
     .filter(e => e.type === 'EXPENSE')
-    .reduce((acc, e) => acc + e.amount, 0);
+    .reduce((acc, e) => acc + (Number(e.amount) || 0), 0);
 
   const balance = totalIncome - totalExpense;
 
-  const categories = Array.from(new Set((entries || []).map(e => e.category).filter(Boolean)));
+  const categories = Array.from(new Set(allEntries.map(e => e.category).filter(Boolean)));
 
   const handleEdit = (entry: IncomeExpense) => {
     setFormData({
@@ -303,7 +324,7 @@ const IncomeExpenseManagement: React.FC<IncomeExpenseManagementProps> = ({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const filteredEntries = (entries || [])
+  const filteredEntries = allEntries
     .filter(e => {
       const matchesSearch = e.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
                           (e.category?.toLowerCase() || '').includes(searchTerm.toLowerCase());
@@ -325,6 +346,8 @@ const IncomeExpenseManagement: React.FC<IncomeExpenseManagementProps> = ({
       if (valB !== valA) return valB - valA;
       return (b.id || '').localeCompare(a.id || '');
     });
+
+  const deletableFilteredEntries = filteredEntries.filter(e => !isPrizeCashEntry(e));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -641,10 +664,10 @@ const IncomeExpenseManagement: React.FC<IncomeExpenseManagementProps> = ({
   };
 
   const toggleSelectAll = () => {
-    if (selectedIds.size === filteredEntries.length && filteredEntries.length > 0) {
+    if (selectedIds.size === deletableFilteredEntries.length && deletableFilteredEntries.length > 0) {
       setSelectedIds(new Set());
     } else {
-      setSelectedIds(new Set(filteredEntries.map(e => e.id)));
+      setSelectedIds(new Set(deletableFilteredEntries.map(e => e.id)));
     }
   };
 
@@ -743,6 +766,20 @@ const IncomeExpenseManagement: React.FC<IncomeExpenseManagementProps> = ({
             <AnimatedNumber value={totalIncome} prefix="₹" />
           </h2>
           <p className="text-emerald-100 text-[8px] font-bold uppercase tracking-wider mt-0.5">Total Earnings</p>
+          {prizeIncomeTotal > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setFilterType('INCOME');
+                setFilterCategory(prev => prev === PRIZE_INCOME_CATEGORY ? 'ALL' : PRIZE_INCOME_CATEGORY);
+              }}
+              className="mt-2 inline-flex items-center gap-1 bg-white/15 hover:bg-white/25 text-white text-[9px] font-extrabold px-2 py-0.5 rounded-lg transition cursor-pointer"
+              title="Filter Prize Income entries"
+            >
+              <Gift size={10} />
+              <span>Prize Income: ₹{prizeIncomeTotal.toLocaleString('en-IN')} ({prizeIncomeEntries.length})</span>
+            </button>
+          )}
         </div>
 
         <div className="bg-rose-500 p-3.5 md:p-5 rounded-xl md:rounded-2xl text-white shadow-md shadow-rose-500/10">
@@ -981,7 +1018,7 @@ const IncomeExpenseManagement: React.FC<IncomeExpenseManagementProps> = ({
               className="w-full pl-8 pr-3 py-1.5 bg-white border border-slate-200 rounded-lg md:rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-xs shadow-sm"
             />
           </div>
-          <div className="flex gap-1">
+          <div className="flex gap-1 flex-wrap">
             {(['ALL', 'INCOME', 'EXPENSE'] as const).map((type) => (
               <button
                 key={type}
@@ -996,6 +1033,28 @@ const IncomeExpenseManagement: React.FC<IncomeExpenseManagementProps> = ({
                 {type}
               </button>
             ))}
+            {prizeIncomeEntries.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (filterCategory === PRIZE_INCOME_CATEGORY) {
+                    setFilterCategory('ALL');
+                  } else {
+                    setFilterType('ALL');
+                    setFilterCategory(PRIZE_INCOME_CATEGORY);
+                  }
+                }}
+                className={cn(
+                  "px-2.5 py-1.5 rounded-lg text-[10px] md:text-xs font-extrabold transition-all border cursor-pointer inline-flex items-center gap-1",
+                  filterCategory === PRIZE_INCOME_CATEGORY
+                    ? "bg-amber-500 border-amber-600 text-white shadow-xs"
+                    : "bg-amber-50 border-amber-200 text-amber-800 hover:bg-amber-100"
+                )}
+              >
+                <Gift size={12} />
+                <span>Prize Income ({prizeIncomeEntries.length})</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -1037,12 +1096,12 @@ const IncomeExpenseManagement: React.FC<IncomeExpenseManagementProps> = ({
       </div>
 
       <div className="flex items-center gap-2">
-        {filteredEntries.length > 0 && (
+        {deletableFilteredEntries.length > 0 && (
           <button 
             onClick={toggleSelectAll}
             className="px-2 py-1 bg-slate-100 font-extrabold text-[10px] text-slate-650 rounded-md hover:bg-slate-200 transition-all shadow-sm cursor-pointer"
           >
-            {selectedIds.size === filteredEntries.length ? 'Deselect All' : 'Select All'}
+            {selectedIds.size === deletableFilteredEntries.length ? 'Deselect All' : 'Select All'}
           </button>
         )}
       </div>
@@ -1058,6 +1117,7 @@ const IncomeExpenseManagement: React.FC<IncomeExpenseManagementProps> = ({
           </div>
         ) : (
           filteredEntries.map((entry) => {
+            const isPrizeCash = isPrizeCashEntry(entry);
             const isExpanded = !isCollapsedMode || expandedIds.has(entry.id);
             return (
               <div 
@@ -1065,19 +1125,27 @@ const IncomeExpenseManagement: React.FC<IncomeExpenseManagementProps> = ({
                 className={cn(
                   "bg-white p-3 md:p-4 rounded-xl md:rounded-2xl border transition-all relative overflow-hidden group/card",
                   isCollapsedMode ? "cursor-pointer hover:border-blue-200" : "",
-                  isExpanded ? "border-slate-200 shadow-sm" : "border-slate-100 shadow-sm"
+                  isPrizeCash
+                    ? "border-amber-200/90 bg-amber-50/20 shadow-sm"
+                    : isExpanded ? "border-slate-200 shadow-sm" : "border-slate-100 shadow-sm"
                 )}
                 onClick={() => isCollapsedMode && toggleExpand(entry.id)}
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 flex-1 min-w-0">
                     <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
-                      <input 
-                        type="checkbox"
-                        checked={selectedIds.has(entry.id)}
-                        onChange={() => toggleSelect(entry.id)}
-                        className="rounded border-slate-305 text-blue-600 focus:ring-blue-500 w-3.5 h-3.5 cursor-pointer"
-                      />
+                      {isPrizeCash ? (
+                        <div className="w-5 h-5 rounded-md bg-amber-100 text-amber-700 border border-amber-200 flex items-center justify-center" title="Synced from Prize Collection">
+                          <Gift size={11} />
+                        </div>
+                      ) : (
+                        <input 
+                          type="checkbox"
+                          checked={selectedIds.has(entry.id)}
+                          onChange={() => toggleSelect(entry.id)}
+                          className="rounded border-slate-305 text-blue-600 focus:ring-blue-500 w-3.5 h-3.5 cursor-pointer"
+                        />
+                      )}
                     </div>
                     <div className="flex items-center gap-2 min-w-0">
                       <div className={cn(
@@ -1100,8 +1168,18 @@ const IncomeExpenseManagement: React.FC<IncomeExpenseManagementProps> = ({
                             <Calendar size={10} /> <span className="font-sans">{format(new Date(entry.date), 'dd.MM.yyyy')}</span>
                           </span>
                           {entry.category && (
-                            <span className="inline-flex items-center gap-1 text-[8px] font-black text-blue-600 bg-blue-50 px-1 py-0.2 rounded font-sans uppercase">
+                            <span className={cn(
+                              "inline-flex items-center gap-1 text-[8px] font-black px-1.5 py-0.5 rounded font-sans uppercase",
+                              isPrizeCash
+                                ? "text-amber-800 bg-amber-100 border border-amber-200"
+                                : "text-blue-600 bg-blue-50"
+                            )}>
                               <Tag size={6} /> {entry.category}
+                            </span>
+                          )}
+                          {isPrizeCash && (
+                            <span className="inline-flex items-center gap-1 text-[8px] font-black text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded font-sans uppercase">
+                              Cash Collected
                             </span>
                           )}
                           {entry.receiptUrl && (
@@ -1137,7 +1215,7 @@ const IncomeExpenseManagement: React.FC<IncomeExpenseManagementProps> = ({
                       {entry.type === 'INCOME' ? '+' : '-'}₹{entry.amount.toLocaleString('en-IN')}
                     </p>
                     <p className="text-[8px] text-slate-400 font-black uppercase tracking-wider mt-0.5">
-                      {entry.type}
+                      {isPrizeCash ? 'PRIZE INCOME' : entry.type}
                     </p>
                   </div>
                 </div>
@@ -1148,7 +1226,7 @@ const IncomeExpenseManagement: React.FC<IncomeExpenseManagementProps> = ({
                       <div className="bg-slate-50 p-2 rounded-lg">
                         <span className="text-[8px] text-slate-400 font-black uppercase tracking-wider">Type</span>
                         <p className={cn("font-extrabold text-[10px] mt-0.5", entry.type === 'INCOME' ? "text-emerald-700" : "text-rose-700")}>
-                          {entry.type}
+                          {isPrizeCash ? 'INCOME (PRIZE CASH)' : entry.type}
                         </p>
                       </div>
                       <div className="bg-slate-50 p-2 rounded-lg">
@@ -1188,34 +1266,52 @@ const IncomeExpenseManagement: React.FC<IncomeExpenseManagementProps> = ({
                       </div>
                     )}
 
-                    <div className="flex items-center justify-end gap-1.5 pt-1.5 border-t border-slate-100">
-                      <button 
-                        disabled={permissions?.canEdit === false}
-                        onClick={() => permissions?.canEdit !== false && handleEdit(entry)}
-                        className={cn(
-                          "flex items-center gap-1 px-2 py-1 rounded-md font-bold text-[10px] transition-all shadow-sm",
-                          permissions?.canEdit === false
-                            ? "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed opacity-55"
-                            : "bg-blue-50 text-blue-600 border border-blue-100 hover:bg-blue-100 cursor-pointer"
+                    {isPrizeCash ? (
+                      <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-amber-100">
+                        <span className="text-[10px] font-bold text-amber-800">
+                          Synced automatically from Prize Collection
+                        </span>
+                        {onOpenPrizeCollection && (
+                          <button
+                            type="button"
+                            onClick={onOpenPrizeCollection}
+                            className="flex items-center gap-1 px-2.5 py-1 rounded-md font-bold text-[10px] bg-amber-100 text-amber-900 border border-amber-200 hover:bg-amber-200 transition-all cursor-pointer shrink-0"
+                          >
+                            <span>Edit in Prize Collection</span>
+                            <ArrowUpRight size={11} />
+                          </button>
                         )}
-                      >
-                        <Edit2 size={10} />
-                        <span>Edit</span>
-                      </button>
-                      <button 
-                        disabled={permissions?.canDelete === false}
-                        onClick={() => permissions?.canDelete !== false && setDeleteIds([entry.id])}
-                        className={cn(
-                          "flex items-center gap-1 px-2 py-1 rounded-md font-bold text-[10px] transition-all shadow-sm",
-                          permissions?.canDelete === false
-                            ? "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed opacity-55"
-                            : "bg-rose-50 text-rose-600 border-rose-100 hover:bg-rose-100 cursor-pointer"
-                        )}
-                      >
-                        <Trash2 size={10} />
-                        <span>Delete</span>
-                      </button>
-                    </div>
+                      </div>
+                    ) : (
+                      <div className="flex items-center justify-end gap-1.5 pt-1.5 border-t border-slate-100">
+                        <button 
+                          disabled={permissions?.canEdit === false}
+                          onClick={() => permissions?.canEdit !== false && handleEdit(entry)}
+                          className={cn(
+                            "flex items-center gap-1 px-2 py-1 rounded-md font-bold text-[10px] transition-all shadow-sm",
+                            permissions?.canEdit === false
+                              ? "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed opacity-55"
+                              : "bg-blue-50 text-blue-600 border border-blue-100 hover:bg-blue-100 cursor-pointer"
+                          )}
+                        >
+                          <Edit2 size={10} />
+                          <span>Edit</span>
+                        </button>
+                        <button 
+                          disabled={permissions?.canDelete === false}
+                          onClick={() => permissions?.canDelete !== false && setDeleteIds([entry.id])}
+                          className={cn(
+                            "flex items-center gap-1 px-2 py-1 rounded-md font-bold text-[10px] transition-all shadow-sm",
+                            permissions?.canDelete === false
+                              ? "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed opacity-55"
+                              : "bg-rose-50 text-rose-600 border-rose-100 hover:bg-rose-100 cursor-pointer"
+                          )}
+                        >
+                          <Trash2 size={10} />
+                          <span>Delete</span>
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
