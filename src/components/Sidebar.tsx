@@ -211,8 +211,11 @@ const Sidebar: React.FC<SidebarProps> = ({
 
   const handleSelectTab = (tabId: string) => {
     setActiveTab(tabId);
-    if (typeof window !== 'undefined' && window.innerWidth < 768) {
-      setIsOpen(false);
+    if (typeof window !== 'undefined') {
+      if (window.innerWidth < 768) {
+        setIsOpen(false);
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 

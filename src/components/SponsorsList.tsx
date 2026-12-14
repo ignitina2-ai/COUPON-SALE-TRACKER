@@ -26,6 +26,7 @@ import { format } from 'date-fns';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import ConfirmationModal from './ConfirmationModal';
+import AnimatedNumber from './AnimatedNumber';
 import Papa from 'papaparse';
 
 interface SponsorsListProps {
@@ -504,12 +505,16 @@ const SponsorsList: React.FC<SponsorsListProps> = ({
         <div className="bg-white p-3 md:p-5 rounded-xl md:rounded-2xl border border-slate-100 shadow-sm border-l-4 border-l-blue-500">
           <p className="text-blue-600 text-[10px] md:text-xs font-bold uppercase tracking-wider mb-0.5">Total Prizes</p>
           <p className="text-[10px] text-slate-400 font-semibold mb-1">ആകെ സമ്മാനങ്ങൾ</p>
-          <h3 className="text-lg md:text-2xl font-black text-slate-900">{totalCount}</h3>
+          <h3 className="text-lg md:text-2xl font-black text-slate-900">
+            <AnimatedNumber value={totalCount} />
+          </h3>
         </div>
         <div className="bg-white p-3 md:p-5 rounded-xl md:rounded-2xl border border-slate-100 shadow-sm border-l-4 border-l-emerald-500">
           <p className="text-emerald-600 text-[10px] md:text-xs font-bold uppercase tracking-wider mb-0.5">Total Amount</p>
           <p className="text-[10px] text-slate-400 font-semibold mb-1">ആകെ തുക</p>
-          <h3 className="text-lg md:text-2xl font-black text-slate-900 font-mono">₹{totalAmount.toLocaleString('en-IN')}</h3>
+          <h3 className="text-lg md:text-2xl font-black text-slate-900 font-mono">
+            <AnimatedNumber value={totalAmount} prefix="₹" />
+          </h3>
         </div>
         <div className="bg-white p-3 md:p-5 rounded-xl md:rounded-2xl border border-slate-100 shadow-sm border-l-4 border-l-amber-500">
           <div className="flex justify-between items-start">
@@ -518,16 +523,16 @@ const SponsorsList: React.FC<SponsorsListProps> = ({
               <p className="text-[10px] text-slate-400 font-semibold mb-1">സമ്മാന ശേഖരണം</p>
             </div>
             <span className="text-[9px] bg-amber-50 text-amber-700 font-black px-1.5 py-0.5 rounded border border-amber-200">
-              {collectedCount}/{totalCount} Collected
+              <AnimatedNumber value={collectedCount} />/<AnimatedNumber value={totalCount} /> Collected
             </span>
           </div>
           <h3 className="text-lg md:text-2xl font-black text-slate-900 font-mono">
-            {collectedCount} <span className="text-xs font-medium text-slate-400 font-sans">/ {totalCount} collected</span>
+            <AnimatedNumber value={collectedCount} /> <span className="text-xs font-medium text-slate-400 font-sans">/ <AnimatedNumber value={totalCount} /> collected</span>
           </h3>
           <div className="mt-2 flex items-center gap-1.5 text-[9px] md:text-[10px] text-slate-500 font-semibold">
-            <span className="text-emerald-600">₹{totalCollected.toLocaleString('en-IN')} Raised</span>
+            <span className="text-emerald-600"><AnimatedNumber value={totalCollected} prefix="₹" /> Raised</span>
             <span>•</span>
-            <span className="text-amber-600">₹{pendingAmount.toLocaleString('en-IN')} Pending</span>
+            <span className="text-amber-600"><AnimatedNumber value={pendingAmount} prefix="₹" /> Pending</span>
           </div>
         </div>
       </div>

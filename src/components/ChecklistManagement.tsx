@@ -23,6 +23,7 @@ import { format } from 'date-fns';
 import { ChecklistItem, ChecklistPriority } from '@/types';
 import { cn } from '@/lib/utils';
 import ConfirmationModal from './ConfirmationModal';
+import AnimatedNumber from './AnimatedNumber';
 
 interface ChecklistManagementProps {
   items: ChecklistItem[];
@@ -322,7 +323,7 @@ const ChecklistManagement: React.FC<ChecklistManagementProps> = ({
           </span>
           <div className="mt-1 flex items-baseline justify-between">
             <span className="text-xl md:text-2xl font-black text-slate-900 tabular-nums">
-              {stats.total}
+              <AnimatedNumber value={stats.total} />
             </span>
             <ClipboardList size={16} className="text-blue-500 hidden sm:block" />
           </div>
@@ -334,7 +335,7 @@ const ChecklistManagement: React.FC<ChecklistManagementProps> = ({
           </span>
           <div className="mt-1 flex items-baseline justify-between">
             <span className="text-xl md:text-2xl font-black text-amber-600 tabular-nums">
-              {stats.pending}
+              <AnimatedNumber value={stats.pending} />
             </span>
             <Clock size={16} className="text-amber-500 hidden sm:block" />
           </div>
@@ -346,10 +347,10 @@ const ChecklistManagement: React.FC<ChecklistManagementProps> = ({
           </span>
           <div className="mt-1 flex items-baseline justify-between gap-2">
             <span className="text-xl md:text-2xl font-black text-emerald-600 tabular-nums">
-              {stats.completed}
+              <AnimatedNumber value={stats.completed} />
             </span>
             <span className="text-[11px] font-extrabold text-emerald-600 tabular-nums">
-              {stats.percent}%
+              <AnimatedNumber value={stats.percent} suffix="%" />
             </span>
           </div>
           <div className="mt-2 h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">

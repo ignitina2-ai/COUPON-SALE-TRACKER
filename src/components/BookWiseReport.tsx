@@ -28,6 +28,7 @@ import {
   NumberRange,
 } from '@/lib/duplicateCheck';
 import { exportBookWisePDF, BookWisePdfRow } from '@/lib/bookWisePdfExport';
+import AnimatedNumber from './AnimatedNumber';
 
 interface BookWiseReportProps {
   transactions: Transaction[];
@@ -657,17 +658,17 @@ const BookWiseReport: React.FC<BookWiseReportProps> = ({
         <div className="bg-white border border-slate-200 rounded-xl p-3 md:p-4">
           <div className="text-[11px] md:text-xs font-medium text-slate-500">Sold Books</div>
           <div className="mt-0.5 md:mt-1 text-xl md:text-2xl font-bold text-slate-900 tabular-nums font-mono">
-            {summary.totalRows.toLocaleString('en-IN')}
+            <AnimatedNumber value={summary.totalRows} />
           </div>
           <div className="mt-0.5 md:mt-1 text-[11px] md:text-xs text-slate-500 tabular-nums truncate">
-            {summary.uniqueBooks.toLocaleString('en-IN')} unique book nos
+            <AnimatedNumber value={summary.uniqueBooks} suffix=" unique book nos" />
           </div>
         </div>
 
         <div className="bg-white border border-slate-200 rounded-xl p-3 md:p-4">
           <div className="text-[11px] md:text-xs font-medium text-slate-500">Coupons Covered</div>
           <div className="mt-0.5 md:mt-1 text-xl md:text-2xl font-bold text-slate-900 tabular-nums font-mono">
-            {summary.totalCoupons.toLocaleString('en-IN')}
+            <AnimatedNumber value={summary.totalCoupons} />
           </div>
           <div className="mt-0.5 md:mt-1 text-[11px] md:text-xs text-slate-500 tabular-nums truncate">
             {COUPONS_PER_BOOK} coupons per full book
@@ -677,20 +678,20 @@ const BookWiseReport: React.FC<BookWiseReportProps> = ({
         <div className="bg-white border border-slate-200 rounded-xl p-3 md:p-4">
           <div className="text-[11px] md:text-xs font-medium text-slate-500">Total Sale Value</div>
           <div className="mt-0.5 md:mt-1 text-xl md:text-2xl font-bold text-slate-900 tabular-nums font-mono">
-            ₹{summary.totalAmount.toLocaleString('en-IN')}
+            <AnimatedNumber value={summary.totalAmount} prefix="₹" />
           </div>
           <div className="mt-0.5 md:mt-1 text-[11px] md:text-xs text-slate-500 tabular-nums truncate">
-            Paid ₹{summary.paidAmount.toLocaleString('en-IN')} · Credit ₹{summary.creditAmount.toLocaleString('en-IN')}
+            Paid <AnimatedNumber value={summary.paidAmount} prefix="₹" /> · Credit <AnimatedNumber value={summary.creditAmount} prefix="₹" />
           </div>
         </div>
 
         <div className="bg-white border border-slate-200 rounded-xl p-3 md:p-4">
           <div className="text-[11px] md:text-xs font-medium text-slate-500">Treasurer Handover</div>
           <div className="mt-0.5 md:mt-1 text-xl md:text-2xl font-bold text-slate-900 tabular-nums font-mono">
-            {summary.treasurerPaidCount} / {summary.totalRows}
+            <AnimatedNumber value={summary.treasurerPaidCount} /> / <AnimatedNumber value={summary.totalRows} />
           </div>
           <div className="mt-0.5 md:mt-1 text-[11px] md:text-xs text-slate-500 tabular-nums truncate">
-            {summary.totalRows - summary.treasurerPaidCount} pending handover
+            <AnimatedNumber value={summary.totalRows - summary.treasurerPaidCount} suffix=" pending handover" />
           </div>
         </div>
       </div>

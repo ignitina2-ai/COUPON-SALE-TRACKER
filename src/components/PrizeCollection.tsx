@@ -37,6 +37,7 @@ import {
 import { INITIAL_PRIZES_DATA, PrizeItem, PrizeTrackingInfo, PrizeTrackingMap, ReceivedAmountEntry } from '@/data/prizesData';
 import { exportPrizeCollectionPDF } from '@/lib/prizePdfExport';
 import { cn } from '@/lib/utils';
+import AnimatedNumber from './AnimatedNumber';
 import { 
   savePrizeStateToFirestore, 
   saveSinglePrizeContactToFirestore,
@@ -1370,7 +1371,9 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
             <Gift size={16} className="text-slate-600" />
           </div>
           <div className="mt-2 flex items-baseline justify-between">
-            <span className="text-xl sm:text-2xl font-black text-slate-900">{stats.total}</span>
+            <span className="text-xl sm:text-2xl font-black text-slate-900">
+              <AnimatedNumber value={stats.total} />
+            </span>
             <span className="text-[10px] font-bold text-slate-400">100% Items</span>
           </div>
         </div>
@@ -1383,13 +1386,15 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
           </div>
           <div className="mt-2">
             <div className="flex items-baseline justify-between">
-              <span className="text-xl sm:text-2xl font-black text-emerald-700">{stats.collectedCount}</span>
+              <span className="text-xl sm:text-2xl font-black text-emerald-700">
+                <AnimatedNumber value={stats.collectedCount} />
+              </span>
               <span className="text-[10px] font-black text-emerald-800 bg-emerald-100 px-1.5 py-0.5 rounded">
-                {stats.percentCollected}%
+                <AnimatedNumber value={stats.percentCollected} suffix="%" />
               </span>
             </div>
             <p className="text-[10px] font-bold text-emerald-600 mt-1 truncate">
-              {stats.sponsorCount} Sponsor • {stats.trustCount} Trust
+              <AnimatedNumber value={stats.sponsorCount} suffix=" Sponsor" /> • <AnimatedNumber value={stats.trustCount} suffix=" Trust" />
             </p>
           </div>
         </div>
@@ -1401,9 +1406,11 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
             <Clock size={16} className="text-rose-600" />
           </div>
           <div className="mt-2 flex items-baseline justify-between">
-            <span className="text-xl sm:text-2xl font-black text-rose-700">{stats.pendingCount}</span>
+            <span className="text-xl sm:text-2xl font-black text-rose-700">
+              <AnimatedNumber value={stats.pendingCount} />
+            </span>
             <span className="text-[10px] font-black text-rose-800 bg-rose-100 px-1.5 py-0.5 rounded">
-              {100 - stats.percentCollected}%
+              <AnimatedNumber value={100 - stats.percentCollected} suffix="%" />
             </span>
           </div>
         </div>
@@ -1417,11 +1424,11 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
           <div className="mt-2">
             <div className="flex items-baseline justify-between">
               <span className="text-lg sm:text-xl font-black text-teal-800 truncate">
-                ₹{stats.trustTotalAmount.toLocaleString('en-IN')}
+                <AnimatedNumber value={stats.trustTotalAmount} prefix="₹" />
               </span>
             </div>
             <p className="text-[10px] font-bold text-teal-600 mt-1 truncate">
-              {stats.trustCount} Items purchased
+              <AnimatedNumber value={stats.trustCount} suffix=" Items purchased" />
             </p>
           </div>
         </div>
@@ -1435,11 +1442,11 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
           <div className="mt-2">
             <div className="flex items-baseline justify-between">
               <span className="text-lg sm:text-xl font-black text-blue-800 truncate">
-                ₹{stats.totalReceivedAmount.toLocaleString('en-IN')}
+                <AnimatedNumber value={stats.totalReceivedAmount} prefix="₹" />
               </span>
             </div>
             <p className="text-[10px] font-bold text-blue-600 mt-1 truncate">
-              {receivedAmounts.length} Sponsor Entries
+              <AnimatedNumber value={receivedAmounts.length} suffix=" Sponsor Entries" />
             </p>
           </div>
         </div>
@@ -1456,7 +1463,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                 "text-lg sm:text-xl font-black truncate",
                 stats.balanceAmount >= 0 ? "text-purple-800" : "text-rose-700"
               )}>
-                ₹{stats.balanceAmount.toLocaleString('en-IN')}
+                <AnimatedNumber value={stats.balanceAmount} prefix="₹" />
               </span>
             </div>
             <p className="text-[10px] font-bold text-purple-600 mt-1 truncate">

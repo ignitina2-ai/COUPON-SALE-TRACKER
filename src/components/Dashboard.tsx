@@ -31,6 +31,7 @@ import { Transaction, Sponsor, IncomeExpense, SecretaryHandover, PaymentMethod, 
 import { cn } from '@/lib/utils';
 import TransactionList from './TransactionList';
 import TransactionForm from './TransactionForm';
+import AnimatedNumber from './AnimatedNumber';
 
 interface DashboardProps {
   transactions: Transaction[];
@@ -342,7 +343,7 @@ const Dashboard: React.FC<DashboardProps> = ({
     return null;
   };
 
-  const StatCard = ({ title, value, icon: Icon, color, subValue, subLabel, className, isCurrency = true, subIsCurrency = true, cardBg, onClick }: any) => {
+  const StatCard = ({ title, value, icon: Icon, color, subValue, subLabel, subSuffix = '', className, isCurrency = true, subIsCurrency = true, cardBg, onClick }: any) => {
     const isCustomBg = Boolean(cardBg);
     return (
       <div 
@@ -368,7 +369,11 @@ const Dashboard: React.FC<DashboardProps> = ({
             "text-xs sm:text-sm md:text-base font-black tracking-tight",
             isCustomBg ? "text-white" : "text-slate-900"
           )}>
-            {isCurrency ? `₹${typeof value === 'number' ? value.toLocaleString('en-IN') : value}` : (typeof value === 'number' ? value.toLocaleString('en-IN') : value)}
+            {typeof value === 'number' ? (
+              <AnimatedNumber value={value} prefix={isCurrency ? '₹' : ''} />
+            ) : (
+              value
+            )}
           </h3>
           {subValue !== undefined && subLabel && (
             <p className={cn(
@@ -377,7 +382,11 @@ const Dashboard: React.FC<DashboardProps> = ({
             )}>
               <span>{subLabel}:</span>
               <span className={cn("font-extrabold", isCustomBg ? "text-white" : "text-slate-700")}>
-                {subIsCurrency ? `₹${typeof subValue === 'number' ? subValue.toLocaleString('en-IN') : subValue}` : subValue}
+                {typeof subValue === 'number' ? (
+                  <AnimatedNumber value={subValue} prefix={subIsCurrency ? '₹' : ''} suffix={subSuffix} />
+                ) : (
+                  subValue
+                )}
               </span>
             </p>
           )}
@@ -523,7 +532,8 @@ const Dashboard: React.FC<DashboardProps> = ({
             color="bg-amber-500" 
             isCurrency={false}
             subLabel="Books"
-            subValue={totalBooks > 0 ? `${totalBooks} Books` : undefined}
+            subValue={totalBooks > 0 ? totalBooks : undefined}
+            subSuffix=" Books"
             subIsCurrency={false}
           />
           <StatCard 

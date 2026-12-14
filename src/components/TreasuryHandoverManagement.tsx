@@ -27,6 +27,7 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import Papa from 'papaparse';
 import ConfirmationModal from './ConfirmationModal';
+import AnimatedNumber from './AnimatedNumber';
 
 interface TreasuryHandoverManagementProps {
   handovers: SecretaryHandover[];
@@ -524,7 +525,9 @@ const TreasuryHandoverManagement: React.FC<TreasuryHandoverManagementProps> = ({
           </div>
           <div className="min-w-0 flex-1 text-left">
             <span className="text-slate-500 text-[10px] font-bold uppercase tracking-wider block truncate">Treasury Handover </span>
-            <h3 className="text-sm md:text-base font-black text-slate-900 tracking-tight">₹{totalHandover.toLocaleString('en-IN')}</h3>
+            <h3 className="text-sm md:text-base font-black text-slate-900 tracking-tight">
+              <AnimatedNumber value={totalHandover} prefix="₹" />
+            </h3>
             <p className="text-[9px] text-slate-400 font-semibold uppercase tracking-wider flex items-center gap-1 mt-0.5 truncate">
               
             </p>

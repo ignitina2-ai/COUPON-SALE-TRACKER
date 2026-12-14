@@ -33,6 +33,7 @@ import { format, differenceInDays } from 'date-fns';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import Papa from 'papaparse';
+import AnimatedNumber from './AnimatedNumber';
 import ConfirmationModal from './ConfirmationModal';
 
 interface CreditManagementProps {
@@ -414,11 +415,15 @@ const CreditManagement: React.FC<CreditManagementProps> = ({
           <div className="flex items-center gap-1.5 bg-white p-1 rounded-xl md:rounded-2xl border border-slate-100 shadow-sm">
             <div className="px-2 py-0.5 md:px-3 md:py-1 bg-amber-50 rounded-lg md:rounded-xl">
               <p className="text-[7px] md:text-[8px] font-black text-amber-600 uppercase tracking-wider">Outstanding</p>
-              <p className="text-[11px] md:text-sm font-black text-amber-700">₹{creditTransactions.reduce((acc, t) => acc + t.creditAmount, 0).toLocaleString('en-IN')}</p>
+              <p className="text-[11px] md:text-sm font-black text-amber-700">
+                <AnimatedNumber value={creditTransactions.reduce((acc, t) => acc + t.creditAmount, 0)} prefix="₹" />
+              </p>
             </div>
             <div className="px-2 py-0.5 md:px-3 md:py-1 bg-blue-50 rounded-lg md:rounded-xl">
               <p className="text-[7px] md:text-[8px] font-black text-blue-600 uppercase tracking-wider">Cases</p>
-              <p className="text-[11px] md:text-sm font-black text-blue-700">{creditTransactions.length}</p>
+              <p className="text-[11px] md:text-sm font-black text-blue-700">
+                <AnimatedNumber value={creditTransactions.length} />
+              </p>
             </div>
           </div>
         </div>

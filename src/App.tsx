@@ -17,6 +17,7 @@ import PrizeCollectionSettings from './components/PrizeCollectionSettings';
 import IncomeExpenseManagement from './components/IncomeExpenseManagement';
 import TreasuryHandoverManagement from './components/TreasuryHandoverManagement';
 import ChecklistManagement from './components/ChecklistManagement';
+import AnimatedNumber from './components/AnimatedNumber';
 import Settings from './components/Settings';
 import LoginPage from './components/LoginPage';
 import { SplashComponent } from './components/SplashComponent';
@@ -2227,14 +2228,17 @@ export default function App() {
             <div className="text-right">
               <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Inc & Exp Balance</p>
               <p className="text-lg font-black text-slate-900">
-                ₹{(
-                  (appData.incomeExpenses || [])
-                    .filter(e => e.type === 'INCOME')
-                    .reduce((acc, e) => acc + e.amount, 0) -
-                  (appData.incomeExpenses || [])
-                    .filter(e => e.type === 'EXPENSE')
-                    .reduce((acc, e) => acc + e.amount, 0)
-                ).toLocaleString('en-IN')}
+                <AnimatedNumber
+                  value={
+                    (appData.incomeExpenses || [])
+                      .filter(e => e.type === 'INCOME')
+                      .reduce((acc, e) => acc + e.amount, 0) -
+                    (appData.incomeExpenses || [])
+                      .filter(e => e.type === 'EXPENSE')
+                      .reduce((acc, e) => acc + e.amount, 0)
+                  }
+                  prefix="₹"
+                />
               </p>
             </div>
 

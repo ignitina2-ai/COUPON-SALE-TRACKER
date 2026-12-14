@@ -35,6 +35,7 @@ import { uploadFile, deleteFileFromStorage } from '../lib/storage';
 import { auth } from '../lib/firebase';
 import ConfirmationModal from './ConfirmationModal';
 import AmountCalculatorModal from './AmountCalculatorModal';
+import AnimatedNumber from './AnimatedNumber';
 
 interface IncomeExpenseManagementProps {
   entries: IncomeExpense[];
@@ -738,7 +739,9 @@ const IncomeExpenseManagement: React.FC<IncomeExpenseManagementProps> = ({
             <TrendingUp size={20} className="text-emerald-100" />
             <span className="text-[8px] font-black uppercase tracking-widest bg-emerald-600/30 px-1.5 py-0.5 rounded">Income</span>
           </div>
-          <h2 className="text-lg md:text-2xl font-black">₹{totalIncome.toLocaleString('en-IN')}</h2>
+          <h2 className="text-lg md:text-2xl font-black">
+            <AnimatedNumber value={totalIncome} prefix="₹" />
+          </h2>
           <p className="text-emerald-100 text-[8px] font-bold uppercase tracking-wider mt-0.5">Total Earnings</p>
         </div>
 
@@ -747,7 +750,9 @@ const IncomeExpenseManagement: React.FC<IncomeExpenseManagementProps> = ({
             <TrendingDown size={20} className="text-rose-100" />
             <span className="text-[8px] font-black uppercase tracking-widest bg-rose-600/30 px-1.5 py-0.5 rounded">Expense</span>
           </div>
-          <h2 className="text-lg md:text-2xl font-black">₹{totalExpense.toLocaleString('en-IN')}</h2>
+          <h2 className="text-lg md:text-2xl font-black">
+            <AnimatedNumber value={totalExpense} prefix="₹" />
+          </h2>
           <p className="text-rose-100 text-[8px] font-bold uppercase tracking-wider mt-0.5">Total Spending</p>
         </div>
 
@@ -759,7 +764,9 @@ const IncomeExpenseManagement: React.FC<IncomeExpenseManagementProps> = ({
             <IndianRupee size={20} className="text-white/50" />
             <span className="text-[8px] font-black uppercase tracking-widest bg-white/10 px-1.5 py-0.5 rounded">Balance</span>
           </div>
-          <h2 className="text-lg md:text-2xl font-black">₹{balance.toLocaleString('en-IN')}</h2>
+          <h2 className="text-lg md:text-2xl font-black">
+            <AnimatedNumber value={balance} prefix="₹" />
+          </h2>
           <p className="text-white/50 text-[8px] font-bold uppercase tracking-wider mt-0.5 font-sans">Net Cash Flow</p>
         </div>
       </div>
