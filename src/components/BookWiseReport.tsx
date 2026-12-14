@@ -654,43 +654,43 @@ const BookWiseReport: React.FC<BookWiseReportProps> = ({
       </div>
 
       {/* 4-Column Summary Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 md:gap-3 print:hidden">
-        <div className="bg-white border border-slate-200 rounded-xl p-3 md:p-4">
-          <div className="text-[11px] md:text-xs font-medium text-slate-500">Sold Books</div>
-          <div className="mt-0.5 md:mt-1 text-xl md:text-2xl font-bold text-slate-900 tabular-nums font-mono">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 md:gap-3 print:hidden">
+        <div className="bg-sky-50/70 md:bg-white border border-sky-200/70 md:border-slate-200 rounded-xl p-2.5 md:p-4">
+          <div className="text-[10px] md:text-xs font-semibold text-sky-800/80 md:text-slate-500">Sold Books</div>
+          <div className="mt-0.5 md:mt-1 text-base md:text-2xl font-bold text-slate-900 tabular-nums font-mono">
             <AnimatedNumber value={summary.totalRows} />
           </div>
-          <div className="mt-0.5 md:mt-1 text-[11px] md:text-xs text-slate-500 tabular-nums truncate">
+          <div className="mt-0.5 md:mt-1 text-[10px] md:text-xs text-slate-500 tabular-nums truncate">
             <AnimatedNumber value={summary.uniqueBooks} suffix=" unique book nos" />
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-3 md:p-4">
-          <div className="text-[11px] md:text-xs font-medium text-slate-500">Coupons Covered</div>
-          <div className="mt-0.5 md:mt-1 text-xl md:text-2xl font-bold text-slate-900 tabular-nums font-mono">
+        <div className="bg-indigo-50/70 md:bg-white border border-indigo-200/70 md:border-slate-200 rounded-xl p-2.5 md:p-4">
+          <div className="text-[10px] md:text-xs font-semibold text-indigo-800/80 md:text-slate-500">Coupons Covered</div>
+          <div className="mt-0.5 md:mt-1 text-base md:text-2xl font-bold text-slate-900 tabular-nums font-mono">
             <AnimatedNumber value={summary.totalCoupons} />
           </div>
-          <div className="mt-0.5 md:mt-1 text-[11px] md:text-xs text-slate-500 tabular-nums truncate">
+          <div className="mt-0.5 md:mt-1 text-[10px] md:text-xs text-slate-500 tabular-nums truncate">
             {COUPONS_PER_BOOK} coupons per full book
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-3 md:p-4">
-          <div className="text-[11px] md:text-xs font-medium text-slate-500">Total Sale Value</div>
-          <div className="mt-0.5 md:mt-1 text-xl md:text-2xl font-bold text-slate-900 tabular-nums font-mono">
+        <div className="bg-emerald-50/70 md:bg-white border border-emerald-200/70 md:border-slate-200 rounded-xl p-2.5 md:p-4">
+          <div className="text-[10px] md:text-xs font-semibold text-emerald-800/80 md:text-slate-500">Total Sale Value</div>
+          <div className="mt-0.5 md:mt-1 text-base md:text-2xl font-bold text-slate-900 tabular-nums font-mono">
             <AnimatedNumber value={summary.totalAmount} prefix="₹" />
           </div>
-          <div className="mt-0.5 md:mt-1 text-[11px] md:text-xs text-slate-500 tabular-nums truncate">
+          <div className="mt-0.5 md:mt-1 text-[10px] md:text-xs text-slate-500 tabular-nums truncate">
             Paid <AnimatedNumber value={summary.paidAmount} prefix="₹" /> · Credit <AnimatedNumber value={summary.creditAmount} prefix="₹" />
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-3 md:p-4">
-          <div className="text-[11px] md:text-xs font-medium text-slate-500">Treasurer Handover</div>
-          <div className="mt-0.5 md:mt-1 text-xl md:text-2xl font-bold text-slate-900 tabular-nums font-mono">
+        <div className="bg-amber-50/70 md:bg-white border border-amber-200/70 md:border-slate-200 rounded-xl p-2.5 md:p-4">
+          <div className="text-[10px] md:text-xs font-semibold text-amber-800/80 md:text-slate-500">Treasurer Handover</div>
+          <div className="mt-0.5 md:mt-1 text-base md:text-2xl font-bold text-slate-900 tabular-nums font-mono">
             <AnimatedNumber value={summary.treasurerPaidCount} /> / <AnimatedNumber value={summary.totalRows} />
           </div>
-          <div className="mt-0.5 md:mt-1 text-[11px] md:text-xs text-slate-500 tabular-nums truncate">
+          <div className="mt-0.5 md:mt-1 text-[10px] md:text-xs text-slate-500 tabular-nums truncate">
             <AnimatedNumber value={summary.totalRows - summary.treasurerPaidCount} suffix=" pending handover" />
           </div>
         </div>
@@ -1012,49 +1012,57 @@ const BookWiseReport: React.FC<BookWiseReportProps> = ({
             </div>
           </div>
 
-          {/* Mobile Card List View */}
-          <div className="md:hidden print:hidden space-y-2.5">
+          {/* Mobile Card List View (Compact & Light Pastel Colors) */}
+          <div className="md:hidden print:hidden space-y-1.5">
             {filteredRows.map((row) => {
               const tx = row.transaction;
               const isCredit = row.creditAmount > 0;
+              const mobileCardTone = row.isRepeat
+                ? 'bg-rose-50/75 border-rose-200/80'
+                : isCredit
+                  ? 'bg-amber-50/65 border-amber-200/75'
+                  : tx.paidToTreasurer
+                    ? 'bg-emerald-50/60 border-emerald-200/70'
+                    : 'bg-sky-50/65 border-sky-200/75';
+
               return (
                 <div
                   key={row.rowKey}
                   className={cn(
-                    'bg-white border rounded-xl p-3.5 space-y-2',
-                    row.isRepeat ? 'border-rose-300 bg-rose-50/30' : 'border-slate-200'
+                    'border rounded-xl px-2.5 py-2 space-y-1 transition-colors',
+                    mobileCardTone
                   )}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono font-bold text-sm text-blue-700 tabular-nums">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-mono font-bold text-xs text-blue-700 tabular-nums">
                           Book {row.bookLabel}
                         </span>
                         {row.isRepeat && (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-700">
-                            <AlertTriangle size={12} />
+                          <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-rose-700">
+                            <AlertTriangle size={10} />
                             Repeat
                           </span>
                         )}
                         {row.isPartial && (
-                          <span className="text-[11px] font-semibold text-amber-700">
+                          <span className="text-[10px] font-semibold text-amber-700">
                             · Partial
                           </span>
                         )}
                       </div>
-                      <div className="text-sm font-bold text-slate-900 mt-0.5 truncate">
+                      <div className="text-xs font-bold text-slate-900 truncate leading-tight">
                         {tx.name || '-'}
                       </div>
                     </div>
 
-                    <div className="text-right shrink-0">
-                      <div className="font-mono font-bold text-sm text-slate-900 tabular-nums">
+                    <div className="text-right shrink-0 leading-tight">
+                      <div className="font-mono font-bold text-xs text-slate-900 tabular-nums">
                         ₹{row.amount.toLocaleString('en-IN')}
                       </div>
                       <div
                         className={cn(
-                          'text-[11px] font-semibold',
+                          'text-[10px] font-semibold',
                           isCredit ? 'text-rose-700' : 'text-emerald-700'
                         )}
                       >
@@ -1063,14 +1071,14 @@ const BookWiseReport: React.FC<BookWiseReportProps> = ({
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600 tabular-nums">
-                    <span className="font-mono">Coupons: {row.couponLabel}</span>
+                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] text-slate-600 tabular-nums leading-tight">
+                    <span className="font-mono">Cp: {row.couponLabel}</span>
                     <span aria-hidden="true">·</span>
                     <span>{formatSafeDate(tx.date)}</span>
                     {tx.area && tx.area !== 'N/A' && (
                       <>
                         <span aria-hidden="true">·</span>
-                        <span>{tx.area}</span>
+                        <span className="truncate max-w-[110px]">{tx.area}</span>
                       </>
                     )}
                     {tx.phone && (
@@ -1081,7 +1089,7 @@ const BookWiseReport: React.FC<BookWiseReportProps> = ({
                     )}
                   </div>
 
-                  <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
+                  <div className="flex items-center justify-between pt-1 border-t border-slate-200/60 text-[10px]">
                     <div className="flex items-center gap-2">
                       {onToggleTreasurer && permissions?.canEdit !== false ? (
                         <button
@@ -1094,12 +1102,12 @@ const BookWiseReport: React.FC<BookWiseReportProps> = ({
                         >
                           {tx.paidToTreasurer ? (
                             <>
-                              <CheckCircle2 size={13} />
+                              <CheckCircle2 size={11} />
                               <span>Treasurer: Paid</span>
                             </>
                           ) : (
                             <>
-                              <Clock size={13} />
+                              <Clock size={11} />
                               <span>Treasurer: Pending</span>
                             </>
                           )}
@@ -1122,7 +1130,7 @@ const BookWiseReport: React.FC<BookWiseReportProps> = ({
                         onClick={() => onEditTransaction(tx)}
                         className="inline-flex items-center gap-1 font-semibold text-blue-600 hover:text-blue-700 cursor-pointer"
                       >
-                        <Edit2 size={13} />
+                        <Edit2 size={11} />
                         <span>Edit</span>
                       </button>
                     )}

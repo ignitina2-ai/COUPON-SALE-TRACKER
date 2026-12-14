@@ -23,6 +23,7 @@ import {
   syncViaWebhook
 } from '@/lib/googleDriveSheets';
 import ConfirmationModal from '../ConfirmationModal';
+import ToggleSwitch from '../ToggleSwitch';
 
 interface DriveSheetsSettingsProps {
   appData: AppData;
@@ -234,20 +235,11 @@ export const DriveSheetsSettings: React.FC<DriveSheetsSettingsProps> = ({
           <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest hidden sm:inline">
             {isExpanded ? "Setup open" : "Setup hidden"}
           </span>
-          <button
-            type="button"
-            onClick={() => setIsExpanded(!isExpanded)}
-            className={cn(
-              "w-12 h-6 rounded-full p-1 transition-colors duration-200 ease-in-out shrink-0 cursor-pointer shadow-inner",
-              isExpanded ? "bg-emerald-600" : "bg-slate-300"
-            )}
+          <ToggleSwitch
+            checked={isExpanded}
+            onChange={() => setIsExpanded(!isExpanded)}
             title={isExpanded ? "Collapse Drive & Sheets Settings" : "Expand Drive & Sheets Settings"}
-          >
-            <div className={cn(
-              "w-4 h-4 bg-white rounded-full transition-transform duration-200 ease-in-out shadow-md",
-              isExpanded ? "translate-x-6" : "translate-x-0"
-            )} />
-          </button>
+          />
         </div>
       </div>
 
@@ -294,21 +286,12 @@ export const DriveSheetsSettings: React.FC<DriveSheetsSettingsProps> = ({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <button
+          <ToggleSwitch
             id="drive-auto-sync-toggle"
-            type="button"
-            onClick={() => onToggleAutoSync(!isAutoSyncEnabled)}
-            className={cn(
-              "w-12 h-6 rounded-full p-1 transition-colors duration-200 ease-in-out shrink-0 cursor-pointer shadow-inner",
-              isAutoSyncEnabled ? "bg-emerald-600" : "bg-slate-300"
-            )}
+            checked={isAutoSyncEnabled}
+            onChange={() => onToggleAutoSync(!isAutoSyncEnabled)}
             title={isAutoSyncEnabled ? "Disable Auto Sync" : "Enable Auto Sync"}
-          >
-            <div className={cn(
-              "w-4 h-4 bg-white rounded-full transition-transform duration-200 ease-in-out shadow-md",
-              isAutoSyncEnabled ? "translate-x-6" : "translate-x-0"
-            )} />
-          </button>
+          />
         </div>
       </div>
 

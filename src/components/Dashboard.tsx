@@ -343,45 +343,106 @@ const Dashboard: React.FC<DashboardProps> = ({
     return null;
   };
 
+  const getCardTone = (color?: string) => {
+    switch (color) {
+      case 'bg-blue-600':
+        return {
+          iconWrap: 'bg-blue-50 text-blue-600 ring-1 ring-blue-100/90',
+          valuePill: 'bg-slate-50/95 text-slate-900 border-slate-100/90',
+        };
+      case 'bg-amber-500':
+        return {
+          iconWrap: 'bg-amber-50 text-amber-600 ring-1 ring-amber-100/90',
+          valuePill: 'bg-amber-50/55 text-slate-900 border-amber-100/80',
+        };
+      case 'bg-red-600':
+      case 'bg-rose-600':
+      case 'bg-rose-500':
+        return {
+          iconWrap: 'bg-rose-50 text-rose-600 ring-1 ring-rose-100/90',
+          valuePill: 'bg-rose-50/65 text-rose-600 border-rose-100/80',
+        };
+      case 'bg-green-600':
+      case 'bg-emerald-600':
+        return {
+          iconWrap: 'bg-emerald-50 text-emerald-600 ring-1 ring-emerald-100/90',
+          valuePill: 'bg-emerald-50/65 text-emerald-600 border-emerald-100/80',
+        };
+      case 'bg-indigo-600':
+        return {
+          iconWrap: 'bg-indigo-50 text-indigo-600 ring-1 ring-indigo-100/90',
+          valuePill: 'bg-indigo-50/60 text-indigo-700 border-indigo-100/80',
+        };
+      case 'bg-teal-600':
+        return {
+          iconWrap: 'bg-teal-50 text-teal-600 ring-1 ring-teal-100/90',
+          valuePill: 'bg-teal-50/60 text-teal-700 border-teal-100/80',
+        };
+      case 'bg-orange-500':
+        return {
+          iconWrap: 'bg-orange-50 text-orange-600 ring-1 ring-orange-100/90',
+          valuePill: 'bg-orange-50/60 text-orange-700 border-orange-100/80',
+        };
+      case 'bg-violet-600':
+        return {
+          iconWrap: 'bg-violet-50 text-violet-600 ring-1 ring-violet-100/90',
+          valuePill: 'bg-violet-50/60 text-violet-700 border-violet-100/80',
+        };
+      default:
+        return {
+          iconWrap: 'bg-slate-100 text-slate-700 ring-1 ring-slate-200/80',
+          valuePill: 'bg-slate-100/80 text-slate-800 border-slate-200/80',
+        };
+    }
+  };
+
   const StatCard = ({ title, value, icon: Icon, color, subValue, subLabel, subSuffix = '', className, isCurrency = true, subIsCurrency = true, cardBg, onClick }: any) => {
     const isCustomBg = Boolean(cardBg);
+    const tone = getCardTone(color);
     return (
       <div 
         onClick={onClick}
         className={cn(
-          "p-2.5 sm:p-3 rounded-xl shadow-xs flex items-center gap-2 sm:gap-3 transition-all hover:shadow-md tap-card select-none",
-          isCustomBg ? cardBg : "bg-white border border-slate-100/90",
+          "p-2.5 sm:p-3.5 rounded-2xl flex items-center gap-2 sm:gap-3 transition-all tap-card select-none",
+          isCustomBg
+            ? cardBg
+            : "bg-white border border-slate-100/90 shadow-[0_6px_20px_-6px_rgba(15,23,42,0.08),0_2px_6px_-2px_rgba(15,23,42,0.04)] hover:shadow-[0_12px_26px_-8px_rgba(15,23,42,0.12)]",
           onClick && "cursor-pointer active:scale-95",
           className
         )}
       >
-        <div className={cn("p-1.5 sm:p-2 rounded-lg shrink-0", color)}>
-          <Icon className="text-white w-3.5 h-3.5 sm:w-4 sm:h-4" />
+        <div className={cn(
+          "w-7 h-7 sm:w-9 sm:h-9 rounded-full flex items-center justify-center shrink-0",
+          isCustomBg ? color : tone.iconWrap
+        )}>
+          <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
         </div>
         <div className="min-w-0 flex-1 text-left">
           <span className={cn(
-            "text-[9px] sm:text-[10px] md:text-xs font-bold uppercase tracking-wider block truncate",
-            isCustomBg ? "text-red-100" : "text-slate-500"
+            "text-[10px] sm:text-xs font-semibold tracking-tight block truncate",
+            isCustomBg ? "text-red-100" : "text-slate-600"
           )}>
             {title}
           </span>
-          <h3 className={cn(
-            "text-xs sm:text-sm md:text-base font-black tracking-tight",
-            isCustomBg ? "text-white" : "text-slate-900"
-          )}>
-            {typeof value === 'number' ? (
-              <AnimatedNumber value={value} prefix={isCurrency ? '₹' : ''} />
-            ) : (
-              value
-            )}
-          </h3>
+          <div className="mt-0.5 sm:mt-1 flex items-center">
+            <h3 className={cn(
+              "inline-flex items-center max-w-full truncate rounded-lg border px-1.5 sm:px-2 py-0.5 text-[11px] sm:text-sm font-extrabold tracking-tight tabular-nums",
+              isCustomBg ? "bg-white/15 border-white/20 text-white" : tone.valuePill
+            )}>
+              {typeof value === 'number' ? (
+                <AnimatedNumber value={value} prefix={isCurrency ? '₹' : ''} />
+              ) : (
+                value
+              )}
+            </h3>
+          </div>
           {subValue !== undefined && subLabel && (
             <p className={cn(
-              "text-[8px] sm:text-[9px] font-semibold uppercase tracking-wider flex items-center gap-1 mt-0.5 truncate",
+              "text-[9px] sm:text-[10px] font-medium flex items-center gap-1 mt-0.5 truncate",
               isCustomBg ? "text-red-200" : "text-slate-400"
             )}>
               <span>{subLabel}:</span>
-              <span className={cn("font-extrabold", isCustomBg ? "text-white" : "text-slate-700")}>
+              <span className={cn("font-semibold", isCustomBg ? "text-white" : "text-slate-600")}>
                 {typeof subValue === 'number' ? (
                   <AnimatedNumber value={subValue} prefix={subIsCurrency ? '₹' : ''} suffix={subSuffix} />
                 ) : (

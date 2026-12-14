@@ -10,6 +10,7 @@ import {
   syncPushSubscription,
 } from '@/lib/notifications';
 import { auth } from '@/lib/firebase';
+import ToggleSwitch from '../ToggleSwitch';
 
 interface BackupSettingsProps {
   appData: AppData;
@@ -147,22 +148,11 @@ export const BackupSettings: React.FC<BackupSettingsProps> = ({
           <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest hidden sm:inline">
             {isExpanded ? 'Setup open' : 'Setup hidden'}
           </span>
-          <button
-            type="button"
-            onClick={() => setIsExpanded(!isExpanded)}
-            className={cn(
-              'w-12 h-6 rounded-full p-1 transition-colors duration-200 ease-in-out shrink-0 cursor-pointer shadow-inner',
-              isExpanded ? 'bg-emerald-600' : 'bg-slate-300'
-            )}
+          <ToggleSwitch
+            checked={isExpanded}
+            onChange={() => setIsExpanded(!isExpanded)}
             title={isExpanded ? 'Collapse Data Settings' : 'Expand Data Settings'}
-          >
-            <div
-              className={cn(
-                'w-4 h-4 bg-white rounded-full transition-transform duration-200 ease-in-out shadow-md',
-                isExpanded ? 'translate-x-6' : 'translate-x-0'
-              )}
-            />
-          </button>
+          />
         </div>
       </div>
 
@@ -238,11 +228,12 @@ export const BackupSettings: React.FC<BackupSettingsProps> = ({
           />
 
           <div className="p-4 bg-slate-50 border border-slate-100 rounded-2xl space-y-3 text-left">
-            <button
-              type="button"
-              onClick={handleToggleNotifications}
-              disabled={isSyncingPush}
-              className="w-full flex items-center justify-between transition-all group cursor-pointer text-left disabled:opacity-60"
+            <div
+              onClick={() => !isSyncingPush && handleToggleNotifications()}
+              className={cn(
+                'w-full flex items-center justify-between gap-3 transition-all group text-left',
+                isSyncingPush ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
+              )}
             >
               <div className="flex items-center gap-4">
                 <div
@@ -264,20 +255,13 @@ export const BackupSettings: React.FC<BackupSettingsProps> = ({
                   </p>
                 </div>
               </div>
-              <div
-                className={cn(
-                  'w-12 h-6 rounded-full p-1 transition-colors duration-200 ease-in-out shrink-0',
-                  appData.notificationsEnabled ? 'bg-amber-500' : 'bg-slate-300'
-                )}
-              >
-                <div
-                  className={cn(
-                    'w-4 h-4 bg-white rounded-full transition-transform duration-200 ease-in-out',
-                    appData.notificationsEnabled ? 'translate-x-6' : 'translate-x-0'
-                  )}
-                />
-              </div>
-            </button>
+              <ToggleSwitch
+                checked={Boolean(appData.notificationsEnabled)}
+                disabled={isSyncingPush}
+                onChange={handleToggleNotifications}
+                title={appData.notificationsEnabled ? 'Disable Push Notifications' : 'Enable Push Notifications'}
+              />
+            </div>
 
             <div className="pt-2 border-t border-slate-200/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <div className="flex items-center gap-1.5 text-[11px] font-semibold">

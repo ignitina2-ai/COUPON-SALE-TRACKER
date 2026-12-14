@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Settings as SettingsIcon, Trash2 } from 'lucide-react';
 import { AppData, PaymentMethod, DEFAULT_PAYMENT_LABELS, CustomPaymentMethod, getDefaultPaymentMethodsList } from '@/types';
 import { cn } from '@/lib/utils';
+import ToggleSwitch from '../ToggleSwitch';
 
 interface PaymentSettingsProps {
   appData: AppData;
@@ -100,20 +101,11 @@ export const PaymentSettings: React.FC<PaymentSettingsProps> = ({
           <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest hidden sm:inline">
             {isExpanded ? "Setup open" : "Setup hidden"}
           </span>
-          <button
-            type="button"
-            onClick={() => setIsExpanded(!isExpanded)}
-            className={cn(
-              "w-12 h-6 rounded-full p-1 transition-colors duration-200 ease-in-out shrink-0 cursor-pointer shadow-inner",
-              isExpanded ? "bg-blue-600" : "bg-slate-300"
-            )}
+          <ToggleSwitch
+            checked={isExpanded}
+            onChange={() => setIsExpanded(!isExpanded)}
             title={isExpanded ? "Collapse Payment Settings" : "Expand Payment Settings"}
-          >
-            <div className={cn(
-              "w-4 h-4 bg-white rounded-full transition-transform duration-200 ease-in-out shadow-md",
-              isExpanded ? "translate-x-6" : "translate-x-0"
-            )} />
-          </button>
+          />
         </div>
       </div>
 
@@ -223,21 +215,12 @@ export const PaymentSettings: React.FC<PaymentSettingsProps> = ({
 
                   <div className="flex items-center gap-3 self-end sm:self-center">
                     {method.id !== 'CASH' && (
-                      <button
-                        onClick={() => handleTogglePaymentMethod(method.id)}
-                        className={cn(
-                          "relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none",
-                          method.isDisabled ? "bg-slate-200" : "bg-blue-600"
-                        )}
+                      <ToggleSwitch
+                        size="sm"
+                        checked={!method.isDisabled}
+                        onChange={() => handleTogglePaymentMethod(method.id)}
                         title={method.isDisabled ? "Click to Enable" : "Click to Disable"}
-                      >
-                        <span
-                          className={cn(
-                            "pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out",
-                            method.isDisabled ? "translate-x-0" : "translate-x-4"
-                          )}
-                        />
-                      </button>
+                      />
                     )}
 
                     {!method.isSystem && (

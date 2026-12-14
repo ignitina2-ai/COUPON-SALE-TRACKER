@@ -16,6 +16,7 @@ import {
 import { doc, deleteDoc } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { cn } from '../../lib/utils';
+import ToggleSwitch from '../ToggleSwitch';
 
 export interface ActiveSession {
   id: string;
@@ -185,20 +186,11 @@ export function ActiveSessions({
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={() => setIsExpanded(!isExpanded)}
-            className={cn(
-              "w-12 h-6 rounded-full p-1 transition-colors duration-200 ease-in-out shrink-0 cursor-pointer shadow-inner",
-              isExpanded ? "bg-emerald-600" : "bg-slate-300"
-            )}
+          <ToggleSwitch
+            checked={isExpanded}
+            onChange={() => setIsExpanded(!isExpanded)}
             title={isExpanded ? "Collapse Active Sessions" : "Expand Active Sessions"}
-          >
-            <div className={cn(
-              "w-4 h-4 bg-white rounded-full transition-transform duration-200 ease-in-out shadow-md",
-              isExpanded ? "translate-x-6" : "translate-x-0"
-            )} />
-          </button>
+          />
         </div>
       </div>
 

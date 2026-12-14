@@ -24,6 +24,7 @@ import { ActiveSessions } from './settings/ActiveSessions';
 import { DangerSettings } from './settings/DangerSettings';
 import { DriveSheetsSettings } from './settings/DriveSheetsSettings';
 import ConfirmationModal from './ConfirmationModal';
+import ToggleSwitch from './ToggleSwitch';
 
 interface SettingsProps {
   appData: AppData;
@@ -276,20 +277,11 @@ const Settings: React.FC<SettingsProps> = ({
                 <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest hidden sm:inline">
                   {isFirebaseExpanded ? "Setup open" : "Setup hidden"}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setIsFirebaseExpanded(!isFirebaseExpanded)}
-                  className={cn(
-                    "w-12 h-6 rounded-full p-1 transition-colors duration-200 ease-in-out shrink-0 cursor-pointer shadow-inner",
-                    isFirebaseExpanded ? "bg-blue-600" : "bg-slate-300"
-                  )}
+                <ToggleSwitch
+                  checked={isFirebaseExpanded}
+                  onChange={() => setIsFirebaseExpanded(!isFirebaseExpanded)}
                   title={isFirebaseExpanded ? "Collapse Firebase Settings" : "Expand Firebase Settings"}
-                >
-                  <div className={cn(
-                    "w-4 h-4 bg-white rounded-full transition-transform duration-200 ease-in-out shadow-md",
-                    isFirebaseExpanded ? "translate-x-6" : "translate-x-0"
-                  )} />
-                </button>
+                />
               </div>
             </div>
 

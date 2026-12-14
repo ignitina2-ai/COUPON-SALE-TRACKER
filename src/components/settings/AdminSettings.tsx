@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Shield, Plus, Trash2, Check, X, ShieldAlert, BadgeCheck, CheckCircle2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import ToggleSwitch from '../ToggleSwitch';
 
 export interface AllowedUser {
   email: string;
@@ -96,20 +97,11 @@ export function AdminSettings({
           <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest hidden sm:inline">
             {isExpanded ? "Setup open" : "Setup hidden"}
           </span>
-          <button
-            type="button"
-            onClick={() => setIsExpanded(!isExpanded)}
-            className={cn(
-              "w-12 h-6 rounded-full p-1 transition-colors duration-200 ease-in-out shrink-0 cursor-pointer shadow-inner",
-              isExpanded ? "bg-blue-600" : "bg-slate-300"
-            )}
+          <ToggleSwitch
+            checked={isExpanded}
+            onChange={() => setIsExpanded(!isExpanded)}
             title={isExpanded ? "Collapse Admin Settings" : "Expand Admin Settings"}
-          >
-            <div className={cn(
-              "w-4 h-4 bg-white rounded-full transition-transform duration-200 ease-in-out shadow-md",
-              isExpanded ? "translate-x-6" : "translate-x-0"
-            )} />
-          </button>
+          />
         </div>
       </div>
 
@@ -308,34 +300,13 @@ export function AdminSettings({
                     </td>
                     <td className="px-3 sm:px-4 py-3">
                       <div className="flex items-center gap-2 select-none">
-                        {isPrimary ? (
-                          <button
-                            type="button"
-                            onClick={() => onToggleAllowedUserDisabled(userObj.email, userObj.status)}
-                            className={cn(
-                              "w-10 h-5 rounded-full p-0.5 transition-colors duration-200 ease-in-out shrink-0 cursor-pointer shadow-inner relative flex items-center",
-                              userObj.status === 'ACTIVE' ? "bg-emerald-500" : "bg-rose-500"
-                            )}
-                            title={userObj.status === 'ACTIVE' ? "Deactivate helper email id login access" : "Activate helper email id login access"}
-                          >
-                            <div className={cn(
-                              "w-4 h-4 bg-white rounded-full transition-transform duration-200 ease-in-out shadow-sm transform",
-                              userObj.status === 'ACTIVE' ? "translate-x-5" : "translate-x-0"
-                            )} />
-                          </button>
-                        ) : (
-                          <div
-                            className={cn(
-                              "w-10 h-5 rounded-full p-0.5 transition-colors duration-200 ease-in-out shrink-0 shadow-inner relative flex items-center opacity-50",
-                              userObj.status === 'ACTIVE' ? "bg-emerald-500" : "bg-rose-500"
-                            )}
-                          >
-                            <div className={cn(
-                              "w-4 h-4 bg-white rounded-full transition-transform duration-200 ease-in-out shadow-sm transform",
-                              userObj.status === 'ACTIVE' ? "translate-x-5" : "translate-x-0"
-                            )} />
-                          </div>
-                        )}
+                        <ToggleSwitch
+                          size="sm"
+                          checked={userObj.status === 'ACTIVE'}
+                          disabled={!isPrimary}
+                          onChange={() => onToggleAllowedUserDisabled(userObj.email, userObj.status)}
+                          title={userObj.status === 'ACTIVE' ? "Deactivate helper email id login access" : "Activate helper email id login access"}
+                        />
                         <span className={cn(
                           "text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border",
                           userObj.status === 'ACTIVE'

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ShieldAlert, AlertTriangle, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import ToggleSwitch from '../ToggleSwitch';
 
 interface DangerSettingsProps {
   onClearAll: () => void | Promise<void>;
@@ -57,20 +58,11 @@ export const DangerSettings: React.FC<DangerSettingsProps> = ({ onClearAll, onBa
           <span className="text-[10px] font-black text-rose-500 uppercase tracking-widest hidden sm:inline">
             {isExpanded ? "Setup open" : "Setup hidden"}
           </span>
-          <button
-            type="button"
-            onClick={() => setIsExpanded(!isExpanded)}
-            className={cn(
-              "w-12 h-6 rounded-full p-1 transition-colors duration-200 ease-in-out shrink-0 cursor-pointer shadow-inner",
-              isExpanded ? "bg-rose-600" : "bg-slate-300"
-            )}
+          <ToggleSwitch
+            checked={isExpanded}
+            onChange={() => setIsExpanded(!isExpanded)}
             title={isExpanded ? "Collapse Danger Zone" : "Expand Danger Zone"}
-          >
-            <div className={cn(
-              "w-4 h-4 bg-white rounded-full transition-transform duration-200 ease-in-out shadow-md",
-              isExpanded ? "translate-x-6" : "translate-x-0"
-            )} />
-          </button>
+          />
         </div>
       </div>
 
