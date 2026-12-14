@@ -37,7 +37,7 @@ import {
 } from './types';
 import { cn } from './lib/utils';
 import { checkTransactionDuplicate } from './lib/duplicateCheck';
-import { sendNotification, requestNotificationPermission } from './lib/notifications';
+import { sendNotification, requestNotificationPermission, syncPushSubscription } from './lib/notifications';
 import { publicAsset } from './lib/publicAsset';
 
 // Firebase core modules and standard handlers
@@ -352,6 +352,9 @@ export default function App() {
         setLoading(false);
         setupDbSyncs(true);
         registerActiveSession(firebaseUser, email, dName);
+        if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+          void syncPushSubscription(email);
+        }
         return;
       }
 
@@ -415,6 +418,9 @@ export default function App() {
           setLoading(false);
           setupDbSyncs(false);
           registerActiveSession(firebaseUser, email, dName);
+          if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+            void syncPushSubscription(email);
+          }
         } else {
           setLoginError(`Google account ${email} is not listed in the authorized registry helpers list. Please contact ignitina2@gmail.com to request access.`);
           await signOut(auth);

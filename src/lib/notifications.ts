@@ -199,6 +199,13 @@ async function persistSubscriptionToCloudAndServer(
     enabled: true,
   };
 
+  const existingIdx = cachedSubscriptions.findIndex((s) => s.endpoint === record.endpoint);
+  if (existingIdx >= 0) {
+    cachedSubscriptions[existingIdx] = record;
+  } else {
+    cachedSubscriptions = [record, ...cachedSubscriptions];
+  }
+
   try {
     await setDoc(doc(db, 'pushSubscriptions', subId), record, { merge: true });
   } catch (err) {
@@ -227,6 +234,22 @@ async function persistSubscriptionToCloudAndServer(
   }
 
   return true;
+}
+
+async function cleanupStaleEndpoints(endpoints: string[]): Promise<void> {
+  if (!Array.isArray(endpoints) || endpoints.length === 0) return;
+  const staleSet = new Set(endpoints.filter((e) => typeof e === 'string' && e.length > 0));
+  if (staleSet.size === 0) return;
+
+  cachedSubscriptions = cachedSubscriptions.filter((s) => !staleSet.has(s.endpoint));
+  if (currentPushEndpoint && staleSet.has(currentPushEndpoint)) {
+    currentPushEndpoint = null;
+  }
+
+  for (const endpoint of staleSet) {
+    const subId = await hashEndpointId(endpoint);
+    await deleteDoc(doc(db, 'pushSubscriptions', subId)).catch(() => {});
+  }
 }
 
 function attachServiceWorkerPushMessageListener() {
@@ -319,13 +342,14 @@ export const getBackgroundPushStatus = async (): Promise<BackgroundPushStatus> =
 };
 
 export const syncPushSubscription = async (
-  userEmail?: string | null
+  userEmail?: string | null,
+  forceRefresh = false
 ): Promise<{ subscribed: boolean; endpoint?: string | null; reason?: string }> => {
-  if (syncInFlightPromise) {
+  if (!forceRefresh && syncInFlightPromise) {
     return syncInFlightPromise;
   }
 
-  syncInFlightPromise = (async () => {
+  const runSync = (async () => {
     const flags = getRuntimeFlags();
 
     if (
@@ -366,11 +390,32 @@ export const syncPushSubscription = async (
       const appServerKey = urlBase64ToUint8Array(publicKey);
       let subscription = await registration.pushManager.getSubscription();
 
-      if (subscription?.options?.applicationServerKey) {
-        const existingKey = new Uint8Array(subscription.options.applicationServerKey);
-        if (!uint8ArraysEqual(existingKey, appServerKey)) {
-          await subscription.unsubscribe().catch(() => {});
-          subscription = null;
+      const existingKeyBuffer = subscription?.options?.applicationServerKey;
+      const keyMatches =
+        existingKeyBuffer != null &&
+        uint8ArraysEqual(new Uint8Array(existingKeyBuffer), appServerKey);
+
+      if (subscription && (forceRefresh || !keyMatches)) {
+        const oldEndpoint = subscription.endpoint;
+        await subscription.unsubscribe().catch(() => {});
+        subscription = null;
+        if (oldEndpoint) {
+          if (auth.currentUser) {
+            try {
+              const idToken = await auth.currentUser.getIdToken();
+              await fetch('/api/push/unsubscribe', {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  Authorization: `Bearer ${idToken}`,
+                },
+                body: JSON.stringify({ endpoint: oldEndpoint }),
+              });
+            } catch {
+              // ignore
+            }
+          }
+          await cleanupStaleEndpoints([oldEndpoint]);
         }
       }
 
@@ -391,11 +436,17 @@ export const syncPushSubscription = async (
         reason: err?.message || 'Could not register background push subscription.',
       };
     } finally {
-      syncInFlightPromise = null;
+      if (syncInFlightPromise === runSync) {
+        syncInFlightPromise = null;
+      }
     }
   })();
 
-  return syncInFlightPromise;
+  if (!forceRefresh) {
+    syncInFlightPromise = runSync;
+  }
+
+  return runSync;
 };
 
 export const unsubscribePushNotifications = async (removeFromFirestore = true): Promise<void> => {
@@ -512,10 +563,22 @@ export const broadcastBackgroundPush = async (payload: {
 
     if (res.ok) {
       const data = await res.json();
-      if (Array.isArray(data?.expiredEndpoints) && data.expiredEndpoints.length > 0) {
-        for (const expired of data.expiredEndpoints) {
-          const subId = await hashEndpointId(expired);
-          await deleteDoc(doc(db, 'pushSubscriptions', subId)).catch(() => {});
+      const staleEndpoints = [
+        ...(Array.isArray(data?.expiredEndpoints) ? data.expiredEndpoints : []),
+        ...(Array.isArray(data?.vapidMismatchEndpoints) ? data.vapidMismatchEndpoints : []),
+      ];
+      const selfEndpointBeforeCleanup = currentPushEndpoint;
+      if (staleEndpoints.length > 0) {
+        await cleanupStaleEndpoints(staleEndpoints);
+        if (
+          selfEndpointBeforeCleanup &&
+          Array.isArray(data?.vapidMismatchEndpoints) &&
+          data.vapidMismatchEndpoints.includes(selfEndpointBeforeCleanup) &&
+          typeof window !== 'undefined' &&
+          'Notification' in window &&
+          Notification.permission === 'granted'
+        ) {
+          void syncPushSubscription(currentUser.email, true);
         }
       }
     }
@@ -553,7 +616,7 @@ export const sendTestBackgroundNotification = async (
     subJson = subscription.toJSON();
   }
 
-  try {
+  const dispatchTestRequest = async (targetSub?: PushSubscriptionJSON) => {
     const idToken = await currentUser.getIdToken();
     const res = await fetch('/api/push/test', {
       method: 'POST',
@@ -562,7 +625,7 @@ export const sendTestBackgroundNotification = async (
         Authorization: `Bearer ${idToken}`,
       },
       body: JSON.stringify({
-        subscription: subJson,
+        subscription: targetSub,
         subscriptions: cachedSubscriptions.filter((s) => s.enabled !== false),
         scope,
         device: getDeviceLabel(),
@@ -571,10 +634,39 @@ export const sendTestBackgroundNotification = async (
         body: 'Success! Notifications are arriving even while the app is closed.',
       }),
     });
-
     const data = await res.json().catch(() => ({}));
+    return { res, data };
+  };
+
+  try {
+    let { res, data } = await dispatchTestRequest(subJson);
     if (!res.ok) {
       return { ok: false, message: data?.error || 'Could not schedule test notification.' };
+    }
+
+    const staleEndpoints = [
+      ...(Array.isArray(data?.expiredEndpoints) ? data.expiredEndpoints : []),
+      ...(Array.isArray(data?.vapidMismatchEndpoints) ? data.vapidMismatchEndpoints : []),
+    ];
+    if (staleEndpoints.length > 0) {
+      await cleanupStaleEndpoints(staleEndpoints);
+    }
+
+    if (
+      delaySeconds === 0 &&
+      scope === 'self' &&
+      data?.sent === 0 &&
+      Array.isArray(data?.vapidMismatchEndpoints) &&
+      data.vapidMismatchEndpoints.length > 0
+    ) {
+      const refreshed = await syncPushSubscription(currentUser.email, true);
+      if (refreshed.subscribed) {
+        const reg = await getReadyServiceWorkerRegistration();
+        const freshSub = reg ? await reg.pushManager.getSubscription() : null;
+        if (freshSub) {
+          ({ res, data } = await dispatchTestRequest(freshSub.toJSON()));
+        }
+      }
     }
 
     if (delaySeconds > 0) {

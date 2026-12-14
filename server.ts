@@ -94,6 +94,8 @@ webPush.setVapidDetails(
 
 // Persistent subscription store backed by local JSON file
 const subscriptionStore = new Map<string, StoredPushSubscription>();
+// Endpoints rejected by push service for current VAPID keys (401/403/404/410)
+const rejectedEndpoints = new Set<string>();
 
 function loadSubscriptionsFromDisk() {
   try {
@@ -251,7 +253,12 @@ async function requireAuth(req: Request): Promise<{ uid: string; email: string }
 async function dispatchWebPush(
   targets: StoredPushSubscription[],
   notification: NotificationPayload
-): Promise<{ sent: number; failed: number; expiredEndpoints: string[] }> {
+): Promise<{
+  sent: number;
+  failed: number;
+  expiredEndpoints: string[];
+  vapidMismatchEndpoints: string[];
+}> {
   const payloadStr = JSON.stringify({
     title: String(notification.title || 'SCC Trust Alert').slice(0, 120),
     body: String(notification.body || 'New update recorded').slice(0, 280),
@@ -265,9 +272,19 @@ async function dispatchWebPush(
   let sent = 0;
   let failed = 0;
   const expiredEndpoints: string[] = [];
+  const vapidMismatchEndpoints: string[] = [];
+  let storeChanged = false;
 
   await Promise.all(
     targets.map(async (sub) => {
+      if (rejectedEndpoints.has(sub.endpoint)) {
+        expiredEndpoints.push(sub.endpoint);
+        if (subscriptionStore.delete(sub.endpoint)) {
+          storeChanged = true;
+        }
+        return;
+      }
+
       try {
         const res = await webPush.sendNotification(
           {
@@ -288,23 +305,38 @@ async function dispatchWebPush(
         console.log(`[Push] Delivered (${res?.statusCode || 201}) to ${sub.device || 'Browser'} (${sub.userEmail || 'user'})`);
       } catch (err: any) {
         const statusCode = err?.statusCode;
-        if (statusCode === 404 || statusCode === 410) {
+        const bodyText = typeof err?.body === 'string' ? err.body : '';
+        const isVapidMismatch =
+          statusCode === 401 ||
+          statusCode === 403 ||
+          /vapid|VapidPkHashMismatch/i.test(bodyText);
+        const isExpired = statusCode === 404 || statusCode === 410;
+
+        if (isVapidMismatch || isExpired) {
+          rejectedEndpoints.add(sub.endpoint);
           expiredEndpoints.push(sub.endpoint);
-          subscriptionStore.delete(sub.endpoint);
-          console.warn(`[Push] Removed expired endpoint (${statusCode}) for ${sub.device || 'Browser'}`);
+          if (isVapidMismatch) {
+            vapidMismatchEndpoints.push(sub.endpoint);
+          }
+          if (subscriptionStore.delete(sub.endpoint)) {
+            storeChanged = true;
+          }
+          console.log(
+            `[Push] Pruned ${isVapidMismatch ? 'VAPID-mismatched' : 'expired'} subscription (${statusCode || 'invalid'}) for ${sub.device || 'Browser'}`
+          );
         } else {
           failed += 1;
-          console.warn('[Push] Delivery failed:', statusCode || err?.message || err, err?.body || '');
+          console.warn('[Push] Delivery notice:', statusCode || err?.message || err, bodyText);
         }
       }
     })
   );
 
-  if (expiredEndpoints.length > 0) {
+  if (storeChanged) {
     schedulePersistSubscriptions();
   }
 
-  return { sent, failed, expiredEndpoints };
+  return { sent, failed, expiredEndpoints, vapidMismatchEndpoints };
 }
 
 async function startServer() {
@@ -352,6 +384,7 @@ async function startServer() {
       updatedAt: new Date().toISOString(),
     };
 
+    rejectedEndpoints.delete(entry.endpoint);
     subscriptionStore.set(entry.endpoint, entry);
     schedulePersistSubscriptions();
 
@@ -390,9 +423,14 @@ async function startServer() {
     }
 
     // Merge any Firestore-backed active subscriptions passed from authenticated client
+    const rejectedFromPayload: string[] = [];
     if (Array.isArray(subscriptions)) {
       for (const candidate of subscriptions.slice(0, 100)) {
         if (isValidPushSubscription(candidate)) {
+          if (rejectedEndpoints.has(candidate.endpoint)) {
+            rejectedFromPayload.push(candidate.endpoint);
+            continue;
+          }
           subscriptionStore.set(candidate.endpoint, {
             endpoint: candidate.endpoint,
             expirationTime: candidate.expirationTime ?? null,
@@ -414,12 +452,19 @@ async function startServer() {
     });
 
     if (targets.length === 0) {
-      res.json({ ok: true, sent: 0, failed: 0, expiredEndpoints: [] });
+      res.json({
+        ok: true,
+        sent: 0,
+        failed: 0,
+        expiredEndpoints: rejectedFromPayload,
+        vapidMismatchEndpoints: [],
+      });
       return;
     }
 
     const result = await dispatchWebPush(targets, notification);
-    res.json({ ok: true, ...result });
+    const allExpired = Array.from(new Set([...rejectedFromPayload, ...result.expiredEndpoints]));
+    res.json({ ok: true, ...result, expiredEndpoints: allExpired });
   });
 
   // Delayed or immediate test push so user can close the app and verify background delivery
@@ -435,7 +480,7 @@ async function startServer() {
 
     if (Array.isArray(subscriptions)) {
       for (const candidate of subscriptions.slice(0, 100)) {
-        if (isValidPushSubscription(candidate)) {
+        if (isValidPushSubscription(candidate) && !rejectedEndpoints.has(candidate.endpoint)) {
           subscriptionStore.set(candidate.endpoint, {
             endpoint: candidate.endpoint,
             expirationTime: candidate.expirationTime ?? null,
@@ -449,6 +494,7 @@ async function startServer() {
     }
 
     if (isValidPushSubscription(subscription)) {
+      rejectedEndpoints.delete(subscription.endpoint);
       const existing = subscriptionStore.get(subscription.endpoint);
       subscriptionStore.set(subscription.endpoint, {
         endpoint: subscription.endpoint,
