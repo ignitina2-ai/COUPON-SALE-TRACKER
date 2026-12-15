@@ -1593,87 +1593,87 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
       {/* Dashboard KPI Stat Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-2.5">
         {/* 1. Total */}
-        <div className="bg-white p-3 rounded-2xl border-[1.5px] border-slate-200/90 shadow-2xs flex flex-col justify-between min-w-0">
-          <div className="flex items-center justify-between gap-1 text-slate-500 text-[10px] font-black uppercase tracking-wider">
+        <div className="bg-[#007BA7] text-white p-3 rounded-2xl border-[1.5px] border-white/25 shadow-sm flex flex-col justify-between min-w-0">
+          <div className="flex items-center justify-between gap-1 text-white/90 text-[10px] font-black uppercase tracking-wider">
             <span className="truncate">Total Prizes</span>
-            <Gift size={14} className="text-slate-500 shrink-0" />
+            <Gift size={14} className="text-white/85 shrink-0" />
           </div>
           <div className="mt-1.5 flex items-baseline justify-between gap-1">
-            <span className="text-lg sm:text-xl font-black text-slate-900 tabular-nums">
+            <span className="text-lg sm:text-xl font-black text-white tabular-nums">
               <AnimatedNumber value={stats.total} />
             </span>
-            <span className="text-[10px] font-bold text-slate-400 shrink-0">100%</span>
+            <span className="text-[10px] font-bold text-white/80 shrink-0">100%</span>
           </div>
         </div>
 
         {/* 2. Collected */}
-        <div className="bg-emerald-50/45 p-3 rounded-2xl border-[1.5px] border-emerald-200/90 shadow-2xs flex flex-col justify-between min-w-0">
-          <div className="flex items-center justify-between gap-1 text-emerald-800 text-[10px] font-black uppercase tracking-wider">
+        <div className="bg-[#007BA7] text-white p-3 rounded-2xl border-[1.5px] border-white/25 shadow-sm flex flex-col justify-between min-w-0">
+          <div className="flex items-center justify-between gap-1 text-white/90 text-[10px] font-black uppercase tracking-wider">
             <span className="truncate">Collected</span>
-            <CheckCircle2 size={14} className="text-emerald-600 shrink-0" />
+            <CheckCircle2 size={14} className="text-white/85 shrink-0" />
           </div>
           <div className="mt-1.5">
             <div className="flex items-baseline justify-between gap-1">
-              <span className="text-lg sm:text-xl font-black text-emerald-700 tabular-nums">
+              <span className="text-lg sm:text-xl font-black text-white tabular-nums">
                 <AnimatedNumber value={stats.collectedCount} />
               </span>
-              <span className="text-[10px] font-black text-emerald-800 bg-emerald-100/90 px-1.5 py-0.5 rounded-md tabular-nums shrink-0">
+              <span className="text-[10px] font-black text-white bg-white/15 border border-white/20 px-1.5 py-0.5 rounded-md tabular-nums shrink-0">
                 <AnimatedNumber value={stats.percentCollected} suffix="%" />
               </span>
             </div>
-            <p className="text-[10px] font-bold text-emerald-700/85 mt-0.5 truncate tabular-nums">
+            <p className="text-[10px] font-bold text-white/85 mt-0.5 truncate tabular-nums">
               {stats.sponsorCount} Sp &middot; {stats.cashCount} Cash &middot; {stats.trustCount} Tr
             </p>
           </div>
         </div>
 
         {/* 3. Pending */}
-        <div className="bg-rose-50/45 p-3 rounded-2xl border-[1.5px] border-rose-200/90 shadow-2xs flex flex-col justify-between min-w-0">
-          <div className="flex items-center justify-between gap-1 text-rose-800 text-[10px] font-black uppercase tracking-wider">
+        <div className="bg-[#007BA7] text-white p-3 rounded-2xl border-[1.5px] border-white/25 shadow-sm flex flex-col justify-between min-w-0">
+          <div className="flex items-center justify-between gap-1 text-white/90 text-[10px] font-black uppercase tracking-wider">
             <span className="truncate">Pending</span>
-            <Clock size={14} className="text-rose-600 shrink-0" />
+            <Clock size={14} className="text-white/85 shrink-0" />
           </div>
           <div className="mt-1.5 flex items-baseline justify-between gap-1">
-            <span className="text-lg sm:text-xl font-black text-rose-700 tabular-nums">
+            <span className="text-lg sm:text-xl font-black text-white tabular-nums">
               <AnimatedNumber value={stats.pendingCount} />
             </span>
-            <span className="text-[10px] font-black text-rose-800 bg-rose-100/90 px-1.5 py-0.5 rounded-md tabular-nums shrink-0">
+            <span className="text-[10px] font-black text-white bg-white/15 border border-white/20 px-1.5 py-0.5 rounded-md tabular-nums shrink-0">
               <AnimatedNumber value={100 - stats.percentCollected} suffix="%" />
             </span>
           </div>
         </div>
 
         {/* 4. Trust Expense */}
-        <div className="bg-teal-50/45 p-3 rounded-2xl border-[1.5px] border-teal-200/90 shadow-2xs flex flex-col justify-between min-w-0">
-          <div className="flex items-center justify-between gap-1 text-teal-800 text-[10px] font-black uppercase tracking-wider">
+        <div className="bg-[#007BA7] text-white p-3 rounded-2xl border-[1.5px] border-white/25 shadow-sm flex flex-col justify-between min-w-0">
+          <div className="flex items-center justify-between gap-1 text-white/90 text-[10px] font-black uppercase tracking-wider">
             <span className="truncate">Trust Expense</span>
-            <ShoppingCart size={14} className="text-teal-600 shrink-0" />
+            <ShoppingCart size={14} className="text-white/85 shrink-0" />
           </div>
           <div className="mt-1.5">
             <div className="flex items-baseline justify-between">
-              <span className="text-base sm:text-lg font-black text-teal-800 truncate tabular-nums">
+              <span className="text-base sm:text-lg font-black text-white truncate tabular-nums">
                 <AnimatedNumber value={stats.trustTotalAmount} prefix="₹" />
               </span>
             </div>
-            <p className="text-[10px] font-bold text-teal-700/80 mt-0.5 truncate tabular-nums">
+            <p className="text-[10px] font-bold text-white/85 mt-0.5 truncate tabular-nums">
               <AnimatedNumber value={stats.trustCount} suffix=" Items purchased" />
             </p>
           </div>
         </div>
 
         {/* 5. Received & Cash Collected */}
-        <div className="bg-blue-50/45 p-3 rounded-2xl border-[1.5px] border-blue-200/90 shadow-2xs flex flex-col justify-between min-w-0">
-          <div className="flex items-center justify-between gap-1 text-blue-800 text-[10px] font-black uppercase tracking-wider">
+        <div className="bg-[#007BA7] text-white p-3 rounded-2xl border-[1.5px] border-white/25 shadow-sm flex flex-col justify-between min-w-0">
+          <div className="flex items-center justify-between gap-1 text-white/90 text-[10px] font-black uppercase tracking-wider">
             <span className="truncate">Received / Cash</span>
-            <HandCoins size={14} className="text-blue-600 shrink-0" />
+            <HandCoins size={14} className="text-white/85 shrink-0" />
           </div>
           <div className="mt-1.5">
             <div className="flex items-baseline justify-between">
-              <span className="text-base sm:text-lg font-black text-blue-800 truncate tabular-nums">
+              <span className="text-base sm:text-lg font-black text-white truncate tabular-nums">
                 <AnimatedNumber value={stats.totalCashIn} prefix="₹" />
               </span>
             </div>
-            <p className="text-[10px] font-bold text-blue-700/80 mt-0.5 truncate tabular-nums">
+            <p className="text-[10px] font-bold text-white/85 mt-0.5 truncate tabular-nums">
               {stats.cashCount > 0 || stats.cashTotalAmount > 0 ? (
                 <>Cash ₹{stats.cashTotalAmount.toLocaleString('en-IN')} ({stats.cashCount}) &middot; Ldg ₹{stats.totalReceivedAmount.toLocaleString('en-IN')}</>
               ) : (
@@ -1684,21 +1684,18 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
         </div>
 
         {/* 6. Balance */}
-        <div className="bg-purple-50/45 p-3 rounded-2xl border-[1.5px] border-purple-200/90 shadow-2xs flex flex-col justify-between min-w-0">
-          <div className="flex items-center justify-between gap-1 text-purple-800 text-[10px] font-black uppercase tracking-wider">
+        <div className="bg-[#007BA7] text-white p-3 rounded-2xl border-[1.5px] border-white/25 shadow-sm flex flex-col justify-between min-w-0">
+          <div className="flex items-center justify-between gap-1 text-white/90 text-[10px] font-black uppercase tracking-wider">
             <span className="truncate">Net Balance</span>
-            <Scale size={14} className="text-purple-600 shrink-0" />
+            <Scale size={14} className="text-white/85 shrink-0" />
           </div>
           <div className="mt-1.5">
             <div className="flex items-baseline justify-between">
-              <span className={cn(
-                "text-base sm:text-lg font-black truncate tabular-nums",
-                stats.balanceAmount >= 0 ? "text-purple-800" : "text-rose-700"
-              )}>
+              <span className="text-base sm:text-lg font-black text-white truncate tabular-nums">
                 <AnimatedNumber value={stats.balanceAmount} prefix="₹" />
               </span>
             </div>
-            <p className="text-[10px] font-bold text-purple-700/80 mt-0.5 truncate">
+            <p className="text-[10px] font-bold text-white/85 mt-0.5 truncate">
               (Received + Cash) - Trust
             </p>
           </div>
@@ -2127,26 +2124,26 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
             const status = track.status;
             const amount = Number(track.amount) || 0;
 
-            let cardBorder = 'border-rose-200/90 hover:border-rose-300 bg-white';
-            let headerSurface = 'bg-rose-50/55 border-b border-rose-100/90';
-            let badgeBg = 'bg-rose-600 text-white';
-            let selectBorder = 'border-rose-300 text-rose-800 bg-white';
+            let cardBorder = 'border-rose-300/60 hover:border-rose-200 bg-[#007BA7] text-white';
+            let headerSurface = 'bg-black/15 border-b border-white/15';
+            let badgeBg = 'bg-rose-600 text-white ring-1 ring-white/25';
+            let selectBorder = 'border-white/35 text-white bg-[#005f82]';
 
             if (status === 'SPONSOR') {
-              cardBorder = 'border-blue-200/90 hover:border-blue-300 bg-white';
-              headerSurface = 'bg-blue-50/55 border-b border-blue-100/90';
-              badgeBg = 'bg-blue-600 text-white';
-              selectBorder = 'border-blue-300 text-blue-800 bg-white';
+              cardBorder = 'border-sky-200/65 hover:border-sky-100 bg-[#007BA7] text-white';
+              headerSurface = 'bg-black/15 border-b border-white/15';
+              badgeBg = 'bg-blue-600 text-white ring-1 ring-white/25';
+              selectBorder = 'border-white/35 text-white bg-[#005f82]';
             } else if (status === 'CASH') {
-              cardBorder = 'border-amber-300/90 hover:border-amber-400 bg-white';
-              headerSurface = 'bg-amber-50/70 border-b border-amber-200/70';
-              badgeBg = 'bg-amber-600 text-white';
-              selectBorder = 'border-amber-300 text-amber-900 bg-white';
+              cardBorder = 'border-amber-300/75 hover:border-amber-200 bg-[#007BA7] text-white';
+              headerSurface = 'bg-black/15 border-b border-white/15';
+              badgeBg = 'bg-amber-600 text-white ring-1 ring-white/25';
+              selectBorder = 'border-white/35 text-white bg-[#005f82]';
             } else if (status === 'TRUST') {
-              cardBorder = 'border-emerald-300/90 hover:border-emerald-400 bg-white';
-              headerSurface = 'bg-emerald-50/60 border-b border-emerald-200/70';
-              badgeBg = 'bg-emerald-600 text-white';
-              selectBorder = 'border-emerald-300 text-emerald-800 bg-white';
+              cardBorder = 'border-emerald-300/75 hover:border-emerald-200 bg-[#007BA7] text-white';
+              headerSurface = 'bg-black/15 border-b border-white/15';
+              badgeBg = 'bg-emerald-600 text-white ring-1 ring-white/25';
+              selectBorder = 'border-white/35 text-white bg-[#005f82]';
             }
 
             const savedPhone = track.contactNumber || p.contact_number;
@@ -2155,7 +2152,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
               <div 
                 key={p.prize_no}
                 className={cn(
-                  "rounded-2xl border-[1.5px] overflow-hidden flex flex-col justify-between transition-all duration-200 shadow-2xs hover:shadow-md",
+                  "rounded-2xl border-[1.5px] overflow-hidden flex flex-col justify-between transition-all duration-200 shadow-sm hover:shadow-md",
                   cardBorder
                 )}
               >
@@ -2171,69 +2168,69 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                       onChange={(e) => handleStatusChange(p.prize_no, e.target.value as any)}
                       aria-label={`Status for ${p.prize_no}`}
                       className={cn(
-                        "min-h-[38px] sm:min-h-[30px] text-[11px] font-black rounded-xl pl-2.5 pr-7 py-1 border-[1.5px] focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer appearance-none",
+                        "min-h-[38px] sm:min-h-[30px] text-[11px] font-black rounded-xl pl-2.5 pr-7 py-1 border-[1.5px] focus:outline-none focus:ring-2 focus:ring-white/50 cursor-pointer appearance-none",
                         selectBorder
                       )}
                     >
-                      <option value="PENDING">⏳ Pending</option>
-                      <option value="SPONSOR">🎁 Own / Sponsor</option>
-                      <option value="CASH">💵 Cash Collected</option>
-                      <option value="TRUST">🛒 Trust Purchase</option>
+                      <option value="PENDING" className="bg-white text-slate-900">⏳ Pending</option>
+                      <option value="SPONSOR" className="bg-white text-slate-900">🎁 Own / Sponsor</option>
+                      <option value="CASH" className="bg-white text-slate-900">💵 Cash Collected</option>
+                      <option value="TRUST" className="bg-white text-slate-900">🛒 Trust Purchase</option>
                     </select>
-                    <ChevronDown size={13} className="absolute right-2 top-1/2 -translate-y-1/2 opacity-60 pointer-events-none" />
+                    <ChevronDown size={13} className="absolute right-2 top-1/2 -translate-y-1/2 text-white/80 pointer-events-none" />
                   </div>
                 </div>
 
                 {/* Card Body */}
-                <div className="p-3 sm:p-3.5 flex-1 flex flex-col justify-between space-y-2.5">
+                <div className="p-3 sm:p-3.5 flex-1 flex flex-col justify-between space-y-2.5 text-white">
                   <div className="space-y-2">
                     {/* Prize Item Name */}
-                    <h3 className="font-black text-slate-900 text-sm leading-snug tracking-tight">
+                    <h3 className="font-black text-white text-sm leading-snug tracking-tight">
                       {p.prize_item}
                     </h3>
 
-                    {/* Sponsor Details (Clean hairline sections, no card-within-card border box) */}
-                    <div className="pt-2 border-t border-slate-100 space-y-2">
+                    {/* Sponsor Details */}
+                    <div className="pt-2 border-t border-white/20 space-y-2">
                       <div>
-                        <span className="text-[9.5px] font-bold text-slate-400 uppercase tracking-wider block">
+                        <span className="text-[9.5px] font-bold text-white/75 uppercase tracking-wider block">
                           Display Sponsor
                         </span>
-                        <p className="font-malayalam text-emerald-800 font-bold text-xs leading-snug mt-0.5">
+                        <p className="font-malayalam text-white font-bold text-xs leading-snug mt-0.5">
                           {p.display_sponsor}
                         </p>
                       </div>
 
-                      <div className="pt-2 border-t border-slate-100">
+                      <div className="pt-2 border-t border-white/20">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-[9.5px] font-bold text-slate-400 uppercase tracking-wider">
+                          <span className="text-[9.5px] font-bold text-white/75 uppercase tracking-wider">
                             Original Sponsor Details
                           </span>
                           <button
                             type="button"
                             onClick={() => openContactPickerModal(p)}
-                            className="min-h-[32px] sm:min-h-[26px] inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10.5px] font-bold bg-slate-50 hover:bg-emerald-50 text-emerald-700 border border-slate-200 hover:border-emerald-300 transition cursor-pointer shrink-0"
+                            className="min-h-[32px] sm:min-h-[26px] inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10.5px] font-bold bg-white/15 hover:bg-white/25 text-white border border-white/30 transition cursor-pointer shrink-0"
                             title="Add Contact Number"
                           >
                             <Contact size={11} />
                             <span>{savedPhone ? 'Edit' : 'Add Contact'}</span>
                           </button>
                         </div>
-                        <p className="font-malayalam text-slate-600 text-[11px] leading-snug mt-0.5">
+                        <p className="font-malayalam text-white/95 text-[11px] leading-snug mt-0.5">
                           {p.origin_sponsor}
                         </p>
 
                         {savedPhone && (
-                          <div className="mt-2 flex items-center justify-between gap-2 bg-emerald-50/75 border border-emerald-200/80 rounded-xl px-2.5 py-1.5">
+                          <div className="mt-2 flex items-center justify-between gap-2 bg-white/15 border border-white/25 rounded-xl px-2.5 py-1.5">
                             <div className="min-w-0 flex items-center gap-1.5">
-                              <Phone size={12} className="text-emerald-700 shrink-0" />
-                              <span className="block text-xs font-black text-slate-900 tracking-wide truncate tabular-nums">
+                              <Phone size={12} className="text-white shrink-0" />
+                              <span className="block text-xs font-black text-white tracking-wide truncate tabular-nums">
                                 {savedPhone}
                               </span>
                             </div>
                             <a
                               href={`tel:${formatTelHref(savedPhone)}`}
                               title={`Call ${savedPhone}`}
-                              className="min-h-[34px] sm:min-h-[26px] inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-black transition active:scale-95 shrink-0"
+                              className="min-h-[34px] sm:min-h-[26px] inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg text-[11px] font-black transition active:scale-95 shrink-0"
                             >
                               <PhoneCall size={12} />
                               <span>Call</span>
@@ -2246,13 +2243,13 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
 
                   {/* Cash Collected Amount Field */}
                   {status === 'CASH' && (
-                    <div className="bg-amber-50/80 border-[1.5px] border-amber-200 rounded-xl px-2.5 py-2 flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5 text-amber-900 font-black text-[11px] shrink-0">
-                        <Banknote size={14} className="text-amber-700" />
+                    <div className="bg-white/12 border-[1.5px] border-white/25 rounded-xl px-2.5 py-2 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 text-white font-black text-[11px] shrink-0">
+                        <Banknote size={14} className="text-amber-300" />
                         <span>Cash Collected:</span>
                       </div>
                       <div className="flex items-center gap-1.5 flex-1 max-w-[140px]">
-                        <span className="text-xs font-bold text-amber-900">₹</span>
+                        <span className="text-xs font-bold text-white">₹</span>
                         <input
                           key={`${p.prize_no}-CASH-${amount}`}
                           type="number"
@@ -2266,7 +2263,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                               handlePrizeAmountChange(p.prize_no, (e.target as HTMLInputElement).value, 'CASH');
                             }
                           }}
-                          className="w-full min-h-[38px] sm:min-h-[30px] text-xs font-black px-2.5 py-1 bg-white border-[1.5px] border-amber-300 rounded-lg text-amber-950 tabular-nums focus:outline-none focus:border-amber-600 focus:ring-2 focus:ring-amber-500/20"
+                          className="w-full min-h-[38px] sm:min-h-[30px] text-xs font-black px-2.5 py-1 bg-[#005a7a] border-[1.5px] border-white/35 rounded-lg text-white placeholder:text-white/60 tabular-nums focus:outline-none focus:border-white focus:ring-2 focus:ring-white/25"
                         />
                       </div>
                     </div>
@@ -2274,13 +2271,13 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
 
                   {/* Trust Purchase Cost Field */}
                   {status === 'TRUST' && (
-                    <div className="bg-teal-50/80 border-[1.5px] border-teal-200 rounded-xl px-2.5 py-2 flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5 text-teal-900 font-black text-[11px] shrink-0">
-                        <Receipt size={14} className="text-teal-700" />
+                    <div className="bg-white/12 border-[1.5px] border-white/25 rounded-xl px-2.5 py-2 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 text-white font-black text-[11px] shrink-0">
+                        <Receipt size={14} className="text-emerald-300" />
                         <span>Trust Cost:</span>
                       </div>
                       <div className="flex items-center gap-1.5 flex-1 max-w-[140px]">
-                        <span className="text-xs font-bold text-teal-900">₹</span>
+                        <span className="text-xs font-bold text-white">₹</span>
                         <input
                           key={`${p.prize_no}-TRUST-${amount}`}
                           type="number"
@@ -2294,7 +2291,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                               handlePrizeAmountChange(p.prize_no, (e.target as HTMLInputElement).value, 'TRUST');
                             }
                           }}
-                          className="w-full min-h-[38px] sm:min-h-[30px] text-xs font-black px-2.5 py-1 bg-white border-[1.5px] border-teal-300 rounded-lg text-teal-950 tabular-nums focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20"
+                          className="w-full min-h-[38px] sm:min-h-[30px] text-xs font-black px-2.5 py-1 bg-[#005a7a] border-[1.5px] border-white/35 rounded-lg text-white placeholder:text-white/60 tabular-nums focus:outline-none focus:border-white focus:ring-2 focus:ring-white/25"
                         />
                       </div>
                     </div>
