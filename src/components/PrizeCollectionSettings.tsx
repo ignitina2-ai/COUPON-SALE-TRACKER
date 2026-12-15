@@ -28,7 +28,9 @@ import {
   Database,
   Code2,
   FolderSync,
-  X
+  X,
+  Banknote,
+  ShoppingCart
 } from 'lucide-react';
 import { INITIAL_PRIZES_DATA, PrizeItem, PrizeTrackingInfo, PrizeTrackingMap, ReceivedAmountEntry } from '@/data/prizesData';
 import { exportPrizeCollectionPDF } from '@/lib/prizePdfExport';
@@ -684,7 +686,7 @@ export default function PrizeCollectionSettings({ setActiveTab }: PrizeCollectio
   };
 
   // --- FEATURE 4: EXPORT PDF (Malayalam font shaping + Contact Number column) ---
-  const handleExportPDF = (type: 'all' | 'collected' | 'pending' | 'category-summary' | 'finance-report') => {
+  const handleExportPDF = (type: 'all' | 'collected' | 'pending' | 'sponsor' | 'cash' | 'trust' | 'category-summary' | 'finance-report') => {
     setIsGeneratingPdf(true);
     setTimeout(async () => {
       try {
@@ -693,7 +695,13 @@ export default function PrizeCollectionSettings({ setActiveTab }: PrizeCollectio
             ? `StCasimir_Prize_Categories_Report_${new Date().toISOString().slice(0, 10)}.pdf`
             : type === 'finance-report'
               ? `StCasimir_Prize_Finance_Report_${new Date().toISOString().slice(0, 10)}.pdf`
-              : `StCasimir_PrizeReport_${type}_${new Date().toISOString().slice(0, 10)}.pdf`;
+              : type === 'sponsor'
+                ? `StCasimir_Sponsor_Own_Purchase_${new Date().toISOString().slice(0, 10)}.pdf`
+                : type === 'cash'
+                  ? `StCasimir_Cash_Collected_Prizes_${new Date().toISOString().slice(0, 10)}.pdf`
+                  : type === 'trust'
+                    ? `StCasimir_Trust_Purchase_Prizes_${new Date().toISOString().slice(0, 10)}.pdf`
+                    : `StCasimir_PrizeReport_${type}_${new Date().toISOString().slice(0, 10)}.pdf`;
 
         await exportPrizeCollectionPDF({
           type,
@@ -1109,7 +1117,7 @@ export default function PrizeCollectionSettings({ setActiveTab }: PrizeCollectio
             )}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             {/* Card 1: All Prizes */}
             <div className="bg-slate-50 rounded-2xl p-5 border border-slate-200 flex flex-col justify-between space-y-4 hover:border-slate-300 transition">
               <div className="space-y-1">
@@ -1124,7 +1132,7 @@ export default function PrizeCollectionSettings({ setActiveTab }: PrizeCollectio
               <button
                 onClick={() => handleExportPDF('all')}
                 disabled={isGeneratingPdf}
-                className="w-full flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 text-white font-bold py-2.5 px-3 rounded-xl text-xs transition"
+                className="w-full min-h-[42px] sm:min-h-[38px] flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 text-white font-bold py-2.5 px-3 rounded-xl text-xs transition cursor-pointer"
               >
                 <Download size={15} />
                 Download All (PDF)
@@ -1145,7 +1153,7 @@ export default function PrizeCollectionSettings({ setActiveTab }: PrizeCollectio
               <button
                 onClick={() => handleExportPDF('collected')}
                 disabled={isGeneratingPdf}
-                className="w-full flex items-center justify-center gap-2 bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-2.5 px-3 rounded-xl text-xs transition"
+                className="w-full min-h-[42px] sm:min-h-[38px] flex items-center justify-center gap-2 bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-2.5 px-3 rounded-xl text-xs transition cursor-pointer"
               >
                 <Download size={15} />
                 Download Collected
@@ -1153,41 +1161,104 @@ export default function PrizeCollectionSettings({ setActiveTab }: PrizeCollectio
             </div>
 
             {/* Card 3: Pending Only */}
-            <div className="bg-amber-50/50 rounded-2xl p-5 border border-amber-200 flex flex-col justify-between space-y-4 hover:border-amber-300 transition">
+            <div className="bg-rose-50/50 rounded-2xl p-5 border border-rose-200 flex flex-col justify-between space-y-4 hover:border-rose-300 transition">
               <div className="space-y-1">
-                <div className="w-9 h-9 bg-amber-100 text-amber-800 rounded-xl flex items-center justify-center">
+                <div className="w-9 h-9 bg-rose-100 text-rose-800 rounded-xl flex items-center justify-center">
                   <Clock size={18} />
                 </div>
-                <h3 className="font-bold text-amber-950 text-sm mt-3">Pending Items Only</h3>
-                <p className="text-xs text-amber-700">
+                <h3 className="font-bold text-rose-950 text-sm mt-3">Pending Items Only</h3>
+                <p className="text-xs text-rose-700">
                   Remaining {stats.pendingCount} pending prizes that need sponsorship or direct trust purchase.
                 </p>
               </div>
               <button
                 onClick={() => handleExportPDF('pending')}
                 disabled={isGeneratingPdf}
-                className="w-full flex items-center justify-center gap-2 bg-amber-600 hover:bg-amber-700 text-white font-bold py-2.5 px-3 rounded-xl text-xs transition"
+                className="w-full min-h-[42px] sm:min-h-[38px] flex items-center justify-center gap-2 bg-rose-600 hover:bg-rose-700 text-white font-bold py-2.5 px-3 rounded-xl text-xs transition cursor-pointer"
               >
                 <Download size={15} />
                 Download Pending
               </button>
             </div>
 
-            {/* Card 4: Financial & Ledger Report */}
+            {/* Card 4: Sponsor / Own Purchase */}
+            <div className="bg-indigo-50/50 rounded-2xl p-5 border border-indigo-200 flex flex-col justify-between space-y-4 hover:border-indigo-300 transition">
+              <div className="space-y-1">
+                <div className="w-9 h-9 bg-indigo-100 text-indigo-800 rounded-xl flex items-center justify-center">
+                  <Gift size={18} />
+                </div>
+                <h3 className="font-bold text-indigo-950 text-sm mt-3">Sponsor / Own Purchase</h3>
+                <p className="text-xs text-indigo-700">
+                  {stats.sponsorCount} prizes provided directly by sponsors or own purchase with sponsor details.
+                </p>
+              </div>
+              <button
+                onClick={() => handleExportPDF('sponsor')}
+                disabled={isGeneratingPdf}
+                className="w-full min-h-[42px] sm:min-h-[38px] flex items-center justify-center gap-2 bg-indigo-700 hover:bg-indigo-800 text-white font-bold py-2.5 px-3 rounded-xl text-xs transition cursor-pointer"
+              >
+                <Download size={15} />
+                Download Sponsor PDF
+              </button>
+            </div>
+
+            {/* Card 5: Cash Collected */}
+            <div className="bg-amber-50/50 rounded-2xl p-5 border border-amber-200 flex flex-col justify-between space-y-4 hover:border-amber-300 transition">
+              <div className="space-y-1">
+                <div className="w-9 h-9 bg-amber-100 text-amber-800 rounded-xl flex items-center justify-center">
+                  <Banknote size={18} />
+                </div>
+                <h3 className="font-bold text-amber-950 text-sm mt-3">Cash Collected</h3>
+                <p className="text-xs text-amber-800">
+                  {stats.cashCount} prizes settled as cash (₹{stats.cashTotalAmount.toLocaleString('en-IN')}) with sponsor &amp; contact details.
+                </p>
+              </div>
+              <button
+                onClick={() => handleExportPDF('cash')}
+                disabled={isGeneratingPdf}
+                className="w-full min-h-[42px] sm:min-h-[38px] flex items-center justify-center gap-2 bg-amber-600 hover:bg-amber-700 text-white font-bold py-2.5 px-3 rounded-xl text-xs transition cursor-pointer"
+              >
+                <Download size={15} />
+                Download Cash PDF
+              </button>
+            </div>
+
+            {/* Card 6: Trust Purchase */}
+            <div className="bg-teal-50/50 rounded-2xl p-5 border border-teal-200 flex flex-col justify-between space-y-4 hover:border-teal-300 transition">
+              <div className="space-y-1">
+                <div className="w-9 h-9 bg-teal-100 text-teal-800 rounded-xl flex items-center justify-center">
+                  <ShoppingCart size={18} />
+                </div>
+                <h3 className="font-bold text-teal-950 text-sm mt-3">Trust Purchase</h3>
+                <p className="text-xs text-teal-800">
+                  {stats.trustCount} prizes purchased by the Trust (₹{stats.trustTotalAmount.toLocaleString('en-IN')}) with item costs &amp; details.
+                </p>
+              </div>
+              <button
+                onClick={() => handleExportPDF('trust')}
+                disabled={isGeneratingPdf}
+                className="w-full min-h-[42px] sm:min-h-[38px] flex items-center justify-center gap-2 bg-teal-700 hover:bg-teal-800 text-white font-bold py-2.5 px-3 rounded-xl text-xs transition cursor-pointer"
+              >
+                <Download size={15} />
+                Download Trust PDF
+              </button>
+            </div>
+
+            {/* Card 7: Financial & Ledger Report */}
             <div className="bg-blue-50/50 rounded-2xl p-5 border border-blue-200 flex flex-col justify-between space-y-4 hover:border-blue-300 transition">
               <div className="space-y-1">
                 <div className="w-9 h-9 bg-blue-100 text-blue-800 rounded-xl flex items-center justify-center">
                   <Scale size={18} />
                 </div>
-                <h3 className="font-bold text-blue-950 text-sm mt-3">Finance & Ledger</h3>
+                <h3 className="font-bold text-blue-950 text-sm mt-3">Finance &amp; Ledger</h3>
                 <p className="text-xs text-blue-700">
-                  Comprehensive ledger detailing trust item costs, donations received, and balance.
+                  Comprehensive ledger detailing trust item costs, cash collected, donations received, and balance.
                 </p>
               </div>
               <button
                 onClick={() => handleExportPDF('finance-report')}
                 disabled={isGeneratingPdf}
-                className="w-full flex items-center justify-center gap-2 bg-blue-700 hover:bg-blue-800 text-white font-bold py-2.5 px-3 rounded-xl text-xs transition"
+                className="w-full min-h-[42px] sm:min-h-[38px] flex items-center justify-center gap-2 bg-blue-700 hover:bg-blue-800 text-white font-bold py-2.5 px-3 rounded-xl text-xs transition cursor-pointer"
               >
                 <Download size={15} />
                 Download Finance PDF

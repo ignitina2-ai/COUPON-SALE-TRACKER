@@ -2,7 +2,7 @@ import { jsPDF } from 'jspdf';
 import { PrizeItem, PrizeTrackingMap, ReceivedAmountEntry } from '@/data/prizesData';
 
 export interface PrizeReportExportOptions {
-  type: 'all' | 'collected' | 'pending' | 'category-summary' | 'finance-report';
+  type: 'all' | 'collected' | 'pending' | 'sponsor' | 'cash' | 'trust' | 'category-summary' | 'finance-report';
   prizes: PrizeItem[];
   prizeTracking: PrizeTrackingMap;
   receivedAmounts?: ReceivedAmountEntry[];
@@ -540,7 +540,7 @@ export async function exportPrizeCollectionPDF(options: PrizeReportExportOptions
       y = drawPreparedRow(page.ctx, recvCols, row, y, idx % 2 === 1);
     });
   } else {
-    // Master / Collected / Pending Prizes Report (includes Malayalam Sponsor Name & Contact Number)
+    // Master / Collected / Pending / Sponsor / Cash / Trust Prizes Report (includes Malayalam Sponsor Name & Contact Number)
     let title = `St. Casimir Lucky Draw 2026 — Master Prizes Report (${prizes.length} Records)`;
     let list = prizes;
 
@@ -556,6 +556,15 @@ export async function exportPrizeCollectionPDF(options: PrizeReportExportOptions
         const s = prizeTracking[p.prize_no]?.status || 'PENDING';
         return s === 'PENDING';
       });
+    } else if (type === 'sponsor') {
+      title = 'St. Casimir Lucky Draw 2026 — Sponsor / Own Purchase Report';
+      list = prizes.filter((p) => prizeTracking[p.prize_no]?.status === 'SPONSOR');
+    } else if (type === 'cash') {
+      title = 'St. Casimir Lucky Draw 2026 — Cash Collected Prizes Report';
+      list = prizes.filter((p) => prizeTracking[p.prize_no]?.status === 'CASH');
+    } else if (type === 'trust') {
+      title = 'St. Casimir Lucky Draw 2026 — Trust Purchased Prizes Report';
+      list = prizes.filter((p) => prizeTracking[p.prize_no]?.status === 'TRUST');
     }
 
     let page = startNewPage();
@@ -577,43 +586,47 @@ export async function exportPrizeCollectionPDF(options: PrizeReportExportOptions
     ];
 
     const rowStyles: TableRowStyle[] = [];
-    const rawRows = list.map((p) => {
-      const track = prizeTracking[p.prize_no] || { status: 'PENDING' as const, amount: 0 };
-      const contactNo = (track.contactNumber || p.contact_number || '').trim() || '-';
-      let statusText = 'Pending';
-      let statusColor = '#b91c1c';
-      let fillBg: string | undefined;
+    const rawRows =
+      list.length > 0
+        ? list.map((p) => {
+            const track = prizeTracking[p.prize_no] || { status: 'PENDING' as const, amount: 0 };
+            const contactNo = (track.contactNumber || p.contact_number || '').trim() || '-';
+            let statusText = 'Pending';
+            let statusColor = '#b91c1c';
+            let fillBg: string | undefined;
 
-      if (track.status === 'SPONSOR') {
-        statusText = 'Own / Sponsor';
-        statusColor = '#1d4ed8';
-        fillBg = '#eff6ff';
-      } else if (track.status === 'CASH') {
-        statusText = (track.amount && Number(track.amount) > 0)
-          ? `Cash Collected\n(Rs. ${Number(track.amount).toLocaleString('en-IN')})`
-          : 'Cash Collected';
-        statusColor = '#b45309';
-        fillBg = '#fffbeb';
-      } else if (track.status === 'TRUST') {
-        statusText = `Trust Purchase\n(Rs. ${(track.amount || 0).toLocaleString('en-IN')})`;
-        statusColor = '#047857';
-        fillBg = '#ecfdf5';
-      }
+            if (track.status === 'SPONSOR') {
+              statusText = 'Own / Sponsor';
+              statusColor = '#1d4ed8';
+              fillBg = '#eff6ff';
+            } else if (track.status === 'CASH') {
+              statusText =
+                track.amount && Number(track.amount) > 0
+                  ? `Cash Collected\n(Rs. ${Number(track.amount).toLocaleString('en-IN')})`
+                  : 'Cash Collected';
+              statusColor = '#b45309';
+              fillBg = '#fffbeb';
+            } else if (track.status === 'TRUST') {
+              statusText = `Trust Purchase\n(Rs. ${(track.amount || 0).toLocaleString('en-IN')})`;
+              statusColor = '#047857';
+              fillBg = '#ecfdf5';
+            }
 
-      rowStyles.push({
-        fillBg,
-        textColors: [undefined, undefined, undefined, undefined, contactNo !== '-' ? '#0f172a' : '#94a3b8', statusColor],
-      });
+            rowStyles.push({
+              fillBg,
+              textColors: [undefined, undefined, undefined, undefined, contactNo !== '-' ? '#0f172a' : '#94a3b8', statusColor],
+            });
 
-      return [
-        p.prize_no,
-        p.prize_item,
-        p.display_sponsor || '-',
-        p.origin_sponsor || '-',
-        contactNo,
-        statusText,
-      ];
-    });
+            return [
+              p.prize_no,
+              p.prize_item,
+              p.display_sponsor || '-',
+              p.origin_sponsor || '-',
+              contactNo,
+              statusText,
+            ];
+          })
+        : [['-', 'No items', 'No prizes recorded under this report filter', '-', '-', '-']];
 
     const prepared = measureAndPrepareRows(page.ctx, columns, rawRows, rowStyles, 15, 20, 9);
     y = drawTableHeaderRow(page.ctx, columns, y, '#1b5e20', 15);
