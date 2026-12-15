@@ -1330,7 +1330,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
   };
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-12 font-sans animate-in fade-in-50 duration-300">
+    <div className="space-y-4 sm:space-y-5 max-w-7xl mx-auto pb-20 sm:pb-12 font-sans animate-in fade-in-50 duration-300 overflow-x-clip">
       {/* Toast Notification */}
       {syncToast && typeof document !== 'undefined' && createPortal(
         <div className={cn(
@@ -1344,143 +1344,148 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
           ) : (
             <AlertTriangle size={18} className="text-rose-600 shrink-0" />
           )}
-          <span>{syncToast.message}</span>
+          <span className="flex-1 min-w-0">{syncToast.message}</span>
           <button 
             onClick={() => setSyncToast(null)}
-            className="p-1 hover:bg-slate-200/50 rounded-lg text-slate-500 cursor-pointer"
+            className="min-w-[36px] min-h-[36px] flex items-center justify-center hover:bg-slate-200/50 rounded-lg text-slate-500 cursor-pointer shrink-0"
+            aria-label="Dismiss notification"
           >
-            <X size={14} />
+            <X size={15} />
           </button>
         </div>,
         document.body
       )}
 
-
-
       {/* Page Title & Cloud Sync Live Status */}
-      <div className="flex items-center justify-between px-1">
-        <div className="flex items-center gap-2">
-          <h1 className="text-base sm:text-lg font-black text-slate-800 tracking-tight uppercase">Prize Collection</h1>
-          <span className="bg-slate-100 text-slate-600 text-[10px] font-black uppercase px-2 py-0.5 rounded-full border border-slate-200">
-            {stats.total} Prizes
-          </span>
+      <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <h1 className="text-base sm:text-lg font-black text-slate-900 tracking-tight uppercase truncate">
+              Prize Collection
+            </h1>
+          </div>
+          <p className="text-[11px] font-semibold text-slate-500 tabular-nums mt-0.5">
+            {stats.total} Prizes &middot; {stats.collectedCount} Collected &middot; {stats.pendingCount} Pending
+          </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           {cloudSyncStatus === 'synced' ? (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-2xs">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-              Firebase Live Synced
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:py-1 rounded-xl text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="sm:hidden">Synced</span>
+              <span className="hidden sm:inline">Firebase Live Synced</span>
             </span>
           ) : cloudSyncStatus === 'connecting' ? (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 shadow-2xs">
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-spin"></span>
-              Connecting Cloud...
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:py-1 rounded-xl text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-spin" />
+              <span>Syncing...</span>
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200 shadow-2xs">
-              <span className="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
-              Offline Cache
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:py-1 rounded-xl text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+              <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+              <span>Offline Cache</span>
             </span>
           )}
 
           <button
+            type="button"
             onClick={handleManualCloudRefresh}
             disabled={isManualRefreshing}
             title="Refresh from Firebase Cloud Database"
-            className="flex items-center gap-1 px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-[10px] font-bold transition-all border border-slate-200 cursor-pointer disabled:opacity-50"
+            className="min-h-[38px] min-w-[38px] sm:min-h-[30px] sm:min-w-0 flex items-center justify-center gap-1.5 px-2.5 py-1.5 sm:py-1 bg-white hover:bg-slate-50 text-slate-700 rounded-xl text-[11px] font-bold transition-all border-[1.5px] border-slate-200 hover:border-slate-300 cursor-pointer disabled:opacity-50"
           >
-            <RefreshCw size={11} className={isManualRefreshing ? "animate-spin text-blue-600" : "text-slate-600"} />
+            <RefreshCw size={13} className={isManualRefreshing ? "animate-spin text-blue-600" : "text-slate-600"} />
             <span className="hidden sm:inline">Refresh</span>
           </button>
         </div>
       </div>
 
       {/* Dashboard KPI Stat Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-2.5">
         {/* 1. Total */}
-        <div className="bg-white p-2.5 sm:p-3 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between text-slate-400 text-[10px] font-black uppercase tracking-wider">
-            <span>Total Prizes</span>
-            <Gift size={15} className="text-slate-600" />
+        <div className="bg-white p-3 rounded-2xl border-[1.5px] border-slate-200/90 shadow-2xs flex flex-col justify-between min-w-0">
+          <div className="flex items-center justify-between gap-1 text-slate-500 text-[10px] font-black uppercase tracking-wider">
+            <span className="truncate">Total Prizes</span>
+            <Gift size={14} className="text-slate-500 shrink-0" />
           </div>
-          <div className="mt-1 flex items-baseline justify-between">
-            <span className="text-lg sm:text-xl font-black text-slate-900">
+          <div className="mt-1.5 flex items-baseline justify-between gap-1">
+            <span className="text-lg sm:text-xl font-black text-slate-900 tabular-nums">
               <AnimatedNumber value={stats.total} />
             </span>
-            <span className="text-[10px] font-bold text-slate-400">100% Items</span>
+            <span className="text-[10px] font-bold text-slate-400 shrink-0">100%</span>
           </div>
         </div>
 
         {/* 2. Collected */}
-        <div className="bg-emerald-50/50 p-2.5 sm:p-3 rounded-2xl border border-emerald-200 shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between text-emerald-800 text-[10px] font-black uppercase tracking-wider">
-            <span>Collected</span>
-            <CheckCircle2 size={15} className="text-emerald-600" />
+        <div className="bg-emerald-50/45 p-3 rounded-2xl border-[1.5px] border-emerald-200/90 shadow-2xs flex flex-col justify-between min-w-0">
+          <div className="flex items-center justify-between gap-1 text-emerald-800 text-[10px] font-black uppercase tracking-wider">
+            <span className="truncate">Collected</span>
+            <CheckCircle2 size={14} className="text-emerald-600 shrink-0" />
           </div>
-          <div className="mt-1">
-            <div className="flex items-baseline justify-between">
-              <span className="text-lg sm:text-xl font-black text-emerald-700">
+          <div className="mt-1.5">
+            <div className="flex items-baseline justify-between gap-1">
+              <span className="text-lg sm:text-xl font-black text-emerald-700 tabular-nums">
                 <AnimatedNumber value={stats.collectedCount} />
               </span>
-              <span className="text-[10px] font-black text-emerald-800 bg-emerald-100 px-1.5 py-0.5 rounded">
+              <span className="text-[10px] font-black text-emerald-800 bg-emerald-100/90 px-1.5 py-0.5 rounded-md tabular-nums shrink-0">
                 <AnimatedNumber value={stats.percentCollected} suffix="%" />
               </span>
             </div>
-            <p className="text-[10px] font-bold text-emerald-600 mt-0.5 truncate">
-              <AnimatedNumber value={stats.sponsorCount} suffix=" Sponsor" /> • <AnimatedNumber value={stats.cashCount} suffix=" Cash" /> • <AnimatedNumber value={stats.trustCount} suffix=" Trust" />
+            <p className="text-[10px] font-bold text-emerald-700/85 mt-0.5 truncate tabular-nums">
+              {stats.sponsorCount} Sp &middot; {stats.cashCount} Cash &middot; {stats.trustCount} Tr
             </p>
           </div>
         </div>
 
         {/* 3. Pending */}
-        <div className="bg-rose-50/50 p-2.5 sm:p-3 rounded-2xl border border-rose-200 shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between text-rose-800 text-[10px] font-black uppercase tracking-wider">
-            <span>Pending</span>
-            <Clock size={15} className="text-rose-600" />
+        <div className="bg-rose-50/45 p-3 rounded-2xl border-[1.5px] border-rose-200/90 shadow-2xs flex flex-col justify-between min-w-0">
+          <div className="flex items-center justify-between gap-1 text-rose-800 text-[10px] font-black uppercase tracking-wider">
+            <span className="truncate">Pending</span>
+            <Clock size={14} className="text-rose-600 shrink-0" />
           </div>
-          <div className="mt-1 flex items-baseline justify-between">
-            <span className="text-lg sm:text-xl font-black text-rose-700">
+          <div className="mt-1.5 flex items-baseline justify-between gap-1">
+            <span className="text-lg sm:text-xl font-black text-rose-700 tabular-nums">
               <AnimatedNumber value={stats.pendingCount} />
             </span>
-            <span className="text-[10px] font-black text-rose-800 bg-rose-100 px-1.5 py-0.5 rounded">
+            <span className="text-[10px] font-black text-rose-800 bg-rose-100/90 px-1.5 py-0.5 rounded-md tabular-nums shrink-0">
               <AnimatedNumber value={100 - stats.percentCollected} suffix="%" />
             </span>
           </div>
         </div>
 
         {/* 4. Trust Expense */}
-        <div className="bg-teal-50/50 p-2.5 sm:p-3 rounded-2xl border border-teal-200 shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between text-teal-800 text-[10px] font-black uppercase tracking-wider">
-            <span>Trust Expense</span>
-            <ShoppingCart size={15} className="text-teal-600" />
+        <div className="bg-teal-50/45 p-3 rounded-2xl border-[1.5px] border-teal-200/90 shadow-2xs flex flex-col justify-between min-w-0">
+          <div className="flex items-center justify-between gap-1 text-teal-800 text-[10px] font-black uppercase tracking-wider">
+            <span className="truncate">Trust Expense</span>
+            <ShoppingCart size={14} className="text-teal-600 shrink-0" />
           </div>
-          <div className="mt-1">
+          <div className="mt-1.5">
             <div className="flex items-baseline justify-between">
-              <span className="text-base sm:text-lg font-black text-teal-800 truncate">
+              <span className="text-base sm:text-lg font-black text-teal-800 truncate tabular-nums">
                 <AnimatedNumber value={stats.trustTotalAmount} prefix="₹" />
               </span>
             </div>
-            <p className="text-[10px] font-bold text-teal-600 mt-0.5 truncate">
+            <p className="text-[10px] font-bold text-teal-700/80 mt-0.5 truncate tabular-nums">
               <AnimatedNumber value={stats.trustCount} suffix=" Items purchased" />
             </p>
           </div>
         </div>
 
         {/* 5. Received & Cash Collected */}
-        <div className="bg-blue-50/50 p-2.5 sm:p-3 rounded-2xl border border-blue-200 shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between text-blue-800 text-[10px] font-black uppercase tracking-wider">
-            <span>Received / Cash</span>
-            <HandCoins size={15} className="text-blue-600" />
+        <div className="bg-blue-50/45 p-3 rounded-2xl border-[1.5px] border-blue-200/90 shadow-2xs flex flex-col justify-between min-w-0">
+          <div className="flex items-center justify-between gap-1 text-blue-800 text-[10px] font-black uppercase tracking-wider">
+            <span className="truncate">Received / Cash</span>
+            <HandCoins size={14} className="text-blue-600 shrink-0" />
           </div>
-          <div className="mt-1">
+          <div className="mt-1.5">
             <div className="flex items-baseline justify-between">
-              <span className="text-base sm:text-lg font-black text-blue-800 truncate">
+              <span className="text-base sm:text-lg font-black text-blue-800 truncate tabular-nums">
                 <AnimatedNumber value={stats.totalCashIn} prefix="₹" />
               </span>
             </div>
-            <p className="text-[10px] font-bold text-blue-600 mt-0.5 truncate">
+            <p className="text-[10px] font-bold text-blue-700/80 mt-0.5 truncate tabular-nums">
               {stats.cashCount > 0 || stats.cashTotalAmount > 0 ? (
-                <>Cash ₹{stats.cashTotalAmount.toLocaleString('en-IN')} ({stats.cashCount}) • Ledger ₹{stats.totalReceivedAmount.toLocaleString('en-IN')}</>
+                <>Cash ₹{stats.cashTotalAmount.toLocaleString('en-IN')} ({stats.cashCount}) &middot; Ldg ₹{stats.totalReceivedAmount.toLocaleString('en-IN')}</>
               ) : (
                 <AnimatedNumber value={receivedAmounts.length} suffix=" Sponsor Entries" />
               )}
@@ -1489,21 +1494,21 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
         </div>
 
         {/* 6. Balance */}
-        <div className="bg-purple-50/50 p-2.5 sm:p-3 rounded-2xl border border-purple-200 shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between text-purple-800 text-[10px] font-black uppercase tracking-wider">
-            <span>Net Balance</span>
-            <Scale size={15} className="text-purple-600" />
+        <div className="bg-purple-50/45 p-3 rounded-2xl border-[1.5px] border-purple-200/90 shadow-2xs flex flex-col justify-between min-w-0">
+          <div className="flex items-center justify-between gap-1 text-purple-800 text-[10px] font-black uppercase tracking-wider">
+            <span className="truncate">Net Balance</span>
+            <Scale size={14} className="text-purple-600 shrink-0" />
           </div>
-          <div className="mt-1">
+          <div className="mt-1.5">
             <div className="flex items-baseline justify-between">
               <span className={cn(
-                "text-base sm:text-lg font-black truncate",
+                "text-base sm:text-lg font-black truncate tabular-nums",
                 stats.balanceAmount >= 0 ? "text-purple-800" : "text-rose-700"
               )}>
                 <AnimatedNumber value={stats.balanceAmount} prefix="₹" />
               </span>
             </div>
-            <p className="text-[10px] font-bold text-purple-600 mt-0.5 truncate">
+            <p className="text-[10px] font-bold text-purple-700/80 mt-0.5 truncate">
               (Received + Cash) - Trust
             </p>
           </div>
@@ -1511,25 +1516,25 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
       </div>
 
       {/* Prize Income & Received Amounts Ledger */}
-      <div className="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200/80 shadow-xs space-y-4">
+      <div className="bg-white p-3.5 sm:p-5 rounded-2xl border-[1.5px] border-slate-200/90 shadow-2xs space-y-3.5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 border-b border-slate-100 pb-3">
           <div className="flex items-center justify-between lg:justify-start gap-2 min-w-0">
             <div className="flex items-center gap-2 min-w-0">
-              <HandCoins size={19} className="text-blue-600 shrink-0" />
+              <HandCoins size={18} className="text-blue-600 shrink-0" />
               <h2 className="font-black text-slate-900 text-sm sm:text-base truncate">
                 Prize Income &amp; Received Ledger
               </h2>
             </div>
-            <span className="bg-blue-100 text-blue-800 text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap shrink-0">
+            <span className="text-[11px] font-bold text-blue-700 bg-blue-50 border border-blue-200/80 px-2 py-0.5 rounded-lg whitespace-nowrap shrink-0 tabular-nums">
               {cashCollectedEntries.length + receivedAmounts.length} Entries
             </span>
           </div>
           <div className="grid grid-cols-2 lg:flex lg:items-center gap-1.5 sm:gap-2 w-full lg:w-auto shrink-0">
-            <div className="flex items-center justify-between gap-1.5 text-[10.5px] sm:text-xs font-black text-amber-800 bg-amber-50 px-2.5 sm:px-3 py-1.5 rounded-xl border border-amber-200 whitespace-nowrap min-w-0">
+            <div className="flex items-center justify-between gap-1.5 text-[10.5px] sm:text-xs font-black text-amber-800 bg-amber-50/80 px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-xl border border-amber-200 whitespace-nowrap min-w-0">
               <span className="truncate">Cash Collected:</span>
               <span className="tabular-nums shrink-0">₹{stats.cashTotalAmount.toLocaleString('en-IN')}</span>
             </div>
-            <div className="flex items-center justify-between gap-1.5 text-[10.5px] sm:text-xs font-black text-emerald-800 bg-emerald-50 px-2.5 sm:px-3 py-1.5 rounded-xl border border-emerald-200 whitespace-nowrap min-w-0">
+            <div className="flex items-center justify-between gap-1.5 text-[10.5px] sm:text-xs font-black text-emerald-800 bg-emerald-50/80 px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-xl border border-emerald-200 whitespace-nowrap min-w-0">
               <span className="truncate">Total Prize Income:</span>
               <span className="tabular-nums shrink-0">₹{stats.totalCashIn.toLocaleString('en-IN')}</span>
             </div>
@@ -1544,52 +1549,54 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
             placeholder="Contributor / Sponsor Name (e.g. Joy Varghese)"
             value={newReceivedName}
             onChange={(e) => setNewReceivedName(e.target.value)}
-            className="flex-1 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white"
+            className="flex-1 min-h-[44px] sm:min-h-[40px] px-3.5 py-2 bg-slate-50/70 border-[1.5px] border-slate-200 rounded-xl text-sm sm:text-xs font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-600/10 focus:bg-white transition-all"
           />
-          <div className="relative sm:w-48">
-            <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">₹</span>
-            <input
-              type="number"
-              required
-              min="0"
-              step="any"
-              placeholder="Amount"
-              value={newReceivedAmount}
-              onChange={(e) => setNewReceivedAmount(e.target.value)}
-              className="w-full pl-8 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-black focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white"
-            />
+          <div className="flex items-stretch gap-2 sm:contents">
+            <div className="relative flex-1 sm:flex-none sm:w-44">
+              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">₹</span>
+              <input
+                type="number"
+                required
+                min="0"
+                step="any"
+                placeholder="Amount"
+                value={newReceivedAmount}
+                onChange={(e) => setNewReceivedAmount(e.target.value)}
+                className="w-full min-h-[44px] sm:min-h-[40px] pl-8 pr-3 py-2 bg-slate-50/70 border-[1.5px] border-slate-200 rounded-xl text-sm sm:text-xs font-black text-slate-900 placeholder:text-slate-400 tabular-nums focus:outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-600/10 focus:bg-white transition-all"
+              />
+            </div>
+            <button
+              type="submit"
+              className="min-h-[44px] sm:min-h-[40px] px-4 sm:px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-black flex items-center justify-center gap-1.5 shadow-xs transition active:scale-95 cursor-pointer shrink-0"
+            >
+              <Plus size={15} />
+              <span>Add Entry</span>
+            </button>
           </div>
-          <button
-            type="submit"
-            className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-black flex items-center justify-center gap-1.5 shadow-sm transition active:scale-95 cursor-pointer shrink-0"
-          >
-            <Plus size={15} />
-            <span>Add Entry</span>
-          </button>
         </form>
 
         {/* Entries List */}
-        <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+        <div className="divide-y divide-slate-100 max-h-64 overflow-y-auto rounded-xl border border-slate-200/80 bg-slate-50/35">
           {cashCollectedEntries.length === 0 && receivedAmounts.length === 0 ? (
-            <p className="text-xs text-slate-400 italic py-3 text-center">No prize cash or received amounts added yet.</p>
+            <p className="text-xs text-slate-400 italic py-4 text-center">No prize cash or received amounts added yet.</p>
           ) : (
             <>
               {cashCollectedEntries.map((entry, idx) => (
                 <div
                   key={entry.id}
-                  className="flex items-center justify-between gap-3 bg-amber-50/70 border border-amber-200/80 rounded-xl px-3.5 py-2.5"
+                  className="flex items-center justify-between gap-2.5 bg-amber-50/45 px-3 py-2.5"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="w-5 h-5 bg-amber-100 text-amber-800 rounded-full flex items-center justify-center text-[10px] font-black shrink-0">
+                    <span className="w-6 h-6 bg-amber-100 text-amber-800 rounded-lg flex items-center justify-center text-[10px] font-black shrink-0 tabular-nums">
                       {idx + 1}
                     </span>
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <span className="text-xs font-black text-slate-900 truncate">
-                          {entry.prizeNo} • {entry.prizeItem}
+                          {entry.prizeNo} &middot; {entry.prizeItem}
                         </span>
-                        <span className="text-[9px] font-black uppercase tracking-wider bg-amber-100 text-amber-800 border border-amber-200 px-1.5 py-0.5 rounded-md shrink-0">
-                          Cash Collected
+                        <span className="text-[9px] font-black uppercase tracking-wider text-amber-800 bg-amber-100/90 px-1.5 py-0.5 rounded shrink-0">
+                          Cash
                         </span>
                       </div>
                       {entry.sponsorName && (
@@ -1599,8 +1606,8 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                       )}
                     </div>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-xs font-black text-amber-900 bg-white px-2.5 py-1 rounded-lg border border-amber-200">
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className="text-xs font-black text-amber-900 tabular-nums">
                       ₹{entry.amount.toLocaleString('en-IN')}
                     </span>
                     <button
@@ -1610,7 +1617,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                         setStatusFilter('CASH');
                         setSearchTerm(entry.prizeNo);
                       }}
-                      className="px-2 py-1 text-[10px] font-black text-amber-800 bg-amber-100 hover:bg-amber-200 rounded-lg transition cursor-pointer"
+                      className="min-h-[34px] sm:min-h-[28px] px-2.5 py-1 text-[10px] font-black text-amber-800 bg-amber-100 hover:bg-amber-200 rounded-lg transition cursor-pointer"
                       title="Locate Prize"
                     >
                       View
@@ -1622,25 +1629,26 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
               {receivedAmounts.map((entry, idx) => (
                 <div 
                   key={entry.id || idx}
-                  className="flex items-center justify-between gap-3 bg-blue-50/50 border border-blue-100 rounded-xl px-3.5 py-2.5"
+                  className="flex items-center justify-between gap-2.5 bg-white px-3 py-2.5"
                 >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="w-5 h-5 bg-blue-100 text-blue-700 rounded-full flex items-center justify-center text-[10px] font-black shrink-0">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="w-6 h-6 bg-blue-50 text-blue-700 border border-blue-200/70 rounded-lg flex items-center justify-center text-[10px] font-black shrink-0 tabular-nums">
                       {cashCollectedEntries.length + idx + 1}
                     </span>
                     <span className="text-xs font-bold text-slate-800 truncate">
                       {entry.name}
                     </span>
                   </div>
-                  <div className="flex items-center gap-3 shrink-0">
-                    <span className="text-xs font-black text-blue-800 bg-white px-2.5 py-1 rounded-lg border border-blue-200">
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="text-xs font-black text-blue-800 tabular-nums">
                       ₹{(Number(entry.amount) || 0).toLocaleString('en-IN')}
                     </span>
                     <button
                       type="button"
                       onClick={() => handleDeleteReceivedAmount(idx)}
-                      className="p-1 text-rose-500 hover:text-rose-700 hover:bg-rose-100 rounded-lg transition"
+                      className="min-w-[34px] min-h-[34px] sm:min-w-[28px] sm:min-h-[28px] flex items-center justify-center text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition cursor-pointer"
                       title="Delete Entry"
+                      aria-label="Delete Entry"
                     >
                       <Trash2 size={14} />
                     </button>
@@ -1654,18 +1662,21 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
 
       {/* Category Banner if filtered */}
       {selectedCategory !== 'ALL' && (
-        <div className="bg-emerald-50 border border-emerald-200 p-3.5 rounded-2xl text-xs text-emerald-900 flex flex-wrap items-center justify-between gap-2 shadow-xs">
-          <div className="flex items-center gap-2">
-            <Filter size={16} className="text-emerald-700" />
-            <span className="font-bold text-sm">Active Category Filter: <span className="text-emerald-800 uppercase">{selectedCategory}</span></span>
+        <div className="bg-emerald-50/80 border-[1.5px] border-emerald-200 px-3.5 py-2.5 rounded-2xl text-xs text-emerald-900 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <Filter size={15} className="text-emerald-700 shrink-0" />
+            <span className="font-bold truncate">
+              Category: <span className="text-emerald-900 uppercase">{selectedCategory}</span>
+            </span>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="font-black bg-white px-3 py-1 rounded-xl border border-emerald-200 shadow-2xs">
-              Collected: {categoryStatsMap[selectedCategory]?.collected || 0} / Total: {categoryStatsMap[selectedCategory]?.total || 0}
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="font-black bg-white px-2.5 py-1 rounded-lg border border-emerald-200 tabular-nums">
+              {categoryStatsMap[selectedCategory]?.collected || 0} / {categoryStatsMap[selectedCategory]?.total || 0} Collected
             </span>
             <button
+              type="button"
               onClick={() => setSelectedCategory('ALL')}
-              className="px-2.5 py-1 text-[11px] font-bold text-emerald-700 hover:text-emerald-900 underline cursor-pointer"
+              className="min-h-[34px] px-2.5 py-1 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100 rounded-lg cursor-pointer"
             >
               Clear
             </button>
@@ -1673,113 +1684,144 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
         </div>
       )}
 
-      {/* Search, Category, Status & View Toggle Controls */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs space-y-3">
-        {/* Search Input */}
-        <div className="relative">
-          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+      {/* Search, Borders & Filter Toolbar */}
+      <div className="bg-white p-3 sm:p-4 rounded-2xl border-[1.5px] border-slate-200/90 shadow-xs space-y-3">
+        {/* Search Input with crisp focus border */}
+        <div className="group relative flex items-center min-h-[46px] sm:min-h-[42px] bg-slate-50/70 hover:bg-slate-50 border-[1.5px] border-slate-300/90 hover:border-slate-400/80 focus-within:bg-white focus-within:border-emerald-600 focus-within:ring-4 focus-within:ring-emerald-600/10 rounded-xl transition-all">
+          <Search
+            size={17}
+            className="ml-3.5 text-slate-400 group-focus-within:text-emerald-600 transition-colors shrink-0 pointer-events-none"
+          />
           <input 
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Search by prize name, prize number (e.g. 1st Prize), or sponsor details..."
-            className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:bg-white transition-all"
+            placeholder="Search prize name, number, or sponsor..."
+            className="w-full min-w-0 bg-transparent px-3 py-2.5 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none"
           />
           {searchTerm && (
             <button 
+              type="button"
               onClick={() => setSearchTerm('')}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-bold"
+              aria-label="Clear search"
+              className="min-w-[38px] min-h-[38px] mr-1 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition cursor-pointer shrink-0"
             >
-              <X size={14} />
+              <X size={16} />
             </button>
           )}
         </div>
 
-        {/* Filters Row */}
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Category Dropdown */}
-          <div className="flex-1 min-w-[150px]">
+        {/* Mobile-First Quick Status Filter Strip */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {[
+            { id: 'ALL', label: 'All', count: stats.total, activeClass: 'bg-slate-900 text-white border-slate-900 shadow-2xs' },
+            { id: 'PENDING', label: 'Pending', count: stats.pendingCount, activeClass: 'bg-rose-600 text-white border-rose-600 shadow-2xs' },
+            { id: 'COLLECTED', label: 'Collected', count: stats.collectedCount, activeClass: 'bg-emerald-700 text-white border-emerald-700 shadow-2xs' },
+            { id: 'SPONSOR', label: 'Sponsor', count: stats.sponsorCount, activeClass: 'bg-blue-600 text-white border-blue-600 shadow-2xs' },
+            { id: 'CASH', label: 'Cash', count: stats.cashCount, activeClass: 'bg-amber-600 text-white border-amber-600 shadow-2xs' },
+            { id: 'TRUST', label: 'Trust', count: stats.trustCount, activeClass: 'bg-teal-700 text-white border-teal-700 shadow-2xs' },
+          ].map((tab) => {
+            const isActive = statusFilter === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setStatusFilter(tab.id as any)}
+                className={cn(
+                  "min-h-[38px] sm:min-h-[34px] px-3 py-1.5 rounded-xl border-[1.5px] text-xs font-bold whitespace-nowrap shrink-0 flex items-center gap-1.5 transition-all cursor-pointer tabular-nums",
+                  isActive
+                    ? tab.activeClass
+                    : "bg-slate-50/80 text-slate-600 border-slate-200/90 hover:border-slate-300 hover:bg-slate-100/80"
+                )}
+              >
+                <span>{tab.label}</span>
+                <span className={cn(
+                  "text-[10px] font-black px-1.5 py-0.5 rounded-md tabular-nums",
+                  isActive ? "bg-white/20 text-white" : "bg-slate-200/80 text-slate-700"
+                )}>
+                  {tab.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Category Select & View Mode Toggle */}
+        <div className="flex items-stretch gap-2">
+          <div className="relative flex-1 min-w-0">
+            <SlidersHorizontal size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
             <select
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-600 cursor-pointer"
+              aria-label="Filter by category"
+              className="w-full min-h-[44px] sm:min-h-[38px] appearance-none bg-slate-50/70 hover:bg-slate-50 border-[1.5px] border-slate-200/90 hover:border-slate-300 rounded-xl pl-9 pr-9 py-2 text-xs font-bold text-slate-700 focus:outline-none focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10 focus:bg-white cursor-pointer transition-all truncate"
             >
               <option value="ALL">All Categories ({categories.length})</option>
               {categories.map((c, i) => (
                 <option key={i} value={c}>{c}</option>
               ))}
             </select>
+            <ChevronDown size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
           </div>
 
-          {/* Status Dropdown */}
-          <div className="flex-1 min-w-[150px]">
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value as any)}
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-600 cursor-pointer"
-            >
-              <option value="ALL">All Statuses</option>
-              <option value="PENDING">Pending Only ({stats.pendingCount})</option>
-              <option value="COLLECTED">Collected (All) ({stats.collectedCount})</option>
-              <option value="SPONSOR">Own / Sponsor ({stats.sponsorCount})</option>
-              <option value="CASH">Cash Collected ({stats.cashCount})</option>
-              <option value="TRUST">Trust Purchase ({stats.trustCount})</option>
-            </select>
-          </div>
-
-          {/* View Mode Toggle */}
-          <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
+          {/* View Mode Segmented Control */}
+          <div className="flex items-center bg-slate-100/90 p-1 rounded-xl border-[1.5px] border-slate-200/90 shrink-0">
             <button
+              type="button"
               onClick={() => setViewMode('grid')}
+              aria-label="Grid view"
               className={cn(
-                "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
+                "min-h-[36px] sm:min-h-[30px] flex items-center justify-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer",
                 viewMode === 'grid' 
-                  ? "bg-white text-emerald-800 shadow-2xs" 
-                  : "text-slate-500 hover:text-slate-800"
+                  ? "bg-white text-emerald-800 shadow-2xs border border-slate-200/80" 
+                  : "text-slate-500 hover:text-slate-800 border border-transparent"
               )}
             >
-              <LayoutGrid size={14} />
-              <span className="hidden sm:inline">Grid</span>
+              <LayoutGrid size={15} />
+              <span>Cards</span>
             </button>
             <button
+              type="button"
               onClick={() => setViewMode('table')}
+              aria-label="Table view"
               className={cn(
-                "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
+                "min-h-[36px] sm:min-h-[30px] flex items-center justify-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer",
                 viewMode === 'table' 
-                  ? "bg-white text-emerald-800 shadow-2xs" 
-                  : "text-slate-500 hover:text-slate-800"
+                  ? "bg-white text-emerald-800 shadow-2xs border border-slate-200/80" 
+                  : "text-slate-500 hover:text-slate-800 border border-transparent"
               )}
             >
-              <TableIcon size={14} />
-              <span className="hidden sm:inline">Table</span>
+              <TableIcon size={15} />
+              <span>Table</span>
             </button>
           </div>
         </div>
 
         {/* Result counts info */}
-        <div className="flex items-center justify-between text-[11px] font-bold text-slate-400 px-1 pt-1 border-t border-slate-100">
-          <span>Showing {filteredPrizes.length} of {prizes.length} prizes</span>
+        <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 pt-2.5 border-t border-slate-100 tabular-nums">
           <span>
-            {statusFilter !== 'ALL' || selectedCategory !== 'ALL' || searchTerm ? (
-              <button 
-                onClick={() => {
-                  setSearchTerm('');
-                  setSelectedCategory('ALL');
-                  setStatusFilter('ALL');
-                }}
-                className="text-emerald-700 hover:underline cursor-pointer"
-              >
-                Reset All Filters
-              </button>
-            ) : null}
+            Showing <span className="text-slate-800 font-black">{filteredPrizes.length}</span> of {prizes.length} prizes
           </span>
+          {(statusFilter !== 'ALL' || selectedCategory !== 'ALL' || searchTerm) && (
+            <button 
+              type="button"
+              onClick={() => {
+                setSearchTerm('');
+                setSelectedCategory('ALL');
+                setStatusFilter('ALL');
+              }}
+              className="min-h-[32px] px-2.5 py-1 text-emerald-700 hover:text-emerald-900 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg font-bold transition cursor-pointer"
+            >
+              Reset Filters
+            </button>
+          )}
         </div>
       </div>
 
       {/* Prize Displays */}
       {filteredPrizes.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center space-y-3">
-          <div className="w-12 h-12 bg-slate-100 text-slate-400 rounded-full flex items-center justify-center mx-auto">
+        <div className="bg-white rounded-2xl border-[1.5px] border-slate-200/90 p-8 sm:p-12 text-center space-y-3">
+          <div className="w-12 h-12 bg-slate-100 text-slate-400 rounded-2xl flex items-center justify-center mx-auto border border-slate-200">
             <Search size={22} />
           </div>
           <h3 className="text-base font-bold text-slate-800">No prizes matched your criteria</h3>
@@ -1787,62 +1829,70 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
             Try adjusting your search terms or changing the category/status filters.
           </p>
           <button
+            type="button"
             onClick={() => {
               setSearchTerm('');
               setSelectedCategory('ALL');
               setStatusFilter('ALL');
             }}
-            className="px-4 py-2 bg-emerald-700 text-white rounded-xl text-xs font-bold hover:bg-emerald-800 transition"
+            className="min-h-[44px] sm:min-h-[38px] px-5 py-2 bg-emerald-700 text-white rounded-xl text-xs font-bold hover:bg-emerald-800 transition cursor-pointer"
           >
             Clear Filters
           </button>
         </div>
       ) : viewMode === 'grid' ? (
-        /* GRID VIEW */
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        /* GRID VIEW - Mobile-Friendly Unified Card Layout */
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3">
           {filteredPrizes.map((p) => {
             const track = prizeTracking[p.prize_no] || { status: 'PENDING', amount: 0 };
             const status = track.status;
             const amount = Number(track.amount) || 0;
 
-            let cardBorder = 'border-rose-200/90 bg-rose-50/30';
+            let cardBorder = 'border-rose-200/90 hover:border-rose-300 bg-white';
+            let headerSurface = 'bg-rose-50/55 border-b border-rose-100/90';
             let badgeBg = 'bg-rose-600 text-white';
-            let selectBorder = 'border-rose-300 text-rose-800 bg-rose-50';
+            let selectBorder = 'border-rose-300 text-rose-800 bg-white';
 
             if (status === 'SPONSOR') {
-              cardBorder = 'border-blue-200/90 bg-blue-50/30';
+              cardBorder = 'border-blue-200/90 hover:border-blue-300 bg-white';
+              headerSurface = 'bg-blue-50/55 border-b border-blue-100/90';
               badgeBg = 'bg-blue-600 text-white';
-              selectBorder = 'border-blue-300 text-blue-800 bg-blue-50';
+              selectBorder = 'border-blue-300 text-blue-800 bg-white';
             } else if (status === 'CASH') {
-              cardBorder = 'border-amber-300 bg-amber-50/40 ring-1 ring-amber-200/60';
+              cardBorder = 'border-amber-300/90 hover:border-amber-400 bg-white';
+              headerSurface = 'bg-amber-50/70 border-b border-amber-200/70';
               badgeBg = 'bg-amber-600 text-white';
-              selectBorder = 'border-amber-300 text-amber-900 bg-amber-50';
+              selectBorder = 'border-amber-300 text-amber-900 bg-white';
             } else if (status === 'TRUST') {
-              cardBorder = 'border-emerald-300 bg-emerald-50/40 ring-1 ring-emerald-200/60';
+              cardBorder = 'border-emerald-300/90 hover:border-emerald-400 bg-white';
+              headerSurface = 'bg-emerald-50/60 border-b border-emerald-200/70';
               badgeBg = 'bg-emerald-600 text-white';
-              selectBorder = 'border-emerald-300 text-emerald-800 bg-emerald-50';
+              selectBorder = 'border-emerald-300 text-emerald-800 bg-white';
             }
+
+            const savedPhone = track.contactNumber || p.contact_number;
 
             return (
               <div 
                 key={p.prize_no}
                 className={cn(
-                  "rounded-2xl border p-3 sm:p-3.5 flex flex-col justify-between transition-all duration-200 shadow-2xs hover:shadow-md",
+                  "rounded-2xl border-[1.5px] overflow-hidden flex flex-col justify-between transition-all duration-200 shadow-2xs hover:shadow-md",
                   cardBorder
                 )}
               >
-                <div>
-                  {/* Card Header: Prize No badge & Status dropdown */}
-                  <div className="flex items-center justify-between gap-2 mb-1.5">
-                    <span className={cn("text-[11px] font-black px-2 py-0.5 rounded-lg shadow-2xs tracking-tight", badgeBg)}>
-                      {p.prize_no}
-                    </span>
+                {/* Top Strip: Prize Number + Status Selector */}
+                <div className={cn("px-3 py-2 flex items-center justify-between gap-2", headerSurface)}>
+                  <span className={cn("text-[11px] font-black px-2 py-0.5 rounded-lg tracking-tight tabular-nums", badgeBg)}>
+                    {p.prize_no}
+                  </span>
 
+                  <div className="relative">
                     <select
                       value={status}
                       onChange={(e) => handleStatusChange(p.prize_no, e.target.value as any)}
+                      aria-label={`Status for ${p.prize_no}`}
                       className={cn(
-                        "text-[11px] font-black rounded-lg px-2 py-1 border shadow-2xs focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer",
+                        "min-h-[38px] sm:min-h-[30px] text-[11px] font-black rounded-xl pl-2.5 pr-7 py-1 border-[1.5px] focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer appearance-none",
                         selectBorder
                       )}
                     >
@@ -1851,72 +1901,78 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                       <option value="CASH">💵 Cash Collected</option>
                       <option value="TRUST">🛒 Trust Purchase</option>
                     </select>
+                    <ChevronDown size={13} className="absolute right-2 top-1/2 -translate-y-1/2 opacity-60 pointer-events-none" />
                   </div>
+                </div>
 
-                  {/* Prize Item Name */}
-                  <h3 className="font-black text-slate-900 text-sm mb-2 leading-snug tracking-tight">
-                    {p.prize_item}
-                  </h3>
+                {/* Card Body */}
+                <div className="p-3 sm:p-3.5 flex-1 flex flex-col justify-between space-y-2.5">
+                  <div className="space-y-2">
+                    {/* Prize Item Name */}
+                    <h3 className="font-black text-slate-900 text-sm leading-snug tracking-tight">
+                      {p.prize_item}
+                    </h3>
 
-                  {/* Malayalam Display Sponsor Box */}
-                  <div className="space-y-1.5 bg-white/90 backdrop-blur-xs p-2.5 rounded-xl border border-slate-200/70 shadow-2xs">
-                    <div>
-                      <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">
-                        Display Sponsor
-                      </span>
-                      <p className="font-malayalam text-emerald-800 font-bold text-[11.5px] sm:text-xs leading-snug">
-                        {p.display_sponsor}
-                      </p>
-                    </div>
-
-                    <div className="pt-1.5 border-t border-slate-100">
-                      <div className="flex items-center justify-between gap-2 mb-0.5">
-                        <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">
-                          Original Sponsor Details
+                    {/* Sponsor Details (Clean hairline sections, no card-within-card border box) */}
+                    <div className="pt-2 border-t border-slate-100 space-y-2">
+                      <div>
+                        <span className="text-[9.5px] font-bold text-slate-400 uppercase tracking-wider block">
+                          Display Sponsor
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => openContactPickerModal(p)}
-                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition cursor-pointer shrink-0"
-                          title="Add Contact Number"
-                        >
-                          <Contact size={10} />
-                          <span>{(track.contactNumber || p.contact_number) ? 'Edit Contact' : 'Add Contact'}</span>
-                        </button>
+                        <p className="font-malayalam text-emerald-800 font-bold text-xs leading-snug mt-0.5">
+                          {p.display_sponsor}
+                        </p>
                       </div>
-                      <p className="font-malayalam text-slate-600 text-[10.5px] leading-snug">
-                        {p.origin_sponsor}
-                      </p>
 
-                      {(track.contactNumber || p.contact_number) && (
-                        <div className="mt-1.5 flex items-center justify-between gap-2 bg-emerald-50/70 border border-emerald-200/80 rounded-lg px-2 py-1">
-                          <div className="min-w-0 flex items-center gap-1.5">
-                            <Phone size={11} className="text-emerald-700 shrink-0" />
-                            <span className="block text-[11px] font-black text-slate-900 tracking-wide truncate">
-                              {track.contactNumber || p.contact_number}
-                            </span>
-                          </div>
-                          <a
-                            href={`tel:${formatTelHref(track.contactNumber || p.contact_number || '')}`}
-                            title={`Call ${track.contactNumber || p.contact_number}`}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-[10px] font-black shadow-2xs transition active:scale-95 shrink-0"
+                      <div className="pt-2 border-t border-slate-100">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[9.5px] font-bold text-slate-400 uppercase tracking-wider">
+                            Original Sponsor Details
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => openContactPickerModal(p)}
+                            className="min-h-[32px] sm:min-h-[26px] inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10.5px] font-bold bg-slate-50 hover:bg-emerald-50 text-emerald-700 border border-slate-200 hover:border-emerald-300 transition cursor-pointer shrink-0"
+                            title="Add Contact Number"
                           >
-                            <PhoneCall size={11} />
-                            <span>Call</span>
-                          </a>
+                            <Contact size={11} />
+                            <span>{savedPhone ? 'Edit' : 'Add Contact'}</span>
+                          </button>
                         </div>
-                      )}
+                        <p className="font-malayalam text-slate-600 text-[11px] leading-snug mt-0.5">
+                          {p.origin_sponsor}
+                        </p>
+
+                        {savedPhone && (
+                          <div className="mt-2 flex items-center justify-between gap-2 bg-emerald-50/75 border border-emerald-200/80 rounded-xl px-2.5 py-1.5">
+                            <div className="min-w-0 flex items-center gap-1.5">
+                              <Phone size={12} className="text-emerald-700 shrink-0" />
+                              <span className="block text-xs font-black text-slate-900 tracking-wide truncate tabular-nums">
+                                {savedPhone}
+                              </span>
+                            </div>
+                            <a
+                              href={`tel:${formatTelHref(savedPhone)}`}
+                              title={`Call ${savedPhone}`}
+                              className="min-h-[34px] sm:min-h-[26px] inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-black transition active:scale-95 shrink-0"
+                            >
+                              <PhoneCall size={12} />
+                              <span>Call</span>
+                            </a>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
 
                   {/* Cash Collected Amount Field */}
                   {status === 'CASH' && (
-                    <div className="mt-2 bg-amber-50 border border-amber-200 rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2 shadow-2xs">
+                    <div className="bg-amber-50/80 border-[1.5px] border-amber-200 rounded-xl px-2.5 py-2 flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 text-amber-900 font-black text-[11px] shrink-0">
-                        <Banknote size={13} className="text-amber-700" />
+                        <Banknote size={14} className="text-amber-700" />
                         <span>Cash Collected:</span>
                       </div>
-                      <div className="flex items-center gap-1 flex-1 max-w-[130px]">
+                      <div className="flex items-center gap-1.5 flex-1 max-w-[140px]">
                         <span className="text-xs font-bold text-amber-900">₹</span>
                         <input
                           key={`${p.prize_no}-CASH-${amount}`}
@@ -1931,7 +1987,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                               handlePrizeAmountChange(p.prize_no, (e.target as HTMLInputElement).value, 'CASH');
                             }
                           }}
-                          className="w-full text-xs font-black px-2 py-0.5 bg-white border border-amber-300 rounded-lg text-amber-950 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-inner"
+                          className="w-full min-h-[38px] sm:min-h-[30px] text-xs font-black px-2.5 py-1 bg-white border-[1.5px] border-amber-300 rounded-lg text-amber-950 tabular-nums focus:outline-none focus:border-amber-600 focus:ring-2 focus:ring-amber-500/20"
                         />
                       </div>
                     </div>
@@ -1939,12 +1995,12 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
 
                   {/* Trust Purchase Cost Field */}
                   {status === 'TRUST' && (
-                    <div className="mt-2 bg-teal-50 border border-teal-200 rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2 shadow-2xs">
+                    <div className="bg-teal-50/80 border-[1.5px] border-teal-200 rounded-xl px-2.5 py-2 flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 text-teal-900 font-black text-[11px] shrink-0">
-                        <Receipt size={13} className="text-teal-700" />
+                        <Receipt size={14} className="text-teal-700" />
                         <span>Trust Cost:</span>
                       </div>
-                      <div className="flex items-center gap-1 flex-1 max-w-[130px]">
+                      <div className="flex items-center gap-1.5 flex-1 max-w-[140px]">
                         <span className="text-xs font-bold text-teal-900">₹</span>
                         <input
                           key={`${p.prize_no}-TRUST-${amount}`}
@@ -1959,7 +2015,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                               handlePrizeAmountChange(p.prize_no, (e.target as HTMLInputElement).value, 'TRUST');
                             }
                           }}
-                          className="w-full text-xs font-black px-2 py-0.5 bg-white border border-teal-300 rounded-lg text-teal-950 focus:outline-none focus:ring-2 focus:ring-teal-500 shadow-inner"
+                          className="w-full min-h-[38px] sm:min-h-[30px] text-xs font-black px-2.5 py-1 bg-white border-[1.5px] border-teal-300 rounded-lg text-teal-950 tabular-nums focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20"
                         />
                       </div>
                     </div>
@@ -1971,16 +2027,16 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
         </div>
       ) : (
         /* TABLE VIEW */
-        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+        <div className="bg-white rounded-2xl border-[1.5px] border-slate-200/90 overflow-hidden shadow-xs">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs sm:text-sm">
               <thead>
                 <tr className="bg-slate-900 text-white text-[11px] font-black uppercase tracking-wider border-b border-slate-800">
-                  <th className="py-3 px-4">Prize #</th>
-                  <th className="py-3 px-4">Prize Item</th>
-                  <th className="py-3 px-4">Display Sponsor</th>
-                  <th className="py-3 px-4">Original Details</th>
-                  <th className="py-3 px-4 text-center">Status / Amount</th>
+                  <th className="py-3 px-3.5 sm:px-4 whitespace-nowrap">Prize #</th>
+                  <th className="py-3 px-3.5 sm:px-4 whitespace-nowrap">Prize Item</th>
+                  <th className="py-3 px-3.5 sm:px-4">Display Sponsor</th>
+                  <th className="py-3 px-3.5 sm:px-4">Original Details</th>
+                  <th className="py-3 px-3.5 sm:px-4 text-center whitespace-nowrap">Status / Amount</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -2003,32 +2059,34 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                     selectBorder = 'border-emerald-300 text-emerald-800 bg-emerald-50';
                   }
 
+                  const savedPhone = track.contactNumber || p.contact_number;
+
                   return (
                     <tr key={p.prize_no} className={cn("transition-colors", rowBg)}>
-                      <td className="py-3 px-4 font-black text-emerald-900 shrink-0 whitespace-nowrap">
+                      <td className="py-3 px-3.5 sm:px-4 font-black text-emerald-900 shrink-0 whitespace-nowrap tabular-nums">
                         {p.prize_no}
                       </td>
-                      <td className="py-3 px-4 font-black text-slate-900 whitespace-nowrap">
+                      <td className="py-3 px-3.5 sm:px-4 font-black text-slate-900 whitespace-nowrap">
                         {p.prize_item}
                       </td>
-                      <td className="py-3 px-4 font-malayalam font-bold text-emerald-800 min-w-[200px]">
+                      <td className="py-3 px-3.5 sm:px-4 font-malayalam font-bold text-emerald-800 min-w-[180px]">
                         {p.display_sponsor}
                       </td>
-                      <td className="py-3 px-4 font-malayalam text-slate-600 text-xs min-w-[210px] max-w-xs">
+                      <td className="py-3 px-3.5 sm:px-4 font-malayalam text-slate-600 text-xs min-w-[200px] max-w-xs">
                         <div className="truncate" title={p.origin_sponsor}>
                           {p.origin_sponsor}
                         </div>
                         <div className="mt-1.5 flex flex-wrap items-center gap-1.5 font-sans">
-                          {(track.contactNumber || p.contact_number) ? (
+                          {savedPhone ? (
                             <>
-                              <span className="inline-flex items-center gap-1 text-[11px] font-black text-slate-800 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
+                              <span className="inline-flex items-center gap-1 text-[11px] font-black text-slate-800 bg-slate-100 px-2 py-1 rounded-lg border border-slate-200 tabular-nums">
                                 <Phone size={10} className="text-emerald-700 shrink-0" />
-                                {track.contactNumber || p.contact_number}
+                                {savedPhone}
                               </span>
                               <a
-                                href={`tel:${formatTelHref(track.contactNumber || p.contact_number || '')}`}
-                                title={`Call ${track.contactNumber || p.contact_number}`}
-                                className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-[10px] font-black transition active:scale-95"
+                                href={`tel:${formatTelHref(savedPhone)}`}
+                                title={`Call ${savedPhone}`}
+                                className="min-h-[30px] inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] font-black transition active:scale-95"
                               >
                                 <PhoneCall size={11} />
                                 <span>Call</span>
@@ -2037,16 +2095,16 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                                 type="button"
                                 onClick={() => openContactPickerModal(p)}
                                 title="Change Contact"
-                                className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 rounded-md text-[10px] font-bold cursor-pointer"
+                                className="min-h-[30px] min-w-[30px] inline-flex items-center justify-center px-1.5 py-1 bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 rounded-lg text-[10px] font-bold cursor-pointer"
                               >
-                                <Contact size={11} />
+                                <Contact size={12} />
                               </button>
                             </>
                           ) : (
                             <button
                               type="button"
                               onClick={() => openContactPickerModal(p)}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-md text-[10px] font-bold transition cursor-pointer"
+                              className="min-h-[30px] inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-[10px] font-bold transition cursor-pointer"
                             >
                               <Contact size={11} />
                               <span>Add Contact</span>
@@ -2054,13 +2112,13 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                           )}
                         </div>
                       </td>
-                      <td className="py-3 px-4 text-center whitespace-nowrap">
+                      <td className="py-3 px-3.5 sm:px-4 text-center whitespace-nowrap">
                         <div className="inline-flex flex-col items-center gap-1.5">
                           <select
                             value={status}
                             onChange={(e) => handleStatusChange(p.prize_no, e.target.value as any)}
                             className={cn(
-                              "text-xs font-black rounded-lg px-2 py-1 border shadow-2xs focus:outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer",
+                              "min-h-[36px] sm:min-h-[30px] text-xs font-black rounded-xl px-2.5 py-1 border-[1.5px] focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer",
                               selectBorder
                             )}
                           >
@@ -2087,10 +2145,10 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                                   }
                                 }}
                                 className={cn(
-                                  "w-20 text-[11px] font-black px-1.5 py-0.5 border rounded bg-white focus:outline-none focus:ring-1",
+                                  "w-24 min-h-[34px] sm:min-h-[28px] text-[11px] font-black px-2 py-0.5 border-[1.5px] rounded-lg bg-white tabular-nums focus:outline-none focus:ring-2",
                                   status === 'CASH'
-                                    ? "border-amber-300 text-amber-950 focus:ring-amber-500"
-                                    : "border-teal-300 text-teal-950 focus:ring-teal-500"
+                                    ? "border-amber-300 text-amber-950 focus:ring-amber-500/20"
+                                    : "border-teal-300 text-teal-950 focus:ring-teal-500/20"
                                 )}
                               />
                             </div>
