@@ -25,15 +25,17 @@ if (typeof window !== 'undefined') {
   }).catch(() => {});
 }
 
-// Initialize Firestore using memoryLocalCache and auto-detected transport
-// (avoids multi-tab IndexedDB lease deadlocks and forced XHR long-polling stalls)
+// Initialize Firestore using memoryLocalCache and forced long-polling transport
+// (avoids multi-tab IndexedDB lease deadlocks and streaming WebChannel proxy drops on initial connect)
 let firestoreDb;
 const dbId = (firebaseConfig as any).firestoreDatabaseId || '(default)';
 
 try {
   firestoreDb = initializeFirestore(app, {
     localCache: memoryLocalCache(),
-    experimentalAutoDetectLongPolling: true
+    experimentalForceLongPolling: true,
+    experimentalLongPollingOptions: { timeoutSeconds: 25 },
+    ignoreUndefinedProperties: true,
   }, dbId);
 } catch (error) {
   firestoreDb = getFirestore(app, dbId);
@@ -47,7 +49,18 @@ if (typeof window !== 'undefined') {
       await getDocFromServer(doc(db, 'test', 'connection'));
     } catch (error) {
       if (error instanceof Error && error.message.includes('the client is offline')) {
-        console.error('Please check your Firebase configuration.');
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        try {
+          await getDocFromServer(doc(db, 'test', 'connection'));
+        } catch (retryError) {
+          if (
+            retryError instanceof Error &&
+            retryError.message.includes('the client is offline') &&
+            navigator.onLine !== false
+          ) {
+            console.error('Please check your Firebase configuration.');
+          }
+        }
       }
     }
   })();

@@ -101,6 +101,139 @@ function writeLocalContactBackup(prizeNo: string, phone: string) {
   }
 }
 
+interface CategoryCardTheme {
+  card: string;
+  control: string;
+  swatch: string;
+}
+
+const CATEGORY_CARD_THEMES: Record<string, CategoryCardTheme> = {
+  'SCOOTER (HONDA ACTIVA)': {
+    card: 'bg-[#0A3C6E] border-[#38BDF8]/65 hover:border-[#7DD3FC]',
+    control: 'bg-[#072B50]',
+    swatch: 'bg-[#0A3C6E]',
+  },
+  '1 TON SPLIT A/C': {
+    card: 'bg-[#0E5A8A] border-[#7DD3FC]/65 hover:border-[#BAE6FD]',
+    control: 'bg-[#094063]',
+    swatch: 'bg-[#0E5A8A]',
+  },
+  '32" LED SMART TV': {
+    card: 'bg-[#5C3422] border-[#FDBA74]/65 hover:border-[#FED7AA]',
+    control: 'bg-[#422416]',
+    swatch: 'bg-[#5C3422]',
+  },
+  'WASHING MACHINE': {
+    card: 'bg-[#2B327E] border-[#818CF8]/70 hover:border-[#A5B4FC]',
+    control: 'bg-[#1E235C]',
+    swatch: 'bg-[#2B327E]',
+  },
+  'CYCLE': {
+    card: 'bg-[#15438C] border-[#60A5FA]/70 hover:border-[#93C5FD]',
+    control: 'bg-[#0E3066]',
+    swatch: 'bg-[#15438C]',
+  },
+  'MIXER GRINDER': {
+    card: 'bg-[#7E1D5B] border-[#F472B6]/65 hover:border-[#F9A8D4]',
+    control: 'bg-[#5D1342]',
+    swatch: 'bg-[#7E1D5B]',
+  },
+  '1 BAG RICE (50 KG)': {
+    card: 'bg-[#135E3D] border-[#34D399]/70 hover:border-[#6EE7B7]',
+    control: 'bg-[#0C432B]',
+    swatch: 'bg-[#135E3D]',
+  },
+  'GIFT BOX': {
+    card: 'bg-[#7D4B0E] border-[#FBBF24]/70 hover:border-[#FDE68A]',
+    control: 'bg-[#5B3507]',
+    swatch: 'bg-[#7D4B0E]',
+  },
+  'GRINDER': {
+    card: 'bg-[#662148] border-[#E879F9]/65 hover:border-[#F0ABFC]',
+    control: 'bg-[#4A1634]',
+    swatch: 'bg-[#662148]',
+  },
+  'PEDESTAL FAN': {
+    card: 'bg-[#0F5E66] border-[#2DD4BF]/70 hover:border-[#5EEAD4]',
+    control: 'bg-[#0A434A]',
+    swatch: 'bg-[#0F5E66]',
+  },
+  'AIR FRYER': {
+    card: 'bg-[#1F572B] border-[#4ADE80]/65 hover:border-[#86EFAC]',
+    control: 'bg-[#153E1E]',
+    swatch: 'bg-[#1F572B]',
+  },
+  'THERMAL COOKER': {
+    card: 'bg-[#701B24] border-[#F87171]/65 hover:border-[#FCA5A5]',
+    control: 'bg-[#501118]',
+    swatch: 'bg-[#701B24]',
+  },
+  'CEILING FAN': {
+    card: 'bg-[#933E14] border-[#FB923C]/70 hover:border-[#FDBA74]',
+    control: 'bg-[#6E2C0C]',
+    swatch: 'bg-[#933E14]',
+  },
+  'GAS STOVE': {
+    card: 'bg-[#8E1D35] border-[#FB7185]/70 hover:border-[#FDA4AF]',
+    control: 'bg-[#691225]',
+    swatch: 'bg-[#8E1D35]',
+  },
+  'BP APPARATUS & GLUCOMETER': {
+    card: 'bg-[#1E4C5E] border-[#67E8F9]/65 hover:border-[#A5F3FC]',
+    control: 'bg-[#133644]',
+    swatch: 'bg-[#1E4C5E]',
+  },
+  'TROLLEY BAG': {
+    card: 'bg-[#522B83] border-[#A78BFA]/70 hover:border-[#C4B5FD]',
+    control: 'bg-[#3B1D61]',
+    swatch: 'bg-[#522B83]',
+  },
+  'MICROWAVE OVEN': {
+    card: 'bg-[#3E5918] border-[#A3E635]/65 hover:border-[#BEF264]',
+    control: 'bg-[#2B400E]',
+    swatch: 'bg-[#3E5918]',
+  },
+  '5 LTRS PRESSURE COOKER': {
+    card: 'bg-[#6B4E12] border-[#FCD34D]/65 hover:border-[#FDE68A]',
+    control: 'bg-[#4D370A]',
+    swatch: 'bg-[#6B4E12]',
+  },
+  'ELECTRIC KETTLE': {
+    card: 'bg-[#364152] border-[#94A3B8]/70 hover:border-[#CBD5E1]',
+    control: 'bg-[#252D3B]',
+    swatch: 'bg-[#364152]',
+  },
+  'INDUCTION STOVE': {
+    card: 'bg-[#13557A] border-[#38BDF8]/65 hover:border-[#7DD3FC]',
+    control: 'bg-[#0C3D59]',
+    swatch: 'bg-[#13557A]',
+  },
+  '3 BURNER GAS STOVE': {
+    card: 'bg-[#802C20] border-[#FCA5A5]/65 hover:border-[#FECACA]',
+    control: 'bg-[#5D1E15]',
+    swatch: 'bg-[#802C20]',
+  },
+  'FRIDGE (DOUBLE DOOR)': {
+    card: 'bg-[#3E245E] border-[#C4B5FD]/65 hover:border-[#DDD6FE]',
+    control: 'bg-[#2B1743]',
+    swatch: 'bg-[#3E245E]',
+  },
+};
+
+const FALLBACK_CATEGORY_THEMES: CategoryCardTheme[] = Object.values(CATEGORY_CARD_THEMES);
+
+function getPrizeCategoryTheme(prizeItem: string): CategoryCardTheme {
+  const key = (prizeItem || '').trim().toUpperCase();
+  if (CATEGORY_CARD_THEMES[key]) {
+    return CATEGORY_CARD_THEMES[key];
+  }
+  let hash = 0;
+  for (let i = 0; i < key.length; i++) {
+    hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+  }
+  return FALLBACK_CATEGORY_THEMES[hash % FALLBACK_CATEGORY_THEMES.length];
+}
+
 export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab: string) => void } = {}) {
   const [prizes] = useState<PrizeItem[]>(INITIAL_PRIZES_DATA);
   const [prizeTracking, setPrizeTracking] = useState<PrizeTrackingMap>({});
@@ -2123,27 +2256,19 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
             const track = prizeTracking[p.prize_no] || { status: 'PENDING', amount: 0 };
             const status = track.status;
             const amount = Number(track.amount) || 0;
+            const catTheme = getPrizeCategoryTheme(p.prize_item);
 
-            let cardBorder = 'border-rose-300/60 hover:border-rose-200 bg-[#0A3C6E] text-white';
-            let headerSurface = 'bg-black/20 border-b border-white/15';
+            const cardBorder = `${catTheme.card} text-white`;
+            const headerSurface = 'bg-black/20 border-b border-white/15';
             let badgeBg = 'bg-rose-600 text-white ring-1 ring-white/25';
-            let selectBorder = 'border-white/35 text-white bg-[#083059]';
+            const selectBorder = `border-white/35 text-white ${catTheme.control}`;
 
             if (status === 'SPONSOR') {
-              cardBorder = 'border-[#1783C1]/70 hover:border-[#6FB6E4] bg-[#0A3C6E] text-white';
-              headerSurface = 'bg-black/20 border-b border-white/15';
               badgeBg = 'bg-[#1783C1] text-white ring-1 ring-white/25';
-              selectBorder = 'border-white/35 text-white bg-[#083059]';
             } else if (status === 'CASH') {
-              cardBorder = 'border-amber-300/75 hover:border-amber-200 bg-[#0A3C6E] text-white';
-              headerSurface = 'bg-black/20 border-b border-white/15';
               badgeBg = 'bg-amber-600 text-white ring-1 ring-white/25';
-              selectBorder = 'border-white/35 text-white bg-[#083059]';
             } else if (status === 'TRUST') {
-              cardBorder = 'border-emerald-300/75 hover:border-emerald-200 bg-[#0A3C6E] text-white';
-              headerSurface = 'bg-black/20 border-b border-white/15';
               badgeBg = 'bg-emerald-600 text-white ring-1 ring-white/25';
-              selectBorder = 'border-white/35 text-white bg-[#083059]';
             }
 
             const savedPhone = track.contactNumber || p.contact_number;
@@ -2263,7 +2388,10 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                               handlePrizeAmountChange(p.prize_no, (e.target as HTMLInputElement).value, 'CASH');
                             }
                           }}
-                          className="w-full min-h-[38px] sm:min-h-[30px] text-xs font-black px-2.5 py-1 bg-[#083059] border-[1.5px] border-white/35 rounded-lg text-white placeholder:text-white/60 tabular-nums focus:outline-none focus:border-white focus:ring-2 focus:ring-white/25"
+                          className={cn(
+                            "w-full min-h-[38px] sm:min-h-[30px] text-xs font-black px-2.5 py-1 border-[1.5px] border-white/35 rounded-lg text-white placeholder:text-white/60 tabular-nums focus:outline-none focus:border-white focus:ring-2 focus:ring-white/25",
+                            catTheme.control
+                          )}
                         />
                       </div>
                     </div>
@@ -2291,7 +2419,10 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                               handlePrizeAmountChange(p.prize_no, (e.target as HTMLInputElement).value, 'TRUST');
                             }
                           }}
-                          className="w-full min-h-[38px] sm:min-h-[30px] text-xs font-black px-2.5 py-1 bg-[#083059] border-[1.5px] border-white/35 rounded-lg text-white placeholder:text-white/60 tabular-nums focus:outline-none focus:border-white focus:ring-2 focus:ring-white/25"
+                          className={cn(
+                            "w-full min-h-[38px] sm:min-h-[30px] text-xs font-black px-2.5 py-1 border-[1.5px] border-white/35 rounded-lg text-white placeholder:text-white/60 tabular-nums focus:outline-none focus:border-white focus:ring-2 focus:ring-white/25",
+                            catTheme.control
+                          )}
                         />
                       </div>
                     </div>
@@ -2460,6 +2591,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
             <div className="flex-1 overflow-y-auto space-y-2 pr-1">
               {(Object.entries(categoryStatsMap) as [string, { total: number; collected: number }][]).map(([cat, data], idx) => {
                 const pct = data.total > 0 ? Math.round((data.collected / data.total) * 100) : 0;
+                const catTheme = getPrizeCategoryTheme(cat);
                 return (
                   <div 
                     key={idx}
@@ -2469,9 +2601,12 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                     }}
                     className="flex items-center justify-between bg-slate-50 hover:bg-emerald-50/60 p-3 rounded-xl border border-slate-200 cursor-pointer transition-all"
                   >
-                    <div className="min-w-0 pr-2">
-                      <p className="font-bold text-slate-800 text-xs truncate uppercase">{cat}</p>
-                      <p className="text-[10px] text-slate-400 font-semibold">{pct}% collected</p>
+                    <div className="flex items-center gap-2.5 min-w-0 pr-2">
+                      <span className={cn("w-4 h-4 rounded-md shrink-0 border border-black/15 shadow-2xs", catTheme.swatch)} />
+                      <div className="min-w-0">
+                        <p className="font-bold text-slate-800 text-xs truncate uppercase">{cat}</p>
+                        <p className="text-[10px] text-slate-400 font-semibold">{pct}% collected</p>
+                      </div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <span className="text-xs font-black text-slate-900">
