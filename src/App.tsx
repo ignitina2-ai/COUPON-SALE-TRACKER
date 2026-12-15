@@ -2394,7 +2394,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 font-sans text-slate-900">
+    <div className="min-h-screen bg-[#C9C5B1] font-sans text-slate-900">
       <Sidebar 
         activeTab={activeTab} 
         setActiveTab={setActiveTab} 
@@ -2459,7 +2459,7 @@ export default function App() {
         </div>
 
         {/* Desktop Header (Logo/Title) */}
-        <div className="hidden md:flex items-center justify-between px-8 py-6 bg-white/50 backdrop-blur-sm border-b border-slate-100 sticky top-0 z-30 font-sans">
+        <div className="hidden md:flex items-center justify-between px-8 py-6 bg-white/70 backdrop-blur-md border-b border-slate-900/10 sticky top-0 z-30 font-sans">
           <button 
             onClick={handleGoHomeOverview}
             className="flex items-center gap-4 hover:opacity-90 active:scale-95 transition-all duration-150 text-left bg-transparent border-0 cursor-pointer p-2 -m-2 rounded-2xl hover:bg-slate-50/80 active:bg-slate-100 select-none"

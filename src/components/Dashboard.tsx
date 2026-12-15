@@ -410,7 +410,7 @@ const Dashboard: React.FC<DashboardProps> = ({
     }
   };
 
-  const StatCard = ({ title, value, icon: Icon, color, subValue, subLabel, subSuffix = '', className, isCurrency = true, subIsCurrency = true, cardBg, hideIcon = false, fullAmountMobile = false, onClick }: any) => {
+  const StatCard = ({ title, value, icon: Icon, color, subValue, subLabel, subSuffix = '', className, isCurrency = true, subIsCurrency = true, cardBg, hideIcon = false, hideIconOnMobile = false, fullAmountMobile = false, onClick }: any) => {
     const isCustomBg = Boolean(cardBg);
     const tone = getCardTone(color);
     return (
@@ -418,7 +418,11 @@ const Dashboard: React.FC<DashboardProps> = ({
         onClick={onClick}
         className={cn(
           "rounded-2xl flex flex-col items-center justify-center text-center transition-all tap-card select-none",
-          hideIcon ? "px-2 py-2.5 sm:p-3.5" : "p-2.5 sm:p-3.5 gap-1.5 sm:gap-2",
+          hideIcon
+            ? "px-2 py-2.5 sm:p-3.5"
+            : hideIconOnMobile
+              ? "px-2 py-2.5 sm:p-3.5 sm:gap-2"
+              : "p-2.5 sm:p-3.5 gap-1.5 sm:gap-2",
           isCustomBg
             ? cardBg
             : "bg-white border border-slate-100/90 shadow-[0_6px_20px_-6px_rgba(15,23,42,0.08),0_2px_6px_-2px_rgba(15,23,42,0.04)] hover:shadow-[0_12px_26px_-8px_rgba(15,23,42,0.12)]",
@@ -428,7 +432,8 @@ const Dashboard: React.FC<DashboardProps> = ({
       >
         {!hideIcon && Icon && (
           <div className={cn(
-            "w-7 h-7 sm:w-9 sm:h-9 rounded-full flex items-center justify-center shrink-0",
+            "w-7 h-7 sm:w-9 sm:h-9 rounded-full items-center justify-center shrink-0",
+            hideIconOnMobile ? "hidden sm:flex" : "flex",
             isCustomBg ? color : tone.iconWrap
           )}>
             <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
@@ -605,12 +610,14 @@ const Dashboard: React.FC<DashboardProps> = ({
             value={totalSales} 
             icon={IndianRupee} 
             color="bg-blue-600" 
+            hideIconOnMobile={true}
           />
           <StatCard 
             title="No of Coupons" 
             value={totalCoupons} 
             icon={Ticket} 
             color="bg-amber-500" 
+            hideIconOnMobile={true}
             isCurrency={false}
             subLabel="Books"
             subValue={totalBooks > 0 ? totalBooks : undefined}
@@ -622,24 +629,28 @@ const Dashboard: React.FC<DashboardProps> = ({
             value={totalCredit} 
             icon={CreditCard} 
             color="bg-red-600" 
+            hideIconOnMobile={true}
           />
           <StatCard 
             title="Total Cash sales" 
             value={totalCashSale} 
             icon={Wallet} 
             color="bg-green-600" 
+            hideIconOnMobile={true}
           />
           <StatCard 
             title="All UPI Receipts" 
             value={totalUPI} 
             icon={QrCode} 
             color="bg-indigo-600" 
+            hideIconOnMobile={true}
           />
           <StatCard 
             title="Tre Handover" 
             value={totalHandover} 
             icon={Users} 
             color="bg-teal-600" 
+            hideIconOnMobile={true}
           />
         </div>
 
@@ -677,6 +688,7 @@ const Dashboard: React.FC<DashboardProps> = ({
                         value={amount} 
                         icon={IconComponent} 
                         color={cardColor} 
+                        hideIconOnMobile={true}
                       />
                     </div>
                   );
@@ -756,7 +768,7 @@ const Dashboard: React.FC<DashboardProps> = ({
       </div>
 
       {/* Add New Sale / Edit Sale Section */}
-      <div id="dashboard-add-sale-form-container" className="scroll-mt-6 border-y border-slate-100 py-6 md:py-8">
+      <div id="dashboard-add-sale-form-container" className="scroll-mt-6 border-y border-slate-900/10 py-6 md:py-8">
         <div className="max-w-2xl mx-auto">
           <TransactionForm 
             onAddTransaction={onAddTransaction}
@@ -776,7 +788,7 @@ const Dashboard: React.FC<DashboardProps> = ({
       </div>
 
       {/* Transaction History Section */}
-      <div id="transaction-history-section" className="scroll-mt-6 border-t border-slate-100 pt-6">
+      <div id="transaction-history-section" className="scroll-mt-6 border-t border-slate-900/10 pt-6">
         <TransactionList 
           transactions={transactions} 
           onDelete={onDeleteTransaction}
