@@ -681,28 +681,34 @@ export default function App() {
       // 5. Whitelisted Users Listener
       const currentUserEmail = auth.currentUser?.email?.toLowerCase().trim() || '';
       if (isAdmin) {
+        let isInitialAllowedUsers = true;
         const unsubAllowedUsers = onSnapshot(collection(db, 'allowedUsers'), (snap) => {
-          if (!snap.empty) {
-            const list = snap.docs.map(userDoc => ({
-              email: userDoc.id,
-              ...userDoc.data()
-            } as AllowedUser));
-            setAllowedUsers(list);
-            try {
-              localStorage.setItem(ALLOWED_USERS_KEY, JSON.stringify(list));
-            } catch (e) {}
-          } else {
-            // Push any locally cached allowed users to Cloud Firestore so newly invited helpers can log in on all devices
-            setAllowedUsers(prev => {
-              if (prev.length > 0) {
-                prev.forEach(u => {
-                  const uid = u.email.toLowerCase().trim();
-                  setDoc(doc(db, 'allowedUsers', uid), cleanUndefined(u), { merge: true }).catch(console.warn);
-                });
-              }
-              return prev;
-            });
+          const list = snap.docs.map(userDoc => ({
+            email: userDoc.id,
+            ...userDoc.data()
+          } as AllowedUser));
+
+          if (isInitialAllowedUsers) {
+            isInitialAllowedUsers = false;
+            if (list.length === 0) {
+              setAllowedUsers(prev => {
+                if (prev.length > 0) {
+                  prev.forEach(u => {
+                    const uid = u.email.toLowerCase().trim();
+                    setDoc(doc(db, 'allowedUsers', uid), cleanUndefined(u), { merge: true }).catch(console.warn);
+                  });
+                }
+                return prev;
+              });
+              clearErrorOnSuccess();
+              return;
+            }
           }
+
+          setAllowedUsers(list);
+          try {
+            localStorage.setItem(ALLOWED_USERS_KEY, JSON.stringify(list));
+          } catch (e) {}
           clearErrorOnSuccess();
         }, (err) => {
           handleSyncError("Allowed Users", err);
@@ -825,13 +831,55 @@ export default function App() {
           const currentEmail = auth.currentUser?.email || '';
 
           if (data?.tracking && typeof data.tracking === 'object') {
-            setPrizeTrackingState(data.tracking as PrizeTrackingMap);
+            let mergedTracking = { ...(data.tracking as PrizeTrackingMap) };
+            try {
+              const rawContacts = localStorage.getItem('stCasimirLuckyDraw2026_sponsorContacts');
+              const localContacts: Record<string, string> = rawContacts ? JSON.parse(rawContacts) : {};
+              Object.keys(localContacts).forEach((prizeNo) => {
+                const cloudEntry = mergedTracking[prizeNo];
+                const localPhone = localContacts[prizeNo];
+                if (typeof localPhone === 'string' && localPhone.trim() !== '' && (!cloudEntry || cloudEntry.contactNumber === undefined)) {
+                  mergedTracking[prizeNo] = {
+                    status: cloudEntry?.status || 'PENDING',
+                    amount: Number(cloudEntry?.amount) || 0,
+                    ...cloudEntry,
+                    contactNumber: localPhone,
+                  };
+                }
+              });
+            } catch (e) {}
+
+            setPrizeTrackingState(mergedTracking);
             if (currentTimestamp) {
               setPrizeStateLastUpdated(currentTimestamp);
             }
             try {
-              localStorage.setItem('stCasimirLuckyDraw2026_tracking', JSON.stringify(data.tracking));
+              localStorage.setItem('stCasimirLuckyDraw2026_tracking', JSON.stringify(mergedTracking));
+              const colMap: Record<string, boolean> = {};
+              Object.keys(mergedTracking).forEach(k => {
+                const s = mergedTracking[k]?.status;
+                colMap[k] = (s === 'SPONSOR' || s === 'TRUST' || s === 'CASH');
+              });
+              localStorage.setItem('stCasimirLuckyDraw2026_collected', JSON.stringify(colMap));
+              localStorage.setItem('luckyDrawCollectedPrizesV11', JSON.stringify(colMap));
             } catch (e) {}
+          }
+
+          if (Array.isArray(data?.receivedAmounts)) {
+            try {
+              localStorage.setItem('stCasimirLuckyDraw2026_receivedAmounts', JSON.stringify(data.receivedAmounts));
+            } catch (e) {}
+          }
+          if (typeof data?.tickerSpeed === 'number' && data.tickerSpeed >= 5 && data.tickerSpeed <= 90) {
+            try {
+              localStorage.setItem('stCasimirLuckyDraw2026_tickerSpeed', data.tickerSpeed.toString());
+            } catch (e) {}
+          }
+          if (typeof data?.lastSheetSyncTime === 'string') {
+            try { localStorage.setItem('prize_last_sheet_sync_time', data.lastSheetSyncTime); } catch (e) {}
+          }
+          if (typeof data?.sheetLink === 'string') {
+            try { localStorage.setItem('cached_prize_sheet_link', data.sheetLink); } catch (e) {}
           }
 
           // Only trigger notification for remote updates (not our own local pending writes)
@@ -877,8 +925,18 @@ export default function App() {
 
         if (isInitialChecklist) {
           isInitialChecklist = false;
+          setAppData((prev) => {
+            if (list.length === 0 && (prev.checklistItems || []).length > 0 && isAdmin) {
+              (prev.checklistItems || []).forEach((ci) => {
+                setDoc(doc(db, 'checklistItems', ci.id), cleanUndefined(ci), { merge: true }).catch(console.warn);
+              });
+              return prev;
+            }
+            return { ...prev, checklistItems: list };
+          });
+        } else {
+          setAppData((prev) => ({ ...prev, checklistItems: list }));
         }
-        setAppData((prev) => ({ ...prev, checklistItems: list }));
         clearErrorOnSuccess();
       }, (err) => {
         handleSyncError("Checklist", err);
@@ -1102,72 +1160,155 @@ export default function App() {
     }
   };
 
+  const commitBatchOps = async (ops: Array<(batch: ReturnType<typeof writeBatch>) => void>) => {
+    const CHUNK_SIZE = 450;
+    for (let i = 0; i < ops.length; i += CHUNK_SIZE) {
+      const batch = writeBatch(db);
+      const chunk = ops.slice(i, i + CHUNK_SIZE);
+      chunk.forEach(applyOp => applyOp(batch));
+      await batch.commit();
+    }
+  };
+
   const handleForceSyncLocalToCloud = async (): Promise<boolean> => {
-    // Multi-collection cloud database synchronization with 4.5s timeout guarantee (NEVER hangs)
+    // Full multi-collection bidirectional cloud synchronization with timeout guard
     try {
-      const timeoutPromise = new Promise<void>(resolve => setTimeout(resolve, 4500));
+      const timeoutPromise = new Promise<void>(resolve => setTimeout(resolve, 7500));
+      const latestAppData = appDataRef.current;
 
-      // 1. Push settings/global to Firestore
-      const globalDocRef = doc(db, 'settings', 'global');
-      const pushSettings = setDoc(globalDocRef, cleanUndefined({
-        logo: appData.logo || '',
-        logoMobile: appData.logoMobile || '',
-        logoDesktop: appData.logoDesktop || '',
-        notificationsEnabled: appData.notificationsEnabled,
-        creditSettings: appData.creditSettings || DEFAULT_CREDIT_SETTINGS,
-        customPaymentLabels: appData.customPaymentLabels || DEFAULT_PAYMENT_LABELS,
-        paymentMethodsList: appData.paymentMethodsList || []
-      }), { merge: true }).catch(console.warn);
+      // 1. Push settings/global, settings/driveSyncConfig, and all local collection docs in chunked batches
+      const pushOps: Array<(batch: ReturnType<typeof writeBatch>) => void> = [];
 
-      // 2. Push any local transactions to Firestore so no sales are lost
-      const pushTransactions = (async () => {
-        if (appData.transactions && appData.transactions.length > 0) {
-          const batch = writeBatch(db);
-          appData.transactions.slice(0, 450).forEach(tx => {
-            batch.set(doc(db, 'transactions', tx.id), cleanUndefined(tx), { merge: true });
+      pushOps.push((batch) =>
+        batch.set(doc(db, 'settings', 'global'), cleanUndefined({
+          logo: latestAppData.logo || '',
+          logoMobile: latestAppData.logoMobile || '',
+          logoDesktop: latestAppData.logoDesktop || '',
+          notificationsEnabled: latestAppData.notificationsEnabled,
+          creditSettings: latestAppData.creditSettings || DEFAULT_CREDIT_SETTINGS,
+          customPaymentLabels: latestAppData.customPaymentLabels || DEFAULT_PAYMENT_LABELS,
+          paymentMethodsList: latestAppData.paymentMethodsList || []
+        }), { merge: true })
+      );
+
+      pushOps.push((batch) =>
+        batch.set(doc(db, 'settings', 'driveSyncConfig'), cleanUndefined({
+          webhookUrl: (driveSyncConfig.webhookUrl || DEFAULT_WEBHOOK_URL).trim(),
+          autoSyncEnabled: isDriveAutoSyncEnabled,
+          ...(driveSyncConfig.sheetId ? { sheetId: driveSyncConfig.sheetId } : {}),
+          ...(driveSyncConfig.sheetLink ? { sheetLink: driveSyncConfig.sheetLink } : {}),
+        }), { merge: true })
+      );
+
+      (latestAppData.transactions || []).forEach(tx => {
+        pushOps.push((batch) => batch.set(doc(db, 'transactions', tx.id), cleanUndefined(tx), { merge: true }));
+      });
+      (latestAppData.sponsors || []).forEach(sp => {
+        pushOps.push((batch) => batch.set(doc(db, 'sponsors', sp.id), cleanUndefined(sp), { merge: true }));
+      });
+      (latestAppData.incomeExpenses || []).forEach(ie => {
+        pushOps.push((batch) => batch.set(doc(db, 'incomeExpenses', ie.id), cleanUndefined(ie), { merge: true }));
+      });
+      (latestAppData.secretaryHandovers || []).forEach(sh => {
+        pushOps.push((batch) => batch.set(doc(db, 'secretaryHandovers', sh.id), cleanUndefined(sh), { merge: true }));
+      });
+      (latestAppData.checklistItems || []).forEach(ci => {
+        pushOps.push((batch) => batch.set(doc(db, 'checklistItems', ci.id), cleanUndefined(ci), { merge: true }));
+      });
+      if (isPrimaryAdmin) {
+        allowedUsers.forEach(u => {
+          const emailId = u.email.toLowerCase().trim();
+          if (emailId) {
+            pushOps.push((batch) => batch.set(doc(db, 'allowedUsers', emailId), cleanUndefined({ ...u, email: emailId }), { merge: true }));
+          }
+        });
+      }
+
+      const pushBatchPromise = commitBatchOps(pushOps).catch(console.warn);
+
+      // Push unsynced local prize contacts / ticker speed if present locally
+      const pushPrizeContacts = (async () => {
+        try {
+          const rawContacts = localStorage.getItem('stCasimirLuckyDraw2026_sponsorContacts');
+          const rawSpeed = localStorage.getItem('stCasimirLuckyDraw2026_tickerSpeed');
+          const localContacts: Record<string, string> = rawContacts ? JSON.parse(rawContacts) : {};
+          const contactTracking: Record<string, { contactNumber: string }> = {};
+          Object.entries(localContacts).forEach(([k, v]) => {
+            if (typeof v === 'string' && v.trim() !== '') {
+              contactTracking[k] = { contactNumber: v };
+            }
           });
-          await batch.commit().catch(console.warn);
+          const speedNum = rawSpeed ? Number(rawSpeed) : undefined;
+          const payload: Record<string, any> = {};
+          if (Object.keys(contactTracking).length > 0) {
+            payload.tracking = contactTracking;
+          }
+          if (speedNum && !isNaN(speedNum) && speedNum >= 5 && speedNum <= 90) {
+            payload.tickerSpeed = speedNum;
+          }
+          if (Object.keys(payload).length > 0) {
+            payload.lastUpdated = new Date().toISOString();
+            payload.updatedBy = auth.currentUser?.email || 'admin@stcasimir.com';
+            await setDoc(doc(db, 'prizeCollection', 'state'), payload, { merge: true });
+          }
+        } catch (e) {
+          console.warn('Prize local push notice:', e);
         }
       })();
 
-      // 3. Trigger Google Sheet full sync via Webhook
+      // 2. Trigger Google Sheet full sync via Webhook
       const webhookUrl = (driveSyncConfig.webhookUrl || DEFAULT_WEBHOOK_URL).trim();
       const pushSheet = (async () => {
-        if (webhookUrl && appData.transactions && appData.transactions.length > 0) {
+        if (webhookUrl && latestAppData.transactions && latestAppData.transactions.length > 0) {
           await syncViaWebhook(webhookUrl, {
             action: 'syncAll',
-            transactions: appData.transactions,
-            fullBackup: appData,
+            transactions: latestAppData.transactions,
+            fullBackup: latestAppData,
             syncBackup: true,
           }).catch(console.warn);
         }
       })();
 
       await Promise.race([
-        Promise.all([pushSettings, pushTransactions, pushSheet]),
+        Promise.all([pushBatchPromise, pushPrizeContacts, pushSheet]),
         timeoutPromise
       ]);
 
-      // 4. Refresh latest snapshots from Firestore server
+      // 3. Refresh latest snapshots across ALL Firestore collections & config docs
       const fetchPromise = Promise.all([
         getDocs(collection(db, 'transactions')).catch(() => null),
         getDocs(collection(db, 'sponsors')).catch(() => null),
         getDocs(collection(db, 'incomeExpenses')).catch(() => null),
         getDocs(collection(db, 'secretaryHandovers')).catch(() => null),
-        getDoc(doc(db, 'prizeCollection', 'state')).catch(() => null)
+        getDocs(collection(db, 'checklistItems')).catch(() => null),
+        getDoc(doc(db, 'settings', 'global')).catch(() => null),
+        getDoc(doc(db, 'settings', 'driveSyncConfig')).catch(() => null),
+        getDoc(doc(db, 'prizeCollection', 'state')).catch(() => null),
+        isPrimaryAdmin ? getDocs(collection(db, 'allowedUsers')).catch(() => null) : Promise.resolve(null),
       ]);
 
-      const [txSnap, spSnap, ieSnap, shSnap, prizeSnap] = await Promise.race([
+      const [
+        txSnap,
+        spSnap,
+        ieSnap,
+        shSnap,
+        ciSnap,
+        globalSnap,
+        driveSnap,
+        prizeSnap,
+        allowedSnap
+      ] = await Promise.race([
         fetchPromise,
-        timeoutPromise.then(() => [null, null, null, null, null])
+        timeoutPromise.then(() => [null, null, null, null, null, null, null, null, null])
       ]);
 
-      // 5. Update appData with fresh server records if retrieved
+      // 4. Update appData with fresh server records if retrieved
       setAppData(prev => {
         let transactions = prev.transactions;
         let sponsors = prev.sponsors;
         let incomeExpenses = prev.incomeExpenses;
         let secretaryHandovers = prev.secretaryHandovers;
+        let checklistItems = prev.checklistItems || [];
 
         if (txSnap) {
           transactions = txSnap.docs.map(d => ({ ...d.data(), id: d.id } as any));
@@ -1181,17 +1322,49 @@ export default function App() {
         if (shSnap) {
           secretaryHandovers = shSnap.docs.map(d => ({ ...d.data(), id: d.id } as any));
         }
+        if (ciSnap) {
+          checklistItems = ciSnap.docs.map(d => ({ ...d.data(), id: d.id } as any));
+        }
 
-        return {
+        const gd = globalSnap && globalSnap.exists() ? globalSnap.data() : null;
+        const nextData: AppData = {
           ...prev,
           transactions,
           sponsors,
           incomeExpenses,
-          secretaryHandovers
+          secretaryHandovers,
+          checklistItems,
+          ...(gd ? {
+            logo: gd.logo || '',
+            logoMobile: gd.logoMobile || '',
+            logoDesktop: gd.logoDesktop || '',
+            notificationsEnabled: !!gd.notificationsEnabled,
+            creditSettings: gd.creditSettings || DEFAULT_CREDIT_SETTINGS,
+            customPaymentLabels: gd.customPaymentLabels || DEFAULT_PAYMENT_LABELS,
+            paymentMethodsList: gd.paymentMethodsList || prev.paymentMethodsList,
+          } : {}),
         };
+        appDataRef.current = nextData;
+        return nextData;
       });
 
-      // 6. Update prize collection in localStorage if cloud has data
+      if (driveSnap && driveSnap.exists()) {
+        const d = driveSnap.data() as DriveSyncConfig;
+        setDriveSyncConfig(prev => ({ ...prev, ...d }));
+        if (d.autoSyncEnabled !== undefined) {
+          setIsDriveAutoSyncEnabled(d.autoSyncEnabled);
+        }
+      }
+
+      if (allowedSnap && isPrimaryAdmin) {
+        const list = allowedSnap.docs.map(d => ({ email: d.id, ...d.data() } as AllowedUser));
+        setAllowedUsers(list);
+        try {
+          localStorage.setItem(ALLOWED_USERS_KEY, JSON.stringify(list));
+        } catch (e) {}
+      }
+
+      // 5. Update prize collection in localStorage if cloud has data
       if (prizeSnap && prizeSnap.exists()) {
         const pData = prizeSnap.data();
         if (pData?.tracking && Object.keys(pData.tracking).length > 0) {
@@ -1213,6 +1386,11 @@ export default function App() {
         if (Array.isArray(pData?.receivedAmounts)) {
           try {
             localStorage.setItem('stCasimirLuckyDraw2026_receivedAmounts', JSON.stringify(pData.receivedAmounts));
+          } catch (e) {}
+        }
+        if (typeof pData?.tickerSpeed === 'number' && pData.tickerSpeed >= 5 && pData.tickerSpeed <= 90) {
+          try {
+            localStorage.setItem('stCasimirLuckyDraw2026_tickerSpeed', pData.tickerSpeed.toString());
           } catch (e) {}
         }
       }
@@ -1396,15 +1574,22 @@ export default function App() {
       }
     }
 
-    // 1. Instant Optimistic UI Update (0ms delay)
-    let updatedTx: Transaction | null = null;
+    // 1. Instant Optimistic UI Update (0ms delay) without stale closure
+    const updatedTx: Transaction | null = currentExisting ? { ...currentExisting, ...updates } : null;
+    const updatedList = updatedTx
+      ? appDataRef.current.transactions.map(t => t.id === id ? updatedTx : t)
+      : appDataRef.current.transactions;
+
+    if (updatedTx) {
+      appDataRef.current = { ...appDataRef.current, transactions: updatedList };
+    }
     setAppData(prev => {
       const existing = prev.transactions.find(t => t.id === id);
       if (!existing) return prev;
-      updatedTx = { ...existing, ...updates };
+      const merged = { ...existing, ...updates };
       return {
         ...prev,
-        transactions: prev.transactions.map(t => t.id === id ? updatedTx! : t)
+        transactions: prev.transactions.map(t => t.id === id ? merged : t)
       };
     });
 
@@ -1418,8 +1603,7 @@ export default function App() {
 
     // 3. Background Google Drive & Sheet sync
     if (updatedTx) {
-      const updatedList = appData.transactions.map(t => t.id === id ? updatedTx! : t);
-      syncTransactionToDriveAndSheet('update', updatedTx, { ...appData, transactions: updatedList });
+      syncTransactionToDriveAndSheet('update', updatedTx, { ...appDataRef.current, transactions: updatedList });
     }
   };
 
@@ -1431,7 +1615,8 @@ export default function App() {
     if (!ids || ids.length === 0) return;
 
     // 1. Instant Optimistic UI Update
-    const remainingTx = appData.transactions.filter(t => !ids.includes(t.id));
+    const remainingTx = appDataRef.current.transactions.filter(t => !ids.includes(t.id));
+    appDataRef.current = { ...appDataRef.current, transactions: remainingTx };
     setAppData(prev => ({
       ...prev,
       transactions: prev.transactions.filter(t => !ids.includes(t.id))
@@ -1449,20 +1634,18 @@ export default function App() {
       console.warn("Could not update localStorage on delete:", e);
     }
 
-    // 2. Direct Cloud Firestore delete
-    for (const id of ids) {
-      try {
-        await commitFirestoreWrite(
-          deleteDoc(doc(db, 'transactions', id)),
-          `transactions/${id}`
-        );
-      } catch (err: any) {
-        handleFirestoreError(err, OperationType.DELETE, `transactions/${id}`);
-      }
+    // 2. Direct Cloud Firestore delete (chunked batch for multi-delete atomicity & speed)
+    try {
+      const deleteOps = ids.map(id => (batch: ReturnType<typeof writeBatch>) => {
+        batch.delete(doc(db, 'transactions', id));
+      });
+      await commitBatchOps(deleteOps);
+    } catch (err: any) {
+      handleFirestoreError(err, OperationType.DELETE, `transactions/${ids.join(',')}`);
     }
 
     // 3. Background Google Drive & Sheet sync
-    syncTransactionToDriveAndSheet('delete', { id: ids[0] } as any, { ...appData, transactions: remainingTx });
+    syncTransactionToDriveAndSheet('delete', { id: ids[0] } as any, { ...appDataRef.current, transactions: remainingTx });
   };
 
   const toggleTreasurer = async (id: string) => {
@@ -1470,7 +1653,7 @@ export default function App() {
       setFirestoreError("നിങ്ങൾക്ക് ട്രഷറർ ഫീൽഡ് മാറ്റാൻ അനുവാദമില്ല! (You do not have permission to edit transactions.)");
       return;
     }
-    const tx = appData.transactions.find(t => t.id === id);
+    const tx = appDataRef.current.transactions.find(t => t.id === id);
     if (!tx) return;
 
     const paidToTreasurer = !tx.paidToTreasurer;
@@ -1483,6 +1666,8 @@ export default function App() {
     };
 
     // 1. Instant Optimistic UI Update
+    const updatedList = appDataRef.current.transactions.map(t => t.id === id ? updatedTx : t);
+    appDataRef.current = { ...appDataRef.current, transactions: updatedList };
     setAppData(prev => ({
       ...prev,
       transactions: prev.transactions.map(t => t.id === id ? updatedTx : t)
@@ -1500,8 +1685,7 @@ export default function App() {
     });
 
     // 3. Background Google Drive & Sheet sync
-    const updatedList = appData.transactions.map(t => t.id === id ? updatedTx : t);
-    syncTransactionToDriveAndSheet('update', updatedTx, { ...appData, transactions: updatedList });
+    syncTransactionToDriveAndSheet('update', updatedTx, { ...appDataRef.current, transactions: updatedList });
   };
 
   const addSponsor = async (sponsor: Omit<Sponsor, 'id'>) => {
@@ -1836,74 +2020,72 @@ export default function App() {
 
   const restoreData = async (data: AppData) => {
     try {
-      const batch = writeBatch(db);
-      
-      // Upload transactions in bulk batch
-      for (const tx of data.transactions) {
-        batch.set(doc(db, 'transactions', tx.id), cleanUndefined(tx));
+      const ops: Array<(batch: ReturnType<typeof writeBatch>) => void> = [];
+
+      for (const tx of (data.transactions || [])) {
+        ops.push(batch => batch.set(doc(db, 'transactions', tx.id), cleanUndefined(tx)));
       }
-      // Upload sponsors
-      for (const sp of data.sponsors) {
-        batch.set(doc(db, 'sponsors', sp.id), cleanUndefined(sp));
+      for (const sp of (data.sponsors || [])) {
+        ops.push(batch => batch.set(doc(db, 'sponsors', sp.id), cleanUndefined(sp)));
       }
-      // Upload income expenses
       if (Array.isArray(data.incomeExpenses)) {
         for (const ie of data.incomeExpenses) {
-          batch.set(doc(db, 'incomeExpenses', ie.id), cleanUndefined(ie));
+          ops.push(batch => batch.set(doc(db, 'incomeExpenses', ie.id), cleanUndefined(ie)));
         }
       }
-      // Upload handovers
       if (Array.isArray(data.secretaryHandovers)) {
         for (const sh of data.secretaryHandovers) {
-          batch.set(doc(db, 'secretaryHandovers', sh.id), cleanUndefined(sh));
+          ops.push(batch => batch.set(doc(db, 'secretaryHandovers', sh.id), cleanUndefined(sh)));
         }
       }
-      // Upload checklist items
       if (Array.isArray(data.checklistItems)) {
         for (const ci of data.checklistItems) {
-          batch.set(doc(db, 'checklistItems', ci.id), cleanUndefined(ci));
+          ops.push(batch => batch.set(doc(db, 'checklistItems', ci.id), cleanUndefined(ci)));
         }
       }
-      
-      // Upload branding/settings
-      batch.set(doc(db, 'settings', 'global'), {
-        logo: data.logo || '',
-        logoMobile: data.logoMobile || '',
-        logoDesktop: data.logoDesktop || '',
-        notificationsEnabled: !!data.notificationsEnabled,
-        creditSettings: data.creditSettings || DEFAULT_CREDIT_SETTINGS,
-        customPaymentLabels: data.customPaymentLabels || DEFAULT_PAYMENT_LABELS,
-        paymentMethodsList: data.paymentMethodsList || []
-      }, { merge: true });
 
-      await batch.commit();
+      ops.push(batch =>
+        batch.set(doc(db, 'settings', 'global'), {
+          logo: data.logo || '',
+          logoMobile: data.logoMobile || '',
+          logoDesktop: data.logoDesktop || '',
+          notificationsEnabled: !!data.notificationsEnabled,
+          creditSettings: data.creditSettings || DEFAULT_CREDIT_SETTINGS,
+          customPaymentLabels: data.customPaymentLabels || DEFAULT_PAYMENT_LABELS,
+          paymentMethodsList: data.paymentMethodsList || []
+        }, { merge: true })
+      );
+
+      await commitBatchOps(ops);
     } catch (err) {
       console.error("Bulk restoration failed:", err);
-      alert("Failed to sync some imported backup records to Google cloud database.");
+      setFirestoreError("Failed to sync some imported backup records to Firebase cloud database.");
     }
   };
 
   const clearData = async () => {
     try {
-      const batch = writeBatch(db);
-      for (const tx of appData.transactions) {
-        batch.delete(doc(db, 'transactions', tx.id));
+      const ops: Array<(batch: ReturnType<typeof writeBatch>) => void> = [];
+      const current = appDataRef.current;
+      for (const tx of (current.transactions || [])) {
+        ops.push(batch => batch.delete(doc(db, 'transactions', tx.id)));
       }
-      for (const sp of appData.sponsors) {
-        batch.delete(doc(db, 'sponsors', sp.id));
+      for (const sp of (current.sponsors || [])) {
+        ops.push(batch => batch.delete(doc(db, 'sponsors', sp.id)));
       }
-      for (const ie of appData.incomeExpenses) {
-        batch.delete(doc(db, 'incomeExpenses', ie.id));
+      for (const ie of (current.incomeExpenses || [])) {
+        ops.push(batch => batch.delete(doc(db, 'incomeExpenses', ie.id)));
       }
-      for (const sh of appData.secretaryHandovers) {
-        batch.delete(doc(db, 'secretaryHandovers', sh.id));
+      for (const sh of (current.secretaryHandovers || [])) {
+        ops.push(batch => batch.delete(doc(db, 'secretaryHandovers', sh.id)));
       }
-      for (const ci of (appData.checklistItems || [])) {
-        batch.delete(doc(db, 'checklistItems', ci.id));
+      for (const ci of (current.checklistItems || [])) {
+        ops.push(batch => batch.delete(doc(db, 'checklistItems', ci.id)));
       }
-      await batch.commit();
+      await commitBatchOps(ops);
     } catch (e) {
       console.error(e);
+      setFirestoreError("Failed to clear some records from Firebase cloud database.");
     }
   };
 

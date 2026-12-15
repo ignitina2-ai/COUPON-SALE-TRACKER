@@ -37,6 +37,8 @@ import { exportPrizeCollectionPDF } from '@/lib/prizePdfExport';
 import { cn } from '@/lib/utils';
 import { 
   savePrizeStateToFirestore, 
+  savePrizeStateFieldsToFirestore,
+  saveSinglePrizeContactToFirestore,
   subscribeToPrizeState, 
   syncPrizeCollectionToGoogleSheet, 
   syncPrizeCollectionViaWebhook,
@@ -44,7 +46,7 @@ import {
 } from '@/lib/prizeSync';
 import { getCachedAccessToken, setCachedSessionOAuthToken, driveGoogleProvider, auth, db } from '@/lib/firebase';
 import { signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
 import { DEFAULT_WEBHOOK_URL, DriveSyncConfig, GOOGLE_APPS_SCRIPT_CODE } from '@/lib/googleDriveSheets';
 import { sendNotification } from '@/lib/notifications';
 
@@ -53,6 +55,18 @@ const STORAGE_KEY_COLLECTED = 'stCasimirLuckyDraw2026_collected';
 const STORAGE_KEY_RECEIVED = 'stCasimirLuckyDraw2026_receivedAmounts';
 const STORAGE_KEY_SPEED = 'stCasimirLuckyDraw2026_tickerSpeed';
 const STORAGE_KEY_LEGACY = 'luckyDrawCollectedPrizesV11';
+const STORAGE_KEY_CONTACTS = 'stCasimirLuckyDraw2026_sponsorContacts';
+
+function readLocalContactsMap(): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_CONTACTS);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
 
 interface PrizeCollectionSettingsProps {
   setActiveTab?: (tab: string) => void;
@@ -111,6 +125,17 @@ export default function PrizeCollectionSettings({ setActiveTab }: PrizeCollectio
   const [showScriptModal, setShowScriptModal] = useState(false);
   const [copiedScript, setCopiedScript] = useState(false);
 
+  const prizeTrackingRef = React.useRef<PrizeTrackingMap>({});
+  const receivedAmountsRef = React.useRef<ReceivedAmountEntry[]>([]);
+
+  useEffect(() => {
+    prizeTrackingRef.current = prizeTracking;
+  }, [prizeTracking]);
+
+  useEffect(() => {
+    receivedAmountsRef.current = receivedAmounts;
+  }, [receivedAmounts]);
+
   // Load existing data from localStorage without wiping anything
   useEffect(() => {
     try {
@@ -155,19 +180,32 @@ export default function PrizeCollectionSettings({ setActiveTab }: PrizeCollectio
         }
       }
 
-      // Initialize default for any missing prize
+      const localContacts = readLocalContactsMap();
+      // Initialize default for any missing prize and preserve local contacts
       INITIAL_PRIZES_DATA.forEach(p => {
         if (!parsedTracking[p.prize_no]) {
           parsedTracking[p.prize_no] = { status: 'PENDING', amount: 0 };
         }
+        if (
+          parsedTracking[p.prize_no].contactNumber === undefined &&
+          typeof localContacts[p.prize_no] === 'string' &&
+          localContacts[p.prize_no].trim() !== ''
+        ) {
+          parsedTracking[p.prize_no] = {
+            ...parsedTracking[p.prize_no],
+            contactNumber: localContacts[p.prize_no],
+          };
+        }
       });
 
+      prizeTrackingRef.current = parsedTracking;
       setPrizeTracking(parsedTracking);
 
       if (savedReceived) {
         try {
           const rec = JSON.parse(savedReceived);
           if (Array.isArray(rec)) {
+            receivedAmountsRef.current = rec;
             setReceivedAmounts(rec);
           }
         } catch (e) {
@@ -177,7 +215,7 @@ export default function PrizeCollectionSettings({ setActiveTab }: PrizeCollectio
 
       if (savedSpeed) {
         const sp = Number(savedSpeed);
-        if (!isNaN(sp) && sp > 5 && sp < 120) {
+        if (!isNaN(sp) && sp >= 5 && sp <= 90) {
           setTickerSpeed(sp);
         }
       }
@@ -190,7 +228,7 @@ export default function PrizeCollectionSettings({ setActiveTab }: PrizeCollectio
 
   // 1.5 Load Google Sheet configuration & Realtime Firestore sync
   useEffect(() => {
-    getDoc(doc(db, 'settings', 'driveSyncConfig')).then(snap => {
+    const unsubDriveConfig = onSnapshot(doc(db, 'settings', 'driveSyncConfig'), (snap) => {
       if (snap.exists()) {
         const d = snap.data() as DriveSyncConfig;
         if (d.sheetLink) {
@@ -201,15 +239,30 @@ export default function PrizeCollectionSettings({ setActiveTab }: PrizeCollectio
           setWebhookUrl(d.webhookUrl);
         }
       }
-    }).catch(console.warn);
+    }, (err) => {
+      console.warn('Drive config listener notice:', err);
+    });
 
     const unsub = subscribeToPrizeState(
       (cloudData) => {
         if (cloudData.tracking && Object.keys(cloudData.tracking).length > 0) {
+          const localContacts = readLocalContactsMap();
           const updatedMap: PrizeTrackingMap = {};
+          const unsyncedContacts: PrizeTrackingMap = {};
           prizes.forEach(p => {
-            updatedMap[p.prize_no] = cloudData.tracking[p.prize_no] || { status: 'PENDING', amount: 0 };
+            const cloudEntry = cloudData.tracking[p.prize_no];
+            const baseEntry = cloudEntry || { status: 'PENDING' as const, amount: 0 };
+            if (cloudEntry && cloudEntry.contactNumber !== undefined) {
+              updatedMap[p.prize_no] = baseEntry;
+            } else if (typeof localContacts[p.prize_no] === 'string' && localContacts[p.prize_no].trim() !== '') {
+              const merged = { ...baseEntry, contactNumber: localContacts[p.prize_no] };
+              updatedMap[p.prize_no] = merged;
+              unsyncedContacts[p.prize_no] = merged;
+            } else {
+              updatedMap[p.prize_no] = baseEntry;
+            }
           });
+          prizeTrackingRef.current = updatedMap;
           setPrizeTracking(updatedMap);
           emitPrizeTrackingUpdated(updatedMap);
           try {
@@ -221,12 +274,32 @@ export default function PrizeCollectionSettings({ setActiveTab }: PrizeCollectio
             localStorage.setItem(STORAGE_KEY_COLLECTED, JSON.stringify(colMap));
             localStorage.setItem(STORAGE_KEY_LEGACY, JSON.stringify(colMap));
           } catch (e) {}
+          if (auth.currentUser && Object.keys(unsyncedContacts).length > 0) {
+            Object.entries(unsyncedContacts).forEach(([prizeNo, entry]) => {
+              void saveSinglePrizeContactToFirestore(prizeNo, entry, auth.currentUser?.email || undefined);
+            });
+          }
         }
         if (Array.isArray(cloudData.receivedAmounts)) {
+          receivedAmountsRef.current = cloudData.receivedAmounts;
           setReceivedAmounts(cloudData.receivedAmounts);
           try {
             localStorage.setItem(STORAGE_KEY_RECEIVED, JSON.stringify(cloudData.receivedAmounts));
           } catch (e) {}
+        }
+        if (typeof cloudData.tickerSpeed === 'number' && cloudData.tickerSpeed >= 5 && cloudData.tickerSpeed <= 90) {
+          setTickerSpeed(cloudData.tickerSpeed);
+          try {
+            localStorage.setItem(STORAGE_KEY_SPEED, cloudData.tickerSpeed.toString());
+          } catch (e) {}
+        }
+        if (cloudData.lastSheetSyncTime) {
+          setLastSyncedTime(cloudData.lastSheetSyncTime);
+          try { localStorage.setItem('prize_last_sheet_sync_time', cloudData.lastSheetSyncTime); } catch (e) {}
+        }
+        if (cloudData.sheetLink) {
+          setSheetLink(cloudData.sheetLink);
+          try { localStorage.setItem('cached_prize_sheet_link', cloudData.sheetLink); } catch (e) {}
         }
       },
       () => {
@@ -234,21 +307,34 @@ export default function PrizeCollectionSettings({ setActiveTab }: PrizeCollectio
         try {
           const localTracking = localStorage.getItem(STORAGE_KEY_TRACKING);
           const localReceived = localStorage.getItem(STORAGE_KEY_RECEIVED);
+          const localSpeed = localStorage.getItem(STORAGE_KEY_SPEED);
           const parsedT: PrizeTrackingMap = localTracking ? JSON.parse(localTracking) : {};
           const parsedR: ReceivedAmountEntry[] = localReceived ? JSON.parse(localReceived) : [];
-          const hasRealCollections = Object.values(parsedT).some(t => t.status === 'SPONSOR' || t.status === 'TRUST' || t.status === 'CASH');
+          const parsedSpeed = localSpeed ? Number(localSpeed) : undefined;
+          const hasRealCollections = Object.values(parsedT).some(
+            t => t.status === 'SPONSOR' || t.status === 'TRUST' || t.status === 'CASH' || Boolean(t.contactNumber && t.contactNumber.trim() !== '')
+          );
           if (hasRealCollections || parsedR.length > 0) {
-            savePrizeStateToFirestore(parsedT, parsedR, auth.currentUser?.email || undefined);
+            void savePrizeStateToFirestore(
+              parsedT,
+              parsedR,
+              auth.currentUser?.email || undefined,
+              parsedSpeed && !isNaN(parsedSpeed) ? { tickerSpeed: parsedSpeed } : undefined
+            );
           }
         } catch (e) {}
       }
     );
 
-    return () => unsub();
+    return () => {
+      unsubDriveConfig();
+      unsub();
+    };
   }, []);
 
   // Sync tracking to storage and Cloud Firestore
   const saveTrackingState = (updated: PrizeTrackingMap) => {
+    prizeTrackingRef.current = updated;
     setPrizeTracking(updated);
     emitPrizeTrackingUpdated(updated);
     try {
@@ -264,11 +350,12 @@ export default function PrizeCollectionSettings({ setActiveTab }: PrizeCollectio
     }
 
     // Persist to Cloud Firestore
-    savePrizeStateToFirestore(updated, receivedAmounts, auth.currentUser?.email || undefined);
+    void savePrizeStateToFirestore(updated, receivedAmountsRef.current, auth.currentUser?.email || undefined);
   };
 
   // Sync received state to storage and Cloud Firestore
   const saveReceivedState = (updatedReceived: ReceivedAmountEntry[]) => {
+    receivedAmountsRef.current = updatedReceived;
     setReceivedAmounts(updatedReceived);
     try {
       localStorage.setItem(STORAGE_KEY_RECEIVED, JSON.stringify(updatedReceived));
@@ -277,7 +364,7 @@ export default function PrizeCollectionSettings({ setActiveTab }: PrizeCollectio
     }
 
     // Persist to Cloud Firestore
-    savePrizeStateToFirestore(prizeTracking, updatedReceived, auth.currentUser?.email || undefined);
+    void savePrizeStateToFirestore(prizeTrackingRef.current, updatedReceived, auth.currentUser?.email || undefined);
   };
 
   // Google Sheets Synchronization Handler
@@ -327,15 +414,21 @@ export default function PrizeCollectionSettings({ setActiveTab }: PrizeCollectio
       }
 
       // If token is available, write directly to Google Sheets REST API
+      let syncedSheetLink: string | undefined;
       if (token) {
         try {
-          const directRes = await syncPrizeCollectionToGoogleSheet(token, prizes, prizeTracking, receivedAmounts, preferredSheetId);
+          const directRes = await syncPrizeCollectionToGoogleSheet(token, prizes, prizeTrackingRef.current, receivedAmountsRef.current, preferredSheetId);
           if (directRes.success) {
             success = true;
             message = directRes.message;
             if (directRes.webViewLink) {
+              syncedSheetLink = directRes.webViewLink;
               setSheetLink(directRes.webViewLink);
               try { localStorage.setItem('cached_prize_sheet_link', directRes.webViewLink); } catch (e) {}
+              setDoc(doc(db, 'settings', 'driveSyncConfig'), {
+                sheetId: directRes.sheetId,
+                sheetLink: directRes.webViewLink,
+              }, { merge: true }).catch(console.warn);
             }
           }
         } catch (directErr: any) {
@@ -345,7 +438,7 @@ export default function PrizeCollectionSettings({ setActiveTab }: PrizeCollectio
 
       // 4. Also dispatch to Apps Script Webhook
       let currentWebhook = webhookUrl || DEFAULT_WEBHOOK_URL;
-      const webhookRes = await syncPrizeCollectionViaWebhook(currentWebhook, prizes, prizeTracking, receivedAmounts);
+      const webhookRes = await syncPrizeCollectionViaWebhook(currentWebhook, prizes, prizeTrackingRef.current, receivedAmountsRef.current);
       if (webhookRes.success) {
         success = true;
         message = message || webhookRes.message;
@@ -354,6 +447,13 @@ export default function PrizeCollectionSettings({ setActiveTab }: PrizeCollectio
       if (success) {
         setLastSyncedTime(nowKolkata);
         try { localStorage.setItem('prize_last_sheet_sync_time', nowKolkata); } catch (e) {}
+        void savePrizeStateFieldsToFirestore(
+          {
+            lastSheetSyncTime: nowKolkata,
+            ...(syncedSheetLink ? { sheetLink: syncedSheetLink } : {}),
+          },
+          auth.currentUser?.email || undefined
+        );
         setRestoreMessage({
           type: 'success',
           text: 'Google Sheet-ലേക്ക് സമ്മാന ശേഖരണ വിവരങ്ങൾ വിജയകരമായി അപ്‌ഡേറ്റ് ചെയ്തു (Synced to Google Sheet)!'
@@ -375,7 +475,7 @@ export default function PrizeCollectionSettings({ setActiveTab }: PrizeCollectio
     }
   };
 
-  // Save speed
+  // Save speed (local cache + Firebase Firestore sync)
   const handleSpeedChange = (newSpeed: number) => {
     setTickerSpeed(newSpeed);
     try {
@@ -383,6 +483,10 @@ export default function PrizeCollectionSettings({ setActiveTab }: PrizeCollectio
     } catch (e) {
       console.error('Failed saving speed', e);
     }
+    void savePrizeStateFieldsToFirestore(
+      { tickerSpeed: newSpeed },
+      auth.currentUser?.email || undefined
+    );
   };
 
   // Statistics Calculations
@@ -640,27 +744,49 @@ export default function PrizeCollectionSettings({ setActiveTab }: PrizeCollectio
         });
       }
 
-      saveTrackingState(finalTracking);
-
-      // Handle received amounts
+      let finalReceived: ReceivedAmountEntry[] = receivedAmountsRef.current;
       if (Array.isArray(parsed.receivedAmounts)) {
         if (mode === 'merge') {
           // Merge avoiding exact duplicates by name and amount
-          const existingMap = new Set(receivedAmounts.map(r => `${r.name}_${r.amount}`));
+          const existingMap = new Set(receivedAmountsRef.current.map(r => `${r.name}_${r.amount}`));
           const newEntries = parsed.receivedAmounts.filter((r: ReceivedAmountEntry) => !existingMap.has(`${r.name}_${r.amount}`));
-          saveReceivedState([...receivedAmounts, ...newEntries]);
+          finalReceived = [...receivedAmountsRef.current, ...newEntries];
         } else {
-          saveReceivedState(parsed.receivedAmounts);
+          finalReceived = parsed.receivedAmounts;
         }
       }
 
-      // Handle ticker speed
-      if (parsed.tickerSpeed) {
-        const sp = Number(parsed.tickerSpeed);
-        if (!isNaN(sp)) {
-          handleSpeedChange(sp);
+      const importedSpeed = parsed.tickerSpeed ? Number(parsed.tickerSpeed) : undefined;
+      const validSpeed = importedSpeed && !isNaN(importedSpeed) ? importedSpeed : undefined;
+
+      prizeTrackingRef.current = finalTracking;
+      setPrizeTracking(finalTracking);
+      emitPrizeTrackingUpdated(finalTracking);
+      receivedAmountsRef.current = finalReceived;
+      setReceivedAmounts(finalReceived);
+      try {
+        localStorage.setItem(STORAGE_KEY_TRACKING, JSON.stringify(finalTracking));
+        const colMap: Record<string, boolean> = {};
+        (Object.entries(finalTracking) as [string, PrizeTrackingInfo][]).forEach(([key, val]) => {
+          colMap[key] = (val.status === 'SPONSOR' || val.status === 'TRUST' || val.status === 'CASH');
+        });
+        localStorage.setItem(STORAGE_KEY_COLLECTED, JSON.stringify(colMap));
+        localStorage.setItem(STORAGE_KEY_LEGACY, JSON.stringify(colMap));
+        localStorage.setItem(STORAGE_KEY_RECEIVED, JSON.stringify(finalReceived));
+        if (validSpeed !== undefined) {
+          setTickerSpeed(validSpeed);
+          localStorage.setItem(STORAGE_KEY_SPEED, validSpeed.toString());
         }
+      } catch (storageErr) {
+        console.error('Failed persisting restored prize state locally:', storageErr);
       }
+
+      void savePrizeStateToFirestore(
+        finalTracking,
+        finalReceived,
+        auth.currentUser?.email || undefined,
+        validSpeed !== undefined ? { tickerSpeed: validSpeed } : undefined
+      );
 
       setShowRestorePreview(false);
       setRestoreJsonInput('');
@@ -714,7 +840,11 @@ export default function PrizeCollectionSettings({ setActiveTab }: PrizeCollectio
         });
       } catch (err: any) {
         console.error("PDF generation failed", err);
-        alert("Failed to export PDF: " + err.message);
+        setRestoreMessage({
+          type: 'error',
+          text: `Failed to export PDF: ${err?.message || 'Unknown error'}`,
+        });
+        setTimeout(() => setRestoreMessage(null), 4000);
       } finally {
         setIsGeneratingPdf(false);
       }

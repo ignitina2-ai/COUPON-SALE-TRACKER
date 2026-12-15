@@ -21,6 +21,7 @@ export interface PrizeCashIncomeEntry extends IncomeExpense {
   prizeNo: string;
   prizeItem: string;
   sponsorName: string;
+  originalSponsorName: string;
 }
 
 export function emitPrizeTrackingUpdated(tracking: PrizeTrackingMap): void {
@@ -47,11 +48,17 @@ export function getPrizeCashIncomeEntries(
     const amount = Number(track.amount) || 0;
     if (amount <= 0) return;
 
-    const sponsor = (p.display_sponsor || p.origin_sponsor || '').trim();
+    const displaySponsor = (p.display_sponsor || '').trim();
+    const originalSponsor = (p.origin_sponsor || '').trim();
+    const sponsor = displaySponsor || originalSponsor;
+    const sponsorLabel =
+      originalSponsor && displaySponsor && originalSponsor !== displaySponsor
+        ? `${originalSponsor} (${displaySponsor})`
+        : originalSponsor || displaySponsor;
     list.push({
       id: `prize-cash:${p.prize_no}`,
       date: track.updatedAt || defaultDate,
-      description: `${p.prize_no} • ${p.prize_item}${sponsor ? ` (${sponsor})` : ''}`,
+      description: `${p.prize_no} • ${p.prize_item}${sponsorLabel ? ` (${sponsorLabel})` : ''}`,
       amount,
       type: 'INCOME',
       category: PRIZE_INCOME_CATEGORY,
@@ -59,6 +66,7 @@ export function getPrizeCashIncomeEntries(
       prizeNo: p.prize_no,
       prizeItem: p.prize_item,
       sponsorName: sponsor,
+      originalSponsorName: originalSponsor,
     });
   });
 
@@ -145,10 +153,17 @@ function stripUndefined<T>(value: T): T {
   return value;
 }
 
+export interface PrizeStateCloudExtras {
+  tickerSpeed?: number;
+  lastSheetSyncTime?: string;
+  sheetLink?: string;
+}
+
 export async function savePrizeStateToFirestore(
   tracking: PrizeTrackingMap,
   receivedAmounts: ReceivedAmountEntry[],
-  userEmail?: string
+  userEmail?: string,
+  extras?: PrizeStateCloudExtras
 ): Promise<{ success: boolean; pending?: boolean; error?: string }> {
   const path = `prizeCollection/${FIRESTORE_PRIZE_DOC}`;
   try {
@@ -160,12 +175,17 @@ export async function savePrizeStateToFirestore(
     let writeError: any = null;
     let acked = false;
 
-    const writePromise = setDoc(docRef, {
-      tracking: stripUndefined(tracking),
-      receivedAmounts: stripUndefined(receivedAmounts),
+    const payload = stripUndefined({
+      tracking,
+      receivedAmounts,
+      ...(extras?.tickerSpeed !== undefined ? { tickerSpeed: extras.tickerSpeed } : {}),
+      ...(extras?.lastSheetSyncTime !== undefined ? { lastSheetSyncTime: extras.lastSheetSyncTime } : {}),
+      ...(extras?.sheetLink !== undefined ? { sheetLink: extras.sheetLink } : {}),
       lastUpdated: new Date().toISOString(),
       updatedBy: email,
-    }, { merge: true })
+    });
+
+    const writePromise = setDoc(docRef, payload, { merge: true })
       .then(() => waitForPendingWrites(db))
       .then(() => {
         acked = true;
@@ -191,6 +211,59 @@ export async function savePrizeStateToFirestore(
     return { success: true, pending: !acked };
   } catch (err: any) {
     console.error('Firestore prize state sync error:', err);
+    return { success: false, error: err?.message || 'Firestore write failed' };
+  }
+}
+
+/**
+ * Persist partial Prize Collection settings fields (e.g. tickerSpeed, lastSheetSyncTime, sheetLink)
+ * without touching tracking or receivedAmounts.
+ */
+export async function savePrizeStateFieldsToFirestore(
+  fields: PrizeStateCloudExtras,
+  userEmail?: string
+): Promise<{ success: boolean; pending?: boolean; error?: string }> {
+  const path = `prizeCollection/${FIRESTORE_PRIZE_DOC}`;
+  try {
+    if (!auth.currentUser) {
+      return { success: false, error: 'Google sign-in required for Firebase Cloud sync.' };
+    }
+    const docRef = doc(db, 'prizeCollection', FIRESTORE_PRIZE_DOC);
+    const email = userEmail || auth.currentUser?.email || 'admin@stcasimir.com';
+    let writeError: any = null;
+    let acked = false;
+
+    const payload = stripUndefined({
+      ...fields,
+      lastUpdated: new Date().toISOString(),
+      updatedBy: email,
+    });
+
+    const writePromise = setDoc(docRef, payload, { merge: true })
+      .then(() => waitForPendingWrites(db))
+      .then(() => {
+        acked = true;
+      })
+      .catch((err) => {
+        writeError = err;
+        try {
+          handleFirestoreError(err, OperationType.WRITE, path);
+        } catch {
+          // Structured error logged to console by handleFirestoreError
+        }
+      });
+
+    await Promise.race([
+      writePromise,
+      new Promise((resolve) => setTimeout(resolve, 4000))
+    ]);
+
+    if (writeError) {
+      return { success: false, error: writeError?.message || 'Firestore write failed' };
+    }
+    return { success: true, pending: !acked };
+  } catch (err: any) {
+    console.error('Firestore prize fields sync error:', err);
     return { success: false, error: err?.message || 'Firestore write failed' };
   }
 }
@@ -261,6 +334,9 @@ export async function fetchPrizeStateFromFirestore(): Promise<{
   exists: boolean;
   tracking: PrizeTrackingMap;
   receivedAmounts: ReceivedAmountEntry[];
+  tickerSpeed?: number;
+  lastSheetSyncTime?: string;
+  sheetLink?: string;
 }> {
   try {
     const docRef = doc(db, 'prizeCollection', FIRESTORE_PRIZE_DOC);
@@ -270,7 +346,10 @@ export async function fetchPrizeStateFromFirestore(): Promise<{
       return {
         exists: true,
         tracking: data?.tracking || {},
-        receivedAmounts: Array.isArray(data?.receivedAmounts) ? data.receivedAmounts : []
+        receivedAmounts: Array.isArray(data?.receivedAmounts) ? data.receivedAmounts : [],
+        tickerSpeed: typeof data?.tickerSpeed === 'number' ? data.tickerSpeed : undefined,
+        lastSheetSyncTime: typeof data?.lastSheetSyncTime === 'string' ? data.lastSheetSyncTime : undefined,
+        sheetLink: typeof data?.sheetLink === 'string' ? data.sheetLink : undefined,
       };
     }
   } catch (err) {
@@ -283,7 +362,13 @@ export async function fetchPrizeStateFromFirestore(): Promise<{
  * Subscribe to realtime Firestore changes for Prize Collection state.
  */
 export function subscribeToPrizeState(
-  onUpdate: (data: { tracking: PrizeTrackingMap; receivedAmounts: ReceivedAmountEntry[] }) => void,
+  onUpdate: (data: {
+    tracking: PrizeTrackingMap;
+    receivedAmounts: ReceivedAmountEntry[];
+    tickerSpeed?: number;
+    lastSheetSyncTime?: string;
+    sheetLink?: string;
+  }) => void,
   onEmpty?: () => void,
   onError?: (err: any) => void
 ): () => void {
@@ -295,7 +380,10 @@ export function subscribeToPrizeState(
         if (data) {
           onUpdate({
             tracking: data.tracking || {},
-            receivedAmounts: Array.isArray(data.receivedAmounts) ? data.receivedAmounts : []
+            receivedAmounts: Array.isArray(data.receivedAmounts) ? data.receivedAmounts : [],
+            tickerSpeed: typeof data.tickerSpeed === 'number' ? data.tickerSpeed : undefined,
+            lastSheetSyncTime: typeof data.lastSheetSyncTime === 'string' ? data.lastSheetSyncTime : undefined,
+            sheetLink: typeof data.sheetLink === 'string' ? data.sheetLink : undefined,
           });
         }
       } else {

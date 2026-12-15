@@ -79,9 +79,23 @@
       "properties": {
         "id": { "type": "string" },
         "logo": { "type": "string" },
+        "logoMobile": { "type": "string" },
+        "logoDesktop": { "type": "string" },
         "notificationsEnabled": { "type": "boolean" },
         "creditSettings": { "type": "object" },
-        "customPaymentLabels": { "type": "object" }
+        "customPaymentLabels": { "type": "object" },
+        "paymentMethodsList": { "type": "array" },
+        "webhookUrl": { "type": "string" },
+        "autoSyncEnabled": { "type": "boolean" },
+        "sheetId": { "type": "string" },
+        "sheetLink": { "type": "string" },
+        "folderId": { "type": "string" },
+        "folderLink": { "type": "string" },
+        "backupFileId": { "type": "string" },
+        "lastSyncedAt": { "type": "string" },
+        "lastSyncedBy": { "type": "string" },
+        "lastSyncStatus": { "type": "string" },
+        "lastSyncMessage": { "type": "string" }
       },
       "required": ["id"]
     },
@@ -122,11 +136,14 @@
     },
     "PrizeCollectionState": {
       "title": "PrizeCollectionState",
-      "description": "Shared real-time tracking and received donation state for lucky draw prizes",
+      "description": "Shared real-time tracking, ticker speed, sheet sync metadata, and received donation state for lucky draw prizes",
       "type": "object",
       "properties": {
-        "tracking": { "type": "object", "description": "Map of prize numbers to status and trust cost" },
+        "tracking": { "type": "object", "description": "Map of prize numbers to status, contact, and trust/cash amount" },
         "receivedAmounts": { "type": "array", "description": "Cash donations received for prizes" },
+        "tickerSpeed": { "type": "number", "description": "Live category ticker scroll duration in seconds" },
+        "lastSheetSyncTime": { "type": "string", "description": "Latest Google Sheet sync display timestamp" },
+        "sheetLink": { "type": "string", "description": "Direct link to synced Google Spreadsheet" },
         "lastUpdated": { "type": "string", "description": "Timestamp of latest update" },
         "updatedBy": { "type": "string", "description": "User email who made the update" }
       }

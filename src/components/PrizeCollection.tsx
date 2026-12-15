@@ -33,7 +33,9 @@ import {
   Phone,
   PhoneCall,
   Contact,
-  Banknote
+  Banknote,
+  Pause,
+  Play
 } from 'lucide-react';
 import { INITIAL_PRIZES_DATA, PrizeItem, PrizeTrackingInfo, PrizeTrackingMap, ReceivedAmountEntry } from '@/data/prizesData';
 import { exportPrizeCollectionPDF } from '@/lib/prizePdfExport';
@@ -41,6 +43,7 @@ import { cn } from '@/lib/utils';
 import AnimatedNumber from './AnimatedNumber';
 import { 
   savePrizeStateToFirestore, 
+  savePrizeStateFieldsToFirestore,
   saveSinglePrizeContactToFirestore,
   subscribeToPrizeState, 
   fetchPrizeStateFromFirestore,
@@ -51,7 +54,7 @@ import {
 } from '@/lib/prizeSync';
 import { getCachedAccessToken, setCachedSessionOAuthToken, getCachedContactsToken, auth, db, driveGoogleProvider } from '@/lib/firebase';
 import { signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
 import { DEFAULT_WEBHOOK_URL, DriveSyncConfig } from '@/lib/googleDriveSheets';
 import { sendNotification, broadcastBackgroundPush } from '@/lib/notifications';
 import {
@@ -170,6 +173,21 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
   const contactModalPrizeRef = useRef<PrizeItem | null>(null);
   const pendingContactEditsRef = useRef<Record<string, { value: string; ts: number }>>({});
   const phoneInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Prize Income & Received Ledger auto-scroll refs & state
+  const [isLedgerAutoScrollEnabled, setIsLedgerAutoScrollEnabled] = useState<boolean>(() => {
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      return false;
+    }
+    return true;
+  });
+  const [isLedgerOverflowing, setIsLedgerOverflowing] = useState<boolean>(false);
+  const ledgerScrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const ledgerPrimaryListRef = useRef<HTMLDivElement | null>(null);
+  const ledgerPauseUntilRef = useRef<number>(0);
+  const ledgerIsInteractingRef = useRef<boolean>(false);
+  const ledgerScrollPosRef = useRef<number>(0);
+  const ledgerPrimaryHeightRef = useRef<number>(0);
 
   useEffect(() => {
     prizeTrackingRef.current = prizeTracking;
@@ -296,7 +314,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
 
   // 1.5 Load Google Sheet configuration & Realtime Firestore sync
   useEffect(() => {
-    getDoc(doc(db, 'settings', 'driveSyncConfig')).then(snap => {
+    const unsubDriveConfig = onSnapshot(doc(db, 'settings', 'driveSyncConfig'), (snap) => {
       if (snap.exists()) {
         const d = snap.data() as DriveSyncConfig;
         if (d.sheetLink) {
@@ -304,7 +322,9 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
           try { localStorage.setItem('cached_prize_sheet_link', d.sheetLink); } catch (e) {}
         }
       }
-    }).catch(console.warn);
+    }, (err) => {
+      console.warn('Drive config listener notice:', err);
+    });
 
     const unsub = subscribeToPrizeState(
       (cloudData) => {
@@ -313,6 +333,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
           const localContacts = readLocalContactsMap();
           const now = Date.now();
           const updatedMap: PrizeTrackingMap = {};
+          const unsyncedContactsToPush: PrizeTrackingMap = {};
           INITIAL_PRIZES_DATA.forEach(p => {
             const cloudEntry = cloudData.tracking[p.prize_no];
             const baseEntry = cloudEntry || { status: 'PENDING' as const, amount: 0 };
@@ -332,17 +353,19 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
             }
 
             // If cloud has a contactNumber field explicitly (including '' when cleared), keep cloud;
-            // otherwise preserve locally saved backup contactNumber so offline/in-flight saves are never lost.
+            // otherwise preserve locally saved backup contactNumber and push it to Firestore.
             if (cloudEntry && cloudEntry.contactNumber !== undefined) {
               updatedMap[p.prize_no] = baseEntry;
               if (cloudEntry.contactNumber !== localContacts[p.prize_no]) {
                 writeLocalContactBackup(p.prize_no, cloudEntry.contactNumber);
               }
             } else if (typeof localContacts[p.prize_no] === 'string' && localContacts[p.prize_no].trim() !== '') {
-              updatedMap[p.prize_no] = {
+              const mergedEntry = {
                 ...baseEntry,
                 contactNumber: localContacts[p.prize_no],
               };
+              updatedMap[p.prize_no] = mergedEntry;
+              unsyncedContactsToPush[p.prize_no] = mergedEntry;
             } else {
               updatedMap[p.prize_no] = baseEntry;
             }
@@ -359,12 +382,38 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
             });
             localStorage.setItem(STORAGE_KEY_COLLECTED, JSON.stringify(collectedMap));
           } catch (e) {}
+
+          // Push any local-only contact numbers up to Firebase once signed in
+          if (auth.currentUser && Object.keys(unsyncedContactsToPush).length > 0) {
+            Object.entries(unsyncedContactsToPush).forEach(([prizeNo, entry]) => {
+              void saveSinglePrizeContactToFirestore(
+                prizeNo,
+                entry,
+                auth.currentUser?.email || undefined
+              );
+            });
+          }
         }
         if (Array.isArray(cloudData.receivedAmounts)) {
+          receivedAmountsRef.current = cloudData.receivedAmounts;
           setReceivedAmounts(cloudData.receivedAmounts);
           try {
             localStorage.setItem(STORAGE_KEY_RECEIVED, JSON.stringify(cloudData.receivedAmounts));
           } catch (e) {}
+        }
+        if (typeof cloudData.tickerSpeed === 'number' && cloudData.tickerSpeed >= 5 && cloudData.tickerSpeed <= 90) {
+          setTickerSpeed(cloudData.tickerSpeed);
+          try {
+            localStorage.setItem(STORAGE_KEY_SPEED, cloudData.tickerSpeed.toString());
+          } catch (e) {}
+        }
+        if (cloudData.lastSheetSyncTime) {
+          setLastSyncedTime(cloudData.lastSheetSyncTime);
+          try { localStorage.setItem('prize_last_sheet_sync_time', cloudData.lastSheetSyncTime); } catch (e) {}
+        }
+        if (cloudData.sheetLink) {
+          setSheetLink(cloudData.sheetLink);
+          try { localStorage.setItem('cached_prize_sheet_link', cloudData.sheetLink); } catch (e) {}
         }
       },
       // On empty cloud document, seed Firestore ONLY IF local actually has real collections!
@@ -373,13 +422,20 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
         try {
           const localTracking = localStorage.getItem(STORAGE_KEY_TRACKING);
           const localReceived = localStorage.getItem(STORAGE_KEY_RECEIVED);
+          const localSpeed = localStorage.getItem(STORAGE_KEY_SPEED);
           const parsedT: PrizeTrackingMap = localTracking ? JSON.parse(localTracking) : {};
           const parsedR: ReceivedAmountEntry[] = localReceived ? JSON.parse(localReceived) : [];
+          const parsedSpeed = localSpeed ? Number(localSpeed) : undefined;
           const hasRealCollections = Object.values(parsedT).some(
             t => t.status === 'SPONSOR' || t.status === 'TRUST' || t.status === 'CASH' || Boolean(t.contactNumber && t.contactNumber.trim() !== '')
           );
           if (hasRealCollections || parsedR.length > 0) {
-            savePrizeStateToFirestore(parsedT, parsedR, auth.currentUser?.email || undefined);
+            void savePrizeStateToFirestore(
+              parsedT,
+              parsedR,
+              auth.currentUser?.email || undefined,
+              parsedSpeed && !isNaN(parsedSpeed) ? { tickerSpeed: parsedSpeed } : undefined
+            );
           }
         } catch (e) {}
       },
@@ -389,7 +445,10 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
       }
     );
 
-    return () => unsub();
+    return () => {
+      unsubDriveConfig();
+      unsub();
+    };
   }, []);
 
   const [isManualRefreshing, setIsManualRefreshing] = useState(false);
@@ -403,24 +462,40 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
       if (cloudState.exists) {
         const localContacts = readLocalContactsMap();
         const updatedMap: PrizeTrackingMap = {};
+        const unsyncedContactsToPush: PrizeTrackingMap = {};
         INITIAL_PRIZES_DATA.forEach(p => {
           const cloudEntry = cloudState.tracking[p.prize_no];
           const baseEntry = cloudEntry || { status: 'PENDING' as const, amount: 0 };
           if (cloudEntry && cloudEntry.contactNumber !== undefined) {
             updatedMap[p.prize_no] = baseEntry;
           } else if (typeof localContacts[p.prize_no] === 'string' && localContacts[p.prize_no].trim() !== '') {
-            updatedMap[p.prize_no] = {
+            const mergedEntry = {
               ...baseEntry,
               contactNumber: localContacts[p.prize_no],
             };
+            updatedMap[p.prize_no] = mergedEntry;
+            unsyncedContactsToPush[p.prize_no] = mergedEntry;
           } else {
             updatedMap[p.prize_no] = baseEntry;
           }
         });
         prizeTrackingRef.current = updatedMap;
         setPrizeTracking(updatedMap);
+        emitPrizeTrackingUpdated(updatedMap);
         receivedAmountsRef.current = cloudState.receivedAmounts;
         setReceivedAmounts(cloudState.receivedAmounts);
+        if (typeof cloudState.tickerSpeed === 'number' && cloudState.tickerSpeed >= 5 && cloudState.tickerSpeed <= 90) {
+          setTickerSpeed(cloudState.tickerSpeed);
+          try { localStorage.setItem(STORAGE_KEY_SPEED, cloudState.tickerSpeed.toString()); } catch (e) {}
+        }
+        if (cloudState.lastSheetSyncTime) {
+          setLastSyncedTime(cloudState.lastSheetSyncTime);
+          try { localStorage.setItem('prize_last_sheet_sync_time', cloudState.lastSheetSyncTime); } catch (e) {}
+        }
+        if (cloudState.sheetLink) {
+          setSheetLink(cloudState.sheetLink);
+          try { localStorage.setItem('cached_prize_sheet_link', cloudState.sheetLink); } catch (e) {}
+        }
         try {
           localStorage.setItem(STORAGE_KEY_TRACKING, JSON.stringify(updatedMap));
           const colMap: Record<string, boolean> = {};
@@ -431,6 +506,15 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
           localStorage.setItem(STORAGE_KEY_COLLECTED, JSON.stringify(colMap));
           localStorage.setItem(STORAGE_KEY_RECEIVED, JSON.stringify(cloudState.receivedAmounts));
         } catch (e) {}
+        if (auth.currentUser && Object.keys(unsyncedContactsToPush).length > 0) {
+          Object.entries(unsyncedContactsToPush).forEach(([prizeNo, entry]) => {
+            void saveSinglePrizeContactToFirestore(
+              prizeNo,
+              entry,
+              auth.currentUser?.email || undefined
+            );
+          });
+        }
         setCloudSyncStatus('synced');
         setSyncToast({ type: 'success', message: 'Cloud database fresh data loaded successfully!' });
       } else {
@@ -476,6 +560,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
   };
 
   const saveReceivedState = async (updatedReceived: ReceivedAmountEntry[]) => {
+    receivedAmountsRef.current = updatedReceived;
     setReceivedAmounts(updatedReceived);
     try {
       localStorage.setItem(STORAGE_KEY_RECEIVED, JSON.stringify(updatedReceived));
@@ -484,7 +569,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
     }
 
     // Persist to Cloud Firestore with feedback
-    const res = await savePrizeStateToFirestore(prizeTracking, updatedReceived, auth.currentUser?.email || undefined);
+    const res = await savePrizeStateToFirestore(prizeTrackingRef.current, updatedReceived, auth.currentUser?.email || undefined);
     if (res.success) {
       setCloudSyncStatus('synced');
     } else {
@@ -540,15 +625,21 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
       }
 
       // If token is available, write directly to Google Sheets API
+      let syncedSheetLink: string | undefined;
       if (token) {
         try {
-          const directRes = await syncPrizeCollectionToGoogleSheet(token, prizes, prizeTracking, receivedAmounts, preferredSheetId);
+          const directRes = await syncPrizeCollectionToGoogleSheet(token, prizes, prizeTrackingRef.current, receivedAmountsRef.current, preferredSheetId);
           if (directRes.success) {
             success = true;
             message = directRes.message;
             if (directRes.webViewLink) {
+              syncedSheetLink = directRes.webViewLink;
               setSheetLink(directRes.webViewLink);
               try { localStorage.setItem('cached_prize_sheet_link', directRes.webViewLink); } catch (e) {}
+              setDoc(doc(db, 'settings', 'driveSyncConfig'), {
+                sheetId: directRes.sheetId,
+                sheetLink: directRes.webViewLink,
+              }, { merge: true }).catch(console.warn);
             }
           }
         } catch (directErr: any) {
@@ -564,7 +655,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
       } catch (e) {}
 
       if (webhookUrl) {
-        const webhookRes = await syncPrizeCollectionViaWebhook(webhookUrl, prizes, prizeTracking, receivedAmounts);
+        const webhookRes = await syncPrizeCollectionViaWebhook(webhookUrl, prizes, prizeTrackingRef.current, receivedAmountsRef.current);
         if (webhookRes.success && !success) {
           success = true;
           message = webhookRes.message;
@@ -574,6 +665,13 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
       if (success) {
         setLastSyncedTime(nowKolkata);
         try { localStorage.setItem('prize_last_sheet_sync_time', nowKolkata); } catch (e) {}
+        void savePrizeStateFieldsToFirestore(
+          {
+            lastSheetSyncTime: nowKolkata,
+            ...(syncedSheetLink ? { sheetLink: syncedSheetLink } : {}),
+          },
+          auth.currentUser?.email || undefined
+        );
         if (showNotification) {
           setSyncToast({
             type: 'success',
@@ -1165,6 +1263,69 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
     [prizeTracking, prizes]
   );
 
+  // Measure whether Prize Income & Received Ledger overflows its viewport
+  useEffect(() => {
+    const container = ledgerScrollContainerRef.current;
+    const primary = ledgerPrimaryListRef.current;
+    if (!container || !primary) {
+      setIsLedgerOverflowing(false);
+      ledgerPrimaryHeightRef.current = 0;
+      return;
+    }
+
+    const measure = () => {
+      const containerH = container.clientHeight;
+      const listH = primary.offsetHeight;
+      ledgerPrimaryHeightRef.current = listH;
+      const overflowing = listH > containerH + 4 && containerH > 0;
+      setIsLedgerOverflowing(overflowing);
+      if (!overflowing) {
+        ledgerScrollPosRef.current = 0;
+        container.scrollTop = 0;
+      }
+    };
+
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(container);
+    ro.observe(primary);
+    return () => ro.disconnect();
+  }, [cashCollectedEntries.length, receivedAmounts.length]);
+
+  // Smooth, slow automatic upward scroll loop for contributed & cash-collected sponsors
+  useEffect(() => {
+    if (!isLedgerAutoScrollEnabled || !isLedgerOverflowing) return;
+    const container = ledgerScrollContainerRef.current;
+    if (!container) return;
+
+    const SCROLL_SPEED_PX_PER_SEC = 20;
+    let rafId = 0;
+    let lastTime = performance.now();
+    ledgerScrollPosRef.current = container.scrollTop;
+
+    const tick = (now: number) => {
+      const dt = Math.min(Math.max(now - lastTime, 0), 64);
+      lastTime = now;
+
+      const period = ledgerPrimaryHeightRef.current;
+      if (!ledgerIsInteractingRef.current && now >= ledgerPauseUntilRef.current && period > 0) {
+        ledgerScrollPosRef.current += (dt / 1000) * SCROLL_SPEED_PX_PER_SEC;
+        if (ledgerScrollPosRef.current >= period) {
+          ledgerScrollPosRef.current -= period;
+        }
+        container.scrollTop = ledgerScrollPosRef.current;
+      } else {
+        ledgerScrollPosRef.current = container.scrollTop;
+      }
+
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [isLedgerAutoScrollEnabled, isLedgerOverflowing]);
+
   // Category counts map for ticker and drawer
   const categoryStatsMap = useMemo(() => {
     const map: Record<string, { total: number; collected: number }> = {};
@@ -1251,7 +1412,11 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
       try {
         const parsed = JSON.parse(event.target?.result as string);
         if (!parsed || (!parsed.prizeTracking && !parsed.collectedPrizes)) {
-          alert("Invalid backup file: Missing prize tracking structure.");
+          setSyncToast({
+            type: 'error',
+            message: 'Invalid backup file: Missing prize tracking structure.',
+          });
+          setTimeout(() => setSyncToast(null), 3500);
           return;
         }
 
@@ -1267,14 +1432,39 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
             });
           }
 
-          saveTrackingState(newTracking);
-          if (Array.isArray(parsed.receivedAmounts)) {
-            saveReceivedState(parsed.receivedAmounts);
+          const finalReceived = Array.isArray(parsed.receivedAmounts)
+            ? parsed.receivedAmounts
+            : receivedAmountsRef.current;
+          const importedSpeed = parsed.tickerSpeed ? Number(parsed.tickerSpeed) : undefined;
+
+          prizeTrackingRef.current = newTracking;
+          setPrizeTracking(newTracking);
+          emitPrizeTrackingUpdated(newTracking);
+          receivedAmountsRef.current = finalReceived;
+          setReceivedAmounts(finalReceived);
+          try {
+            localStorage.setItem(STORAGE_KEY_TRACKING, JSON.stringify(newTracking));
+            const colMap: Record<string, boolean> = {};
+            Object.keys(newTracking).forEach(k => {
+              const s = newTracking[k]?.status;
+              colMap[k] = (s === 'SPONSOR' || s === 'TRUST' || s === 'CASH');
+            });
+            localStorage.setItem(STORAGE_KEY_COLLECTED, JSON.stringify(colMap));
+            localStorage.setItem(STORAGE_KEY_RECEIVED, JSON.stringify(finalReceived));
+          } catch (storageErr) {}
+
+          if (importedSpeed && !isNaN(importedSpeed)) {
+            setTickerSpeed(importedSpeed);
+            try { localStorage.setItem(STORAGE_KEY_SPEED, importedSpeed.toString()); } catch (storageErr) {}
           }
-          if (parsed.tickerSpeed) {
-            setTickerSpeed(Number(parsed.tickerSpeed));
-            localStorage.setItem(STORAGE_KEY_SPEED, parsed.tickerSpeed.toString());
-          }
+
+          void savePrizeStateToFirestore(
+            newTracking,
+            finalReceived,
+            auth.currentUser?.email || undefined,
+            importedSpeed && !isNaN(importedSpeed) ? { tickerSpeed: importedSpeed } : undefined
+          );
+
           sendNotification('Prize Collection Restored', {
             body: 'Prize records restored successfully from backup file'
           });
@@ -1525,9 +1715,36 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                 Prize Income &amp; Received Ledger
               </h2>
             </div>
-            <span className="text-[11px] font-bold text-blue-700 bg-blue-50 border border-blue-200/80 px-2 py-0.5 rounded-lg whitespace-nowrap shrink-0 tabular-nums">
-              {cashCollectedEntries.length + receivedAmounts.length} Entries
-            </span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {isLedgerOverflowing && (cashCollectedEntries.length + receivedAmounts.length > 0) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const container = ledgerScrollContainerRef.current;
+                    const period = ledgerPrimaryHeightRef.current;
+                    if (container && period > 0 && container.scrollTop >= period) {
+                      const normalized = container.scrollTop % period;
+                      container.scrollTop = normalized;
+                      ledgerScrollPosRef.current = normalized;
+                    }
+                    setIsLedgerAutoScrollEnabled((prev) => !prev);
+                  }}
+                  className={cn(
+                    "inline-flex items-center gap-1 text-[10.5px] font-bold px-2 py-0.5 rounded-lg border transition cursor-pointer whitespace-nowrap",
+                    isLedgerAutoScrollEnabled
+                      ? "text-emerald-700 bg-emerald-50 border-emerald-200/90 hover:bg-emerald-100"
+                      : "text-slate-600 bg-slate-100 border-slate-200 hover:bg-slate-200/70"
+                  )}
+                  title={isLedgerAutoScrollEnabled ? "Pause auto-scroll" : "Resume auto-scroll"}
+                >
+                  {isLedgerAutoScrollEnabled ? <Pause size={10} /> : <Play size={10} />}
+                  <span>{isLedgerAutoScrollEnabled ? "Scrolling" : "Paused"}</span>
+                </button>
+              )}
+              <span className="text-[11px] font-bold text-blue-700 bg-blue-50 border border-blue-200/80 px-2 py-0.5 rounded-lg whitespace-nowrap shrink-0 tabular-nums">
+                {cashCollectedEntries.length + receivedAmounts.length} Entries
+              </span>
+            </div>
           </div>
           <div className="grid grid-cols-2 lg:flex lg:items-center gap-1.5 sm:gap-2 w-full lg:w-auto shrink-0">
             <div className="flex items-center justify-between gap-1.5 text-[10.5px] sm:text-xs font-black text-amber-800 bg-amber-50/80 px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-xl border border-amber-200 whitespace-nowrap min-w-0">
@@ -1575,84 +1792,146 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
           </div>
         </form>
 
-        {/* Entries List */}
-        <div className="divide-y divide-slate-100 max-h-64 overflow-y-auto rounded-xl border border-slate-200/80 bg-slate-50/35">
+        {/* Entries List (slowly auto-scrolls upward when overflowing; pauses on hover/touch) */}
+        <div
+          ref={ledgerScrollContainerRef}
+          onMouseEnter={() => {
+            ledgerIsInteractingRef.current = true;
+          }}
+          onMouseLeave={() => {
+            ledgerIsInteractingRef.current = false;
+            ledgerPauseUntilRef.current = performance.now() + 600;
+          }}
+          onTouchStart={() => {
+            ledgerIsInteractingRef.current = true;
+          }}
+          onTouchEnd={() => {
+            ledgerIsInteractingRef.current = false;
+            ledgerPauseUntilRef.current = performance.now() + 2000;
+          }}
+          onTouchCancel={() => {
+            ledgerIsInteractingRef.current = false;
+            ledgerPauseUntilRef.current = performance.now() + 2000;
+          }}
+          onWheel={() => {
+            ledgerPauseUntilRef.current = performance.now() + 2500;
+          }}
+          onFocusCapture={() => {
+            ledgerIsInteractingRef.current = true;
+          }}
+          onBlurCapture={() => {
+            ledgerIsInteractingRef.current = false;
+            ledgerPauseUntilRef.current = performance.now() + 800;
+          }}
+          onScroll={(e) => {
+            const top = e.currentTarget.scrollTop;
+            if (Math.abs(top - ledgerScrollPosRef.current) > 2) {
+              ledgerScrollPosRef.current = top;
+            }
+          }}
+          className="max-h-64 overflow-y-auto rounded-xl border border-slate-200/80 bg-slate-50/35 [scrollbar-width:thin]"
+        >
           {cashCollectedEntries.length === 0 && receivedAmounts.length === 0 ? (
             <p className="text-xs text-slate-400 italic py-4 text-center">No prize cash or received amounts added yet.</p>
           ) : (
             <>
-              {cashCollectedEntries.map((entry, idx) => (
+              {[false, ...(isLedgerOverflowing && isLedgerAutoScrollEnabled ? [true] : [])].map((isClone) => (
                 <div
-                  key={entry.id}
-                  className="flex items-center justify-between gap-2.5 bg-amber-50/45 px-3 py-2.5"
+                  key={isClone ? 'ledger-clone' : 'ledger-primary'}
+                  ref={isClone ? undefined : ledgerPrimaryListRef}
+                  aria-hidden={isClone || undefined}
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="w-6 h-6 bg-amber-100 text-amber-800 rounded-lg flex items-center justify-center text-[10px] font-black shrink-0 tabular-nums">
-                      {idx + 1}
-                    </span>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-xs font-black text-slate-900 truncate">
-                          {entry.prizeNo} &middot; {entry.prizeItem}
+                  {cashCollectedEntries.map((entry, idx) => (
+                    <div
+                      key={`${entry.id}-${isClone ? 'clone' : 'main'}`}
+                      className="flex items-center justify-between gap-2.5 bg-amber-50/45 px-3 py-2.5 border-b border-slate-100"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="w-6 h-6 bg-amber-100 text-amber-800 rounded-lg flex items-center justify-center text-[10px] font-black shrink-0 tabular-nums">
+                          {idx + 1}
                         </span>
-                        <span className="text-[9px] font-black uppercase tracking-wider text-amber-800 bg-amber-100/90 px-1.5 py-0.5 rounded shrink-0">
-                          Cash
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="text-xs font-black text-slate-900 truncate">
+                              {entry.prizeNo} &middot; {entry.prizeItem}
+                            </span>
+                            <span className="text-[9px] font-black uppercase tracking-wider text-amber-800 bg-amber-100/90 px-1.5 py-0.5 rounded shrink-0">
+                              Cash
+                            </span>
+                          </div>
+                          {(entry.originalSponsorName || entry.sponsorName) && (
+                            <div className="mt-0.5 space-y-0.5">
+                              {entry.originalSponsorName ? (
+                                <p className="font-malayalam text-[11px] font-bold text-slate-800 leading-snug break-words">
+                                  <span className="font-sans text-[9.5px] font-extrabold uppercase tracking-wider text-amber-800/85 mr-1">
+                                    Original Sponsor:
+                                  </span>
+                                  {entry.originalSponsorName}
+                                </p>
+                              ) : null}
+                              {entry.sponsorName && entry.sponsorName !== entry.originalSponsorName && (
+                                <p className="font-malayalam text-[10.5px] font-medium text-amber-900/75 leading-snug break-words">
+                                  <span className="font-sans text-[9.5px] font-bold uppercase tracking-wider text-amber-800/65 mr-1">
+                                    Display:
+                                  </span>
+                                  {entry.sponsorName}
+                                </p>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="text-xs font-black text-amber-900 tabular-nums">
+                          ₹{entry.amount.toLocaleString('en-IN')}
+                        </span>
+                        <button
+                          type="button"
+                          tabIndex={isClone ? -1 : undefined}
+                          onClick={() => {
+                            setSelectedCategory('ALL');
+                            setStatusFilter('CASH');
+                            setSearchTerm(entry.prizeNo);
+                          }}
+                          className="min-h-[34px] sm:min-h-[28px] px-2.5 py-1 text-[10px] font-black text-amber-800 bg-amber-100 hover:bg-amber-200 rounded-lg transition cursor-pointer"
+                          title="Locate Prize"
+                        >
+                          View
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+
+                  {receivedAmounts.map((entry, idx) => (
+                    <div 
+                      key={`${entry.id || idx}-${isClone ? 'clone' : 'main'}`}
+                      className="flex items-center justify-between gap-2.5 bg-white px-3 py-2.5 border-b border-slate-100"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="w-6 h-6 bg-blue-50 text-blue-700 border border-blue-200/70 rounded-lg flex items-center justify-center text-[10px] font-black shrink-0 tabular-nums">
+                          {cashCollectedEntries.length + idx + 1}
+                        </span>
+                        <span className="text-xs font-bold text-slate-800 truncate">
+                          {entry.name}
                         </span>
                       </div>
-                      {entry.sponsorName && (
-                        <p className="font-malayalam text-[11px] font-semibold text-amber-900/80 truncate mt-0.5">
-                          {entry.sponsorName}
-                        </p>
-                      )}
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="text-xs font-black text-blue-800 tabular-nums">
+                          ₹{(Number(entry.amount) || 0).toLocaleString('en-IN')}
+                        </span>
+                        <button
+                          type="button"
+                          tabIndex={isClone ? -1 : undefined}
+                          onClick={() => handleDeleteReceivedAmount(idx)}
+                          className="min-w-[34px] min-h-[34px] sm:min-w-[28px] sm:min-h-[28px] flex items-center justify-center text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition cursor-pointer"
+                          title="Delete Entry"
+                          aria-label="Delete Entry"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <span className="text-xs font-black text-amber-900 tabular-nums">
-                      ₹{entry.amount.toLocaleString('en-IN')}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedCategory('ALL');
-                        setStatusFilter('CASH');
-                        setSearchTerm(entry.prizeNo);
-                      }}
-                      className="min-h-[34px] sm:min-h-[28px] px-2.5 py-1 text-[10px] font-black text-amber-800 bg-amber-100 hover:bg-amber-200 rounded-lg transition cursor-pointer"
-                      title="Locate Prize"
-                    >
-                      View
-                    </button>
-                  </div>
-                </div>
-              ))}
-
-              {receivedAmounts.map((entry, idx) => (
-                <div 
-                  key={entry.id || idx}
-                  className="flex items-center justify-between gap-2.5 bg-white px-3 py-2.5"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="w-6 h-6 bg-blue-50 text-blue-700 border border-blue-200/70 rounded-lg flex items-center justify-center text-[10px] font-black shrink-0 tabular-nums">
-                      {cashCollectedEntries.length + idx + 1}
-                    </span>
-                    <span className="text-xs font-bold text-slate-800 truncate">
-                      {entry.name}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-xs font-black text-blue-800 tabular-nums">
-                      ₹{(Number(entry.amount) || 0).toLocaleString('en-IN')}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteReceivedAmount(idx)}
-                      className="min-w-[34px] min-h-[34px] sm:min-w-[28px] sm:min-h-[28px] flex items-center justify-center text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition cursor-pointer"
-                      title="Delete Entry"
-                      aria-label="Delete Entry"
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  </div>
+                  ))}
                 </div>
               ))}
             </>
