@@ -440,7 +440,7 @@ const Dashboard: React.FC<DashboardProps> = ({
           </span>
           <div className="mt-0.5 sm:mt-1 flex items-center">
             <h3 className={cn(
-              "inline-flex items-center max-w-full truncate rounded-lg border px-1.5 sm:px-2 py-0.5 text-[11px] sm:text-sm font-extrabold tracking-tight tabular-nums",
+              "inline-flex items-center max-w-full truncate rounded-lg border px-1.5 sm:px-2 py-0.5 text-sm font-extrabold tracking-tight tabular-nums",
               isCustomBg ? "bg-white/15 border-white/20 text-white" : tone.valuePill
             )}>
               {typeof value === 'number' ? (
