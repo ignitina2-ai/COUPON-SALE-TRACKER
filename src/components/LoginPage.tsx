@@ -74,34 +74,34 @@ export default function LoginPage({
   );
 
   return (
-    <div className="min-h-screen bg-slate-900 flex flex-col items-center justify-center p-4 relative overflow-hidden font-sans">
+    <div className="min-h-screen bg-[#0A3C6E] flex flex-col items-center justify-center p-4 relative overflow-hidden font-sans">
       {/* Background ambient lighting */}
-      <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-blue-600/10 rounded-full blur-3xl -z-10"></div>
-      <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-emerald-600/10 rounded-full blur-3xl -z-10"></div>
+      <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-[#1783C1]/25 rounded-full blur-3xl pointer-events-none"></div>
+      <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-white/10 rounded-full blur-3xl pointer-events-none"></div>
 
-      <div className="w-full max-w-lg bg-slate-950/60 backdrop-blur-md border border-slate-800 p-6 md:p-8 rounded-[2rem] shadow-2xl text-center space-y-6 relative">
+      <div className="w-full max-w-lg bg-white border border-white/20 p-6 md:p-8 rounded-[2rem] shadow-2xl text-center space-y-6 relative text-[#333333]">
         {/* Top Badge */}
-        <div className="inline-flex items-center gap-1.5 bg-slate-800/60 border border-slate-700/50 px-3 py-1 rounded-full text-[10px] font-black uppercase text-blue-400 tracking-wider">
-          <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse"></span>
+        <div className="inline-flex items-center gap-1.5 bg-[#EAF4FB] border border-[#1783C1]/25 px-3 py-1 rounded-full text-[10px] font-black uppercase text-[#0A3C6E] tracking-wider">
+          <span className="w-1.5 h-1.5 rounded-full bg-[#1783C1] animate-pulse"></span>
           2026 TRUST COUPON SALE REGISTRY
         </div>
 
         {/* Title */}
         <div className="space-y-1.5">
-          <div className="mx-auto w-14 h-14 bg-blue-600 rounded-2xl flex items-center justify-center text-white font-extrabold text-2xl shadow-lg shadow-blue-500/20">
+          <div className="mx-auto w-14 h-14 bg-[#0A3C6E] rounded-2xl flex items-center justify-center text-white font-extrabold text-2xl shadow-lg shadow-[#0A3C6E]/25">
             SC
           </div>
-          <h2 className="text-xl font-black text-slate-100 tracking-tight uppercase">
+          <h2 className="text-xl font-black text-[#0A3C6E] tracking-tight uppercase">
             ST. CASIMIR CHARITABLE TRUST
           </h2>
-          <p className="text-xs font-bold text-blue-500 uppercase tracking-widest leading-relaxed">
+          <p className="text-xs font-bold text-[#1783C1] uppercase tracking-widest leading-relaxed">
             Lucky Coupon Sale 2026
           </p>
         </div>
 
-        <div className="h-[1px] bg-gradient-to-r from-transparent via-slate-800 to-transparent"></div>
+        <div className="h-[1px] bg-gradient-to-r from-transparent via-[#0A3C6E]/15 to-transparent"></div>
 
-        <p className="text-[11px] text-slate-400 font-medium leading-relaxed">
+        <p className="text-[11px] text-[#333333]/80 font-medium leading-relaxed">
           Official cloud sales ledger for St. Casimir Parish trust administrators and authorized coupon distribution secretaries.
         </p>
 
@@ -110,7 +110,7 @@ export default function LoginPage({
           <button
             onClick={() => void handleGoogleLogin(false)}
             disabled={isLoggingIn}
-            className="w-full relative flex items-center justify-center gap-3 bg-blue-600 hover:bg-blue-700 text-white p-4 rounded-2xl text-xs font-bold tracking-wide shadow-lg shadow-blue-600/20 transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 active:scale-95 cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
+            className="w-full relative flex items-center justify-center gap-3 bg-[#1783C1] hover:bg-[#0A3C6E] text-white p-4 rounded-2xl text-xs font-bold tracking-wide shadow-lg shadow-[#1783C1]/25 transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 active:scale-95 cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
           >
             {isLoggingIn ? (
               <>
@@ -122,22 +122,22 @@ export default function LoginPage({
               </>
             ) : (
               <>
-                <LogIn size={16} className="text-blue-200" />
+                <LogIn size={16} className="text-white/90" />
                 <span>SIGN IN WITH GOOGLE</span>
               </>
             )}
           </button>
 
-          <p className="text-[10px] text-slate-400 font-medium">
+          <p className="text-[10px] text-[#333333]/65 font-medium">
             One-time Google Sign-In grants app login, Drive/Sheets sync &amp; Contacts access together.
           </p>
 
           {loginError && (
-            <div className="bg-rose-950/40 border border-rose-900/50 p-4 rounded-2xl text-left flex items-start gap-3">
-              <ShieldAlert className="text-rose-400 shrink-0 mt-0.5" size={16} />
+            <div className="bg-rose-50 border border-rose-200 p-4 rounded-2xl text-left flex items-start gap-3">
+              <ShieldAlert className="text-rose-600 shrink-0 mt-0.5" size={16} />
               <div className="space-y-1">
-                <p className="text-xs font-black text-rose-300">Sign-in Notice</p>
-                <p className="text-[10px] text-rose-400 leading-relaxed font-semibold">
+                <p className="text-xs font-black text-rose-800">Sign-in Notice</p>
+                <p className="text-[10px] text-rose-700 leading-relaxed font-semibold">
                   {loginError}
                 </p>
               </div>
@@ -146,34 +146,34 @@ export default function LoginPage({
 
           {/* Test user error resolution */}
           {isTestUserError && (
-            <div className="bg-amber-950/50 border border-amber-600/60 p-4 rounded-2xl text-left space-y-2.5">
+            <div className="bg-amber-50 border border-amber-200 p-4 rounded-2xl text-left space-y-2.5">
               <div className="flex items-start gap-2">
-                <AlertCircle className="text-amber-400 shrink-0 mt-0.5" size={16} />
+                <AlertCircle className="text-amber-600 shrink-0 mt-0.5" size={16} />
                 <div>
-                  <p className="text-xs font-black text-amber-300 uppercase">Google Error 403: Add to Test Users</p>
-                  <p className="text-[10px] text-amber-200/90 leading-relaxed mt-0.5">
+                  <p className="text-xs font-black text-amber-900 uppercase">Google Error 403: Add to Test Users</p>
+                  <p className="text-[10px] text-amber-800 leading-relaxed mt-0.5">
                     The app is currently in Google Cloud Testing mode. To sign in with helper or team member accounts, add them as test users:
                   </p>
                 </div>
               </div>
 
-              <div className="bg-slate-900/90 p-3 rounded-xl border border-slate-800 space-y-2 text-[10px] text-slate-300">
+              <div className="bg-[#EFF3F7] p-3 rounded-xl border border-[#0A3C6E]/15 space-y-2 text-[10px] text-[#333333]">
                 <a 
                   href="https://console.cloud.google.com/apis/credentials/consent?project=coupon-sale-tracker" 
                   target="_blank" 
                   rel="noopener noreferrer"
-                  className="block bg-blue-600 hover:bg-blue-500 text-white font-bold px-3 py-1.5 rounded-lg text-center transition-all cursor-pointer shadow-sm text-xs"
+                  className="block bg-[#1783C1] hover:bg-[#0A3C6E] text-white font-bold px-3 py-1.5 rounded-lg text-center transition-all cursor-pointer shadow-sm text-xs"
                 >
                   🔗 Open Google Cloud OAuth Consent Screen
                 </a>
-                <p className="text-[9.5px] text-slate-400">
-                  Under <strong>Test users</strong>, click <strong>+ ADD USERS</strong>, add the email address and save. Or sign in directly with primary admin <strong className="text-white">ignitina2@gmail.com</strong>.
+                <p className="text-[9.5px] text-[#333333]/80">
+                  Under <strong>Test users</strong>, click <strong>+ ADD USERS</strong>, add the email address and save. Or sign in directly with primary admin <strong className="text-[#0A3C6E]">ignitina2@gmail.com</strong>.
                 </p>
                 <button
                   type="button"
                   onClick={() => void handleGoogleLogin(true)}
                   disabled={isLoggingIn}
-                  className="w-full bg-slate-800 hover:bg-slate-700 text-amber-200 border border-amber-500/30 font-bold px-3 py-2 rounded-lg text-center transition-all cursor-pointer text-[11px] disabled:opacity-50"
+                  className="w-full bg-[#333333] hover:bg-[#0A3C6E] text-white font-bold px-3 py-2 rounded-lg text-center transition-all cursor-pointer text-[11px] disabled:opacity-50"
                 >
                   Continue with Basic Sign-In (Without Drive/Contacts)
                 </button>
@@ -183,11 +183,11 @@ export default function LoginPage({
         </div>
 
         {/* Footer info */}
-        <div className="pt-2 text-center border-t border-slate-800/80">
-          <p className="text-[10px] text-slate-500 font-semibold uppercase tracking-wider">
+        <div className="pt-2 text-center border-t border-[#0A3C6E]/10">
+          <p className="text-[10px] text-[#333333]/65 font-semibold uppercase tracking-wider">
             St. Casimir Charitable Trust Registry v1.0
           </p>
-          <p className="text-[9px] text-slate-600 font-bold mt-0.5">
+          <p className="text-[9px] text-[#333333]/50 font-bold mt-0.5">
             Design &amp; Developed By Ignatious Joshuva • 24/7 Webhook Synced
           </p>
         </div>

@@ -39,11 +39,11 @@ const ToggleSwitch: React.FC<ToggleSwitchProps> = ({
         onChange();
       }}
       className={cn(
-        'relative inline-flex items-center rounded-full shrink-0 select-none transition-colors duration-300 ease-[cubic-bezier(0.34,1.3,0.64,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2',
+        'relative inline-flex items-center rounded-full shrink-0 select-none transition-colors duration-300 ease-[cubic-bezier(0.34,1.3,0.64,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1783C1] focus-visible:ring-offset-2',
         isSmall ? 'w-[52px] h-[26px] p-[3px]' : 'w-[62px] h-[30px] p-[3px]',
         checked
-          ? 'bg-[#7c3aed] shadow-[inset_0_2px_6px_rgba(38,14,82,0.28)]'
-          : 'bg-[#dbdde3] shadow-[inset_0_2px_5px_rgba(15,23,42,0.14)]',
+          ? 'bg-[#1783C1] shadow-[inset_0_2px_6px_rgba(10,60,110,0.3)]'
+          : 'bg-[#dbdde3] shadow-[inset_0_2px_5px_rgba(51,51,51,0.14)]',
         disabled ? 'opacity-55 cursor-not-allowed' : 'cursor-pointer',
         className
       )}

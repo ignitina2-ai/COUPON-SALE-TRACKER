@@ -17,12 +17,44 @@
 @theme {
   --font-sans: "Inter", "Anek Malayalam Only", "Anek Malayalam", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Attached Palette Theme: #0A3C6E (Navy), #FFFFFF (White), #1783C1 (Cerulean), #333333 (Charcoal) */
+  --color-blue-50: #eaf4fb;
+  --color-blue-100: #d1e8f7;
+  --color-blue-200: #a6d2ef;
+  --color-blue-300: #6fb6e4;
+  --color-blue-400: #3698d4;
+  --color-blue-500: #1783c1;
+  --color-blue-600: #1783c1;
+  --color-blue-700: #0a3c6e;
+  --color-blue-800: #0a3c6e;
+  --color-blue-900: #0a3c6e;
+  --color-blue-950: #06284a;
+
+  --color-indigo-50: #e9f0f7;
+  --color-indigo-100: #cfdfef;
+  --color-indigo-500: #1783c1;
+  --color-indigo-600: #0a3c6e;
+  --color-indigo-700: #083059;
+
+  --color-slate-800: #333333;
+  --color-slate-900: #333333;
+  --color-slate-950: #0a3c6e;
 }
 
 /* Base custom styles */
+:root {
+  --theme-navy: #0A3C6E;
+  --theme-white: #FFFFFF;
+  --theme-cerulean: #1783C1;
+  --theme-charcoal: #333333;
+  --theme-canvas: #EFF3F7;
+}
+
 html,
 body {
-  background-color: #C9C5B1;
+  background-color: #EFF3F7;
+  color: #333333;
 }
 
 body {

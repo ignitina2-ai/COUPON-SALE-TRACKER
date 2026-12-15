@@ -1593,10 +1593,10 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
       {/* Dashboard KPI Stat Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-2.5">
         {/* 1. Total */}
-        <div className="bg-[#007BA7] text-white p-3 rounded-2xl border-[1.5px] border-white/25 shadow-sm flex flex-col justify-between min-w-0">
+        <div className="bg-[#0A3C6E] text-white p-3 rounded-2xl border-[1.5px] border-[#1783C1]/45 shadow-sm flex flex-col justify-between min-w-0">
           <div className="flex items-center justify-between gap-1 text-white/90 text-[10px] font-black uppercase tracking-wider">
             <span className="truncate">Total Prizes</span>
-            <Gift size={14} className="text-white/85 shrink-0" />
+            <Gift size={14} className="text-[#6FB6E4] shrink-0" />
           </div>
           <div className="mt-1.5 flex items-baseline justify-between gap-1">
             <span className="text-lg sm:text-xl font-black text-white tabular-nums">
@@ -1607,17 +1607,17 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
         </div>
 
         {/* 2. Collected */}
-        <div className="bg-[#007BA7] text-white p-3 rounded-2xl border-[1.5px] border-white/25 shadow-sm flex flex-col justify-between min-w-0">
+        <div className="bg-[#0A3C6E] text-white p-3 rounded-2xl border-[1.5px] border-[#1783C1]/45 shadow-sm flex flex-col justify-between min-w-0">
           <div className="flex items-center justify-between gap-1 text-white/90 text-[10px] font-black uppercase tracking-wider">
             <span className="truncate">Collected</span>
-            <CheckCircle2 size={14} className="text-white/85 shrink-0" />
+            <CheckCircle2 size={14} className="text-[#6FB6E4] shrink-0" />
           </div>
           <div className="mt-1.5">
             <div className="flex items-baseline justify-between gap-1">
               <span className="text-lg sm:text-xl font-black text-white tabular-nums">
                 <AnimatedNumber value={stats.collectedCount} />
               </span>
-              <span className="text-[10px] font-black text-white bg-white/15 border border-white/20 px-1.5 py-0.5 rounded-md tabular-nums shrink-0">
+              <span className="text-[10px] font-black text-white bg-[#1783C1]/40 border border-white/25 px-1.5 py-0.5 rounded-md tabular-nums shrink-0">
                 <AnimatedNumber value={stats.percentCollected} suffix="%" />
               </span>
             </div>
@@ -1628,26 +1628,26 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
         </div>
 
         {/* 3. Pending */}
-        <div className="bg-[#007BA7] text-white p-3 rounded-2xl border-[1.5px] border-white/25 shadow-sm flex flex-col justify-between min-w-0">
+        <div className="bg-[#0A3C6E] text-white p-3 rounded-2xl border-[1.5px] border-[#1783C1]/45 shadow-sm flex flex-col justify-between min-w-0">
           <div className="flex items-center justify-between gap-1 text-white/90 text-[10px] font-black uppercase tracking-wider">
             <span className="truncate">Pending</span>
-            <Clock size={14} className="text-white/85 shrink-0" />
+            <Clock size={14} className="text-[#6FB6E4] shrink-0" />
           </div>
           <div className="mt-1.5 flex items-baseline justify-between gap-1">
             <span className="text-lg sm:text-xl font-black text-white tabular-nums">
               <AnimatedNumber value={stats.pendingCount} />
             </span>
-            <span className="text-[10px] font-black text-white bg-white/15 border border-white/20 px-1.5 py-0.5 rounded-md tabular-nums shrink-0">
+            <span className="text-[10px] font-black text-white bg-[#1783C1]/40 border border-white/25 px-1.5 py-0.5 rounded-md tabular-nums shrink-0">
               <AnimatedNumber value={100 - stats.percentCollected} suffix="%" />
             </span>
           </div>
         </div>
 
         {/* 4. Trust Expense */}
-        <div className="bg-[#007BA7] text-white p-3 rounded-2xl border-[1.5px] border-white/25 shadow-sm flex flex-col justify-between min-w-0">
+        <div className="bg-[#0A3C6E] text-white p-3 rounded-2xl border-[1.5px] border-[#1783C1]/45 shadow-sm flex flex-col justify-between min-w-0">
           <div className="flex items-center justify-between gap-1 text-white/90 text-[10px] font-black uppercase tracking-wider">
             <span className="truncate">Trust Expense</span>
-            <ShoppingCart size={14} className="text-white/85 shrink-0" />
+            <ShoppingCart size={14} className="text-[#6FB6E4] shrink-0" />
           </div>
           <div className="mt-1.5">
             <div className="flex items-baseline justify-between">
@@ -1662,10 +1662,10 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
         </div>
 
         {/* 5. Received & Cash Collected */}
-        <div className="bg-[#007BA7] text-white p-3 rounded-2xl border-[1.5px] border-white/25 shadow-sm flex flex-col justify-between min-w-0">
+        <div className="bg-[#0A3C6E] text-white p-3 rounded-2xl border-[1.5px] border-[#1783C1]/45 shadow-sm flex flex-col justify-between min-w-0">
           <div className="flex items-center justify-between gap-1 text-white/90 text-[10px] font-black uppercase tracking-wider">
             <span className="truncate">Received / Cash</span>
-            <HandCoins size={14} className="text-white/85 shrink-0" />
+            <HandCoins size={14} className="text-[#6FB6E4] shrink-0" />
           </div>
           <div className="mt-1.5">
             <div className="flex items-baseline justify-between">
@@ -1684,10 +1684,10 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
         </div>
 
         {/* 6. Balance */}
-        <div className="bg-[#007BA7] text-white p-3 rounded-2xl border-[1.5px] border-white/25 shadow-sm flex flex-col justify-between min-w-0">
+        <div className="bg-[#0A3C6E] text-white p-3 rounded-2xl border-[1.5px] border-[#1783C1]/45 shadow-sm flex flex-col justify-between min-w-0">
           <div className="flex items-center justify-between gap-1 text-white/90 text-[10px] font-black uppercase tracking-wider">
             <span className="truncate">Net Balance</span>
-            <Scale size={14} className="text-white/85 shrink-0" />
+            <Scale size={14} className="text-[#6FB6E4] shrink-0" />
           </div>
           <div className="mt-1.5">
             <div className="flex items-baseline justify-between">
@@ -1963,10 +1963,10 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
       {/* Search, Borders & Filter Toolbar */}
       <div className="bg-white p-3 sm:p-4 rounded-2xl border-[1.5px] border-slate-200/90 shadow-xs space-y-3">
         {/* Search Input with crisp focus border */}
-        <div className="group relative flex items-center min-h-[46px] sm:min-h-[42px] bg-slate-50/70 hover:bg-slate-50 border-[1.5px] border-slate-300/90 hover:border-slate-400/80 focus-within:bg-white focus-within:border-emerald-600 focus-within:ring-4 focus-within:ring-emerald-600/10 rounded-xl transition-all">
+        <div className="group relative flex items-center min-h-[46px] sm:min-h-[42px] bg-slate-50/70 hover:bg-slate-50 border-[1.5px] border-slate-300/90 hover:border-slate-400/80 focus-within:bg-white focus-within:border-[#1783C1] focus-within:ring-4 focus-within:ring-[#1783C1]/15 rounded-xl transition-all">
           <Search
             size={17}
-            className="ml-3.5 text-slate-400 group-focus-within:text-emerald-600 transition-colors shrink-0 pointer-events-none"
+            className="ml-3.5 text-slate-400 group-focus-within:text-[#1783C1] transition-colors shrink-0 pointer-events-none"
           />
           <input 
             type="text"
@@ -1990,12 +1990,12 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
         {/* Mobile-First Quick Status Filter Strip */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {[
-            { id: 'ALL', label: 'All', count: stats.total, activeClass: 'bg-slate-900 text-white border-slate-900 shadow-2xs' },
+            { id: 'ALL', label: 'All', count: stats.total, activeClass: 'bg-[#0A3C6E] text-white border-[#0A3C6E] shadow-2xs' },
             { id: 'PENDING', label: 'Pending', count: stats.pendingCount, activeClass: 'bg-rose-600 text-white border-rose-600 shadow-2xs' },
             { id: 'COLLECTED', label: 'Collected', count: stats.collectedCount, activeClass: 'bg-emerald-700 text-white border-emerald-700 shadow-2xs' },
-            { id: 'SPONSOR', label: 'Sponsor', count: stats.sponsorCount, activeClass: 'bg-blue-600 text-white border-blue-600 shadow-2xs' },
+            { id: 'SPONSOR', label: 'Sponsor', count: stats.sponsorCount, activeClass: 'bg-[#1783C1] text-white border-[#1783C1] shadow-2xs' },
             { id: 'CASH', label: 'Cash', count: stats.cashCount, activeClass: 'bg-amber-600 text-white border-amber-600 shadow-2xs' },
-            { id: 'TRUST', label: 'Trust', count: stats.trustCount, activeClass: 'bg-teal-700 text-white border-teal-700 shadow-2xs' },
+            { id: 'TRUST', label: 'Trust', count: stats.trustCount, activeClass: 'bg-[#333333] text-white border-[#333333] shadow-2xs' },
           ].map((tab) => {
             const isActive = statusFilter === tab.id;
             return (
@@ -2030,7 +2030,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
               aria-label="Filter by category"
-              className="w-full min-h-[44px] sm:min-h-[38px] appearance-none bg-slate-50/70 hover:bg-slate-50 border-[1.5px] border-slate-200/90 hover:border-slate-300 rounded-xl pl-9 pr-9 py-2 text-xs font-bold text-slate-700 focus:outline-none focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10 focus:bg-white cursor-pointer transition-all truncate"
+              className="w-full min-h-[44px] sm:min-h-[38px] appearance-none bg-slate-50/70 hover:bg-slate-50 border-[1.5px] border-slate-200/90 hover:border-slate-300 rounded-xl pl-9 pr-9 py-2 text-xs font-bold text-[#333333] focus:outline-none focus:border-[#1783C1] focus:ring-4 focus:ring-[#1783C1]/15 focus:bg-white cursor-pointer transition-all truncate"
             >
               <option value="ALL">All Categories ({categories.length})</option>
               {categories.map((c, i) => (
@@ -2041,7 +2041,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
           </div>
 
           {/* View Mode Segmented Control */}
-          <div className="flex items-center bg-slate-100/90 p-1 rounded-xl border-[1.5px] border-slate-200/90 shrink-0">
+          <div className="flex items-center bg-[#EFF3F7] p-1 rounded-xl border-[1.5px] border-[#0A3C6E]/15 shrink-0">
             <button
               type="button"
               onClick={() => setViewMode('grid')}
@@ -2049,8 +2049,8 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
               className={cn(
                 "min-h-[36px] sm:min-h-[30px] flex items-center justify-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer",
                 viewMode === 'grid' 
-                  ? "bg-white text-emerald-800 shadow-2xs border border-slate-200/80" 
-                  : "text-slate-500 hover:text-slate-800 border border-transparent"
+                  ? "bg-[#0A3C6E] text-white shadow-2xs border border-[#0A3C6E]" 
+                  : "text-[#333333]/75 hover:text-[#0A3C6E] border border-transparent"
               )}
             >
               <LayoutGrid size={15} />
@@ -2063,8 +2063,8 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
               className={cn(
                 "min-h-[36px] sm:min-h-[30px] flex items-center justify-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer",
                 viewMode === 'table' 
-                  ? "bg-white text-emerald-800 shadow-2xs border border-slate-200/80" 
-                  : "text-slate-500 hover:text-slate-800 border border-transparent"
+                  ? "bg-[#0A3C6E] text-white shadow-2xs border border-[#0A3C6E]" 
+                  : "text-[#333333]/75 hover:text-[#0A3C6E] border border-transparent"
               )}
             >
               <TableIcon size={15} />
@@ -2124,26 +2124,26 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
             const status = track.status;
             const amount = Number(track.amount) || 0;
 
-            let cardBorder = 'border-rose-300/60 hover:border-rose-200 bg-[#007BA7] text-white';
-            let headerSurface = 'bg-black/15 border-b border-white/15';
+            let cardBorder = 'border-rose-300/60 hover:border-rose-200 bg-[#0A3C6E] text-white';
+            let headerSurface = 'bg-black/20 border-b border-white/15';
             let badgeBg = 'bg-rose-600 text-white ring-1 ring-white/25';
-            let selectBorder = 'border-white/35 text-white bg-[#005f82]';
+            let selectBorder = 'border-white/35 text-white bg-[#083059]';
 
             if (status === 'SPONSOR') {
-              cardBorder = 'border-sky-200/65 hover:border-sky-100 bg-[#007BA7] text-white';
-              headerSurface = 'bg-black/15 border-b border-white/15';
-              badgeBg = 'bg-blue-600 text-white ring-1 ring-white/25';
-              selectBorder = 'border-white/35 text-white bg-[#005f82]';
+              cardBorder = 'border-[#1783C1]/70 hover:border-[#6FB6E4] bg-[#0A3C6E] text-white';
+              headerSurface = 'bg-black/20 border-b border-white/15';
+              badgeBg = 'bg-[#1783C1] text-white ring-1 ring-white/25';
+              selectBorder = 'border-white/35 text-white bg-[#083059]';
             } else if (status === 'CASH') {
-              cardBorder = 'border-amber-300/75 hover:border-amber-200 bg-[#007BA7] text-white';
-              headerSurface = 'bg-black/15 border-b border-white/15';
+              cardBorder = 'border-amber-300/75 hover:border-amber-200 bg-[#0A3C6E] text-white';
+              headerSurface = 'bg-black/20 border-b border-white/15';
               badgeBg = 'bg-amber-600 text-white ring-1 ring-white/25';
-              selectBorder = 'border-white/35 text-white bg-[#005f82]';
+              selectBorder = 'border-white/35 text-white bg-[#083059]';
             } else if (status === 'TRUST') {
-              cardBorder = 'border-emerald-300/75 hover:border-emerald-200 bg-[#007BA7] text-white';
-              headerSurface = 'bg-black/15 border-b border-white/15';
+              cardBorder = 'border-emerald-300/75 hover:border-emerald-200 bg-[#0A3C6E] text-white';
+              headerSurface = 'bg-black/20 border-b border-white/15';
               badgeBg = 'bg-emerald-600 text-white ring-1 ring-white/25';
-              selectBorder = 'border-white/35 text-white bg-[#005f82]';
+              selectBorder = 'border-white/35 text-white bg-[#083059]';
             }
 
             const savedPhone = track.contactNumber || p.contact_number;
@@ -2263,7 +2263,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                               handlePrizeAmountChange(p.prize_no, (e.target as HTMLInputElement).value, 'CASH');
                             }
                           }}
-                          className="w-full min-h-[38px] sm:min-h-[30px] text-xs font-black px-2.5 py-1 bg-[#005a7a] border-[1.5px] border-white/35 rounded-lg text-white placeholder:text-white/60 tabular-nums focus:outline-none focus:border-white focus:ring-2 focus:ring-white/25"
+                          className="w-full min-h-[38px] sm:min-h-[30px] text-xs font-black px-2.5 py-1 bg-[#083059] border-[1.5px] border-white/35 rounded-lg text-white placeholder:text-white/60 tabular-nums focus:outline-none focus:border-white focus:ring-2 focus:ring-white/25"
                         />
                       </div>
                     </div>
@@ -2291,7 +2291,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                               handlePrizeAmountChange(p.prize_no, (e.target as HTMLInputElement).value, 'TRUST');
                             }
                           }}
-                          className="w-full min-h-[38px] sm:min-h-[30px] text-xs font-black px-2.5 py-1 bg-[#005a7a] border-[1.5px] border-white/35 rounded-lg text-white placeholder:text-white/60 tabular-nums focus:outline-none focus:border-white focus:ring-2 focus:ring-white/25"
+                          className="w-full min-h-[38px] sm:min-h-[30px] text-xs font-black px-2.5 py-1 bg-[#083059] border-[1.5px] border-white/35 rounded-lg text-white placeholder:text-white/60 tabular-nums focus:outline-none focus:border-white focus:ring-2 focus:ring-white/25"
                         />
                       </div>
                     </div>
@@ -2307,7 +2307,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs sm:text-sm">
               <thead>
-                <tr className="bg-slate-900 text-white text-[11px] font-black uppercase tracking-wider border-b border-slate-800">
+                <tr className="bg-[#0A3C6E] text-white text-[11px] font-black uppercase tracking-wider border-b border-[#083059]">
                   <th className="py-3 px-3.5 sm:px-4 whitespace-nowrap">Prize #</th>
                   <th className="py-3 px-3.5 sm:px-4 whitespace-nowrap">Prize Item</th>
                   <th className="py-3 px-3.5 sm:px-4">Display Sponsor</th>
@@ -2492,7 +2492,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
             <div className="pt-2 border-t border-slate-100 flex justify-end">
               <button
                 onClick={() => setShowCategoryDrawer(false)}
-                className="px-4 py-2 bg-slate-900 text-white rounded-xl text-xs font-bold"
+                className="px-4 py-2 bg-[#0A3C6E] hover:bg-[#083059] text-white rounded-xl text-xs font-bold cursor-pointer"
               >
                 Close
               </button>
@@ -2616,7 +2616,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                 <button
                   type="submit"
                   disabled={isSavingContact}
-                  className="flex-1 bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white font-medium py-2.5 px-4 rounded-xl transition cursor-pointer"
+                  className="flex-1 bg-[#0A3C6E] hover:bg-[#1783C1] disabled:opacity-60 text-white font-medium py-2.5 px-4 rounded-xl transition cursor-pointer"
                 >
                   {isSavingContact ? 'Saving...' : 'Save Number'}
                 </button>

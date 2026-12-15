@@ -2365,12 +2365,12 @@ export default function App() {
   // Loading state gate
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-900 flex flex-col items-center justify-center font-sans text-white p-8">
+      <div className="min-h-screen bg-[#0A3C6E] flex flex-col items-center justify-center font-sans text-white p-8">
         <div className="text-center space-y-6">
-          <Loader2 className="w-12 h-12 text-blue-500 animate-spin mx-auto" />
+          <Loader2 className="w-12 h-12 text-[#1783C1] animate-spin mx-auto" />
           <div className="space-y-1">
-            <h2 className="text-xs font-black uppercase tracking-wider text-slate-200">Verifying Security Credentials</h2>
-            <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Connecting to Firestore server security hub...</p>
+            <h2 className="text-xs font-black uppercase tracking-wider text-white">Verifying Security Credentials</h2>
+            <p className="text-[10px] text-white/70 font-bold uppercase tracking-widest">Connecting to Firestore server security hub...</p>
           </div>
         </div>
       </div>
@@ -2394,7 +2394,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#C9C5B1] font-sans text-slate-900">
+    <div className="min-h-screen bg-[#EFF3F7] font-sans text-[#333333]">
       <Sidebar 
         activeTab={activeTab} 
         setActiveTab={setActiveTab} 
@@ -2419,11 +2419,11 @@ export default function App() {
         isSidebarOpen ? "md:ml-[296px]" : "md:ml-[84px]"
       )}>
         {/* Top Header (Mobile Only) */}
-        <div className="md:hidden bg-white border-b border-slate-200 p-3 flex items-center justify-between sticky top-0 z-30 font-sans">
+        <div className="md:hidden bg-white border-b border-[#0A3C6E]/12 p-3 flex items-center justify-between sticky top-0 z-30 font-sans">
           <div className="flex items-center gap-2 min-w-0">
             <button 
               onClick={() => setIsSidebarOpen(true)}
-              className="p-1.5 text-slate-700 hover:bg-slate-100 rounded-lg transition-all cursor-pointer shrink-0 active:scale-95"
+              className="p-1.5 text-[#333333] hover:bg-[#EAF4FB] rounded-lg transition-all cursor-pointer shrink-0 active:scale-95"
               title="Open Navigation Menu"
               aria-label="Open Navigation Menu"
             >
@@ -2431,17 +2431,17 @@ export default function App() {
             </button>
             <button 
               onClick={handleGoHomeOverview}
-              className="flex items-center gap-2 hover:opacity-90 active:scale-95 transition-all duration-150 text-left text-slate-950 bg-transparent border-0 min-w-0 cursor-pointer p-1 -m-1 rounded-xl hover:bg-slate-50/80 active:bg-slate-100 select-none"
+              className="flex items-center gap-2 hover:opacity-90 active:scale-95 transition-all duration-150 text-left text-[#0A3C6E] bg-transparent border-0 min-w-0 cursor-pointer p-1 -m-1 rounded-xl hover:bg-[#EAF4FB]/60 active:bg-[#EAF4FB] select-none"
               title="Go to Home Overview"
             >
               {resolvedLogo ? (
                 <img src={resolvedLogo} alt="Logo" className="w-6 h-6 object-contain shrink-0" referrerPolicy="no-referrer" />
               ) : (
-                <div className="w-6 h-6 bg-blue-600 rounded flex items-center justify-center text-white font-bold text-[10px] shrink-0">C</div>
+                <div className="w-6 h-6 bg-[#0A3C6E] rounded flex items-center justify-center text-white font-bold text-[10px] shrink-0">C</div>
               )}
               <div className="flex flex-col min-w-0">
-                <span className="font-bold text-slate-900 text-xs tracking-tight uppercase truncate">ST.CASIMIR CHARITABLE TRUST</span>
-                <span className="text-[9px] font-semibold text-blue-600 tracking-wider truncate">SCC TRUST LUCKY COUPON SALE 2026</span>
+                <span className="font-bold text-[#0A3C6E] text-xs tracking-tight uppercase truncate">ST.CASIMIR CHARITABLE TRUST</span>
+                <span className="text-[9px] font-semibold text-[#1783C1] tracking-wider truncate">SCC TRUST LUCKY COUPON SALE 2026</span>
               </div>
             </button>
           </div>
@@ -2459,20 +2459,20 @@ export default function App() {
         </div>
 
         {/* Desktop Header (Logo/Title) */}
-        <div className="hidden md:flex items-center justify-between px-8 py-6 bg-white/70 backdrop-blur-md border-b border-slate-900/10 sticky top-0 z-30 font-sans">
+        <div className="hidden md:flex items-center justify-between px-8 py-6 bg-white/90 backdrop-blur-md border-b border-[#0A3C6E]/12 sticky top-0 z-30 font-sans">
           <button 
             onClick={handleGoHomeOverview}
-            className="flex items-center gap-4 hover:opacity-90 active:scale-95 transition-all duration-150 text-left bg-transparent border-0 cursor-pointer p-2 -m-2 rounded-2xl hover:bg-slate-50/80 active:bg-slate-100 select-none"
+            className="flex items-center gap-4 hover:opacity-90 active:scale-95 transition-all duration-150 text-left bg-transparent border-0 cursor-pointer p-2 -m-2 rounded-2xl hover:bg-[#EAF4FB]/60 active:bg-[#EAF4FB] select-none"
             title="Go to Home Overview"
           >
             {resolvedLogo ? (
               <img src={resolvedLogo} alt="Logo" className="w-10 h-10 object-contain rounded-lg shadow-sm" referrerPolicy="no-referrer" />
             ) : (
-              <div className="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center text-white font-bold text-sm shrink-0">C</div>
+              <div className="w-10 h-10 bg-[#0A3C6E] rounded-lg flex items-center justify-center text-white font-bold text-sm shrink-0">C</div>
             )}
             <div className="flex flex-col">
-              <h2 className="text-base font-black text-slate-900 tracking-tight">ST.CASIMIR CHARITABLE TRUST</h2>
-              <p className="text-xs font-bold text-blue-600 uppercase tracking-widest mt-0.5">SCC TRUST LUCKY COUPON SALE 2026</p>
+              <h2 className="text-base font-black text-[#0A3C6E] tracking-tight">ST.CASIMIR CHARITABLE TRUST</h2>
+              <p className="text-xs font-bold text-[#1783C1] uppercase tracking-widest mt-0.5">SCC TRUST LUCKY COUPON SALE 2026</p>
             </div>
           </button>
           <div className="flex items-center gap-6">

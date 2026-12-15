@@ -343,8 +343,8 @@ const Dashboard: React.FC<DashboardProps> = ({
   const CustomChartTooltip = ({ active, payload, label }: any) => {
     if (active && payload && payload.length) {
       return (
-        <div className="bg-slate-900 text-white p-3 rounded-xl shadow-lg border border-slate-800 text-xs text-left">
-          <p className="font-bold text-slate-300 mb-1">{label} Jun</p>
+        <div className="bg-[#333333] text-white p-3 rounded-xl shadow-lg border border-[#0A3C6E] text-xs text-left">
+          <p className="font-bold text-white/80 mb-1">{label} Jun</p>
           {payload.map((entry: any, index: number) => (
             <p key={index} className="font-mono flex justify-between gap-4" style={{ color: entry.stroke || entry.color }}>
               <span className="uppercase font-bold tracking-wider">{entry.name}:</span>
@@ -361,13 +361,13 @@ const Dashboard: React.FC<DashboardProps> = ({
     switch (color) {
       case 'bg-blue-600':
         return {
-          iconWrap: 'bg-blue-50 text-blue-600 ring-1 ring-blue-100/90',
-          valuePill: 'bg-slate-50/95 text-slate-900 border-slate-100/90',
+          iconWrap: 'bg-[#EAF4FB] text-[#1783C1] ring-1 ring-[#1783C1]/20',
+          valuePill: 'bg-[#EFF3F7] text-[#0A3C6E] border-[#0A3C6E]/12',
         };
       case 'bg-amber-500':
         return {
           iconWrap: 'bg-amber-50 text-amber-600 ring-1 ring-amber-100/90',
-          valuePill: 'bg-amber-50/55 text-slate-900 border-amber-100/80',
+          valuePill: 'bg-amber-50/55 text-[#333333] border-amber-100/80',
         };
       case 'bg-red-600':
       case 'bg-rose-600':
@@ -384,8 +384,8 @@ const Dashboard: React.FC<DashboardProps> = ({
         };
       case 'bg-indigo-600':
         return {
-          iconWrap: 'bg-indigo-50 text-indigo-600 ring-1 ring-indigo-100/90',
-          valuePill: 'bg-indigo-50/60 text-indigo-700 border-indigo-100/80',
+          iconWrap: 'bg-[#E9F0F7] text-[#0A3C6E] ring-1 ring-[#0A3C6E]/20',
+          valuePill: 'bg-[#EFF3F7] text-[#0A3C6E] border-[#0A3C6E]/15',
         };
       case 'bg-teal-600':
         return {
@@ -404,8 +404,8 @@ const Dashboard: React.FC<DashboardProps> = ({
         };
       default:
         return {
-          iconWrap: 'bg-slate-100 text-slate-700 ring-1 ring-slate-200/80',
-          valuePill: 'bg-slate-100/80 text-slate-800 border-slate-200/80',
+          iconWrap: 'bg-[#333333]/10 text-[#333333] ring-1 ring-[#333333]/20',
+          valuePill: 'bg-[#EFF3F7] text-[#333333] border-[#333333]/15',
         };
     }
   };
@@ -425,7 +425,7 @@ const Dashboard: React.FC<DashboardProps> = ({
               : "p-2.5 sm:p-3.5 gap-1.5 sm:gap-2",
           isCustomBg
             ? cardBg
-            : "bg-white border border-slate-100/90 shadow-[0_6px_20px_-6px_rgba(15,23,42,0.08),0_2px_6px_-2px_rgba(15,23,42,0.04)] hover:shadow-[0_12px_26px_-8px_rgba(15,23,42,0.12)]",
+            : "bg-white border border-[#0A3C6E]/10 shadow-[0_6px_20px_-6px_rgba(10,60,110,0.08),0_2px_6px_-2px_rgba(10,60,110,0.04)] hover:shadow-[0_12px_26px_-8px_rgba(10,60,110,0.14)]",
           onClick && "cursor-pointer active:scale-95",
           className
         )}
@@ -442,7 +442,7 @@ const Dashboard: React.FC<DashboardProps> = ({
         <div className="min-w-0 w-full text-center">
           <span className={cn(
             "text-[10px] sm:text-xs font-semibold tracking-tight block truncate",
-            isCustomBg ? "text-red-100" : "text-slate-600"
+            isCustomBg ? "text-red-100" : "text-[#333333]/80"
           )}>
             {title}
           </span>
@@ -464,10 +464,10 @@ const Dashboard: React.FC<DashboardProps> = ({
           {subValue !== undefined && subLabel && (
             <p className={cn(
               "text-[9px] sm:text-[10px] font-medium flex items-center justify-center gap-1 mt-1 truncate",
-              isCustomBg ? "text-red-200" : "text-slate-400"
+              isCustomBg ? "text-red-200" : "text-[#333333]/55"
             )}>
               <span>{subLabel}:</span>
-              <span className={cn("font-semibold", isCustomBg ? "text-white" : "text-slate-600")}>
+              <span className={cn("font-semibold", isCustomBg ? "text-white" : "text-[#0A3C6E]")}>
                 {typeof subValue === 'number' ? (
                   <AnimatedNumber value={subValue} prefix={subIsCurrency ? '₹' : ''} suffix={subSuffix} />
                 ) : (
@@ -486,18 +486,18 @@ const Dashboard: React.FC<DashboardProps> = ({
     <div id="dashboard-overview-top" className="space-y-6 animate-in fade-in duration-500">
       <header className="flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-4">
         <div className="hidden md:block">
-          <h2 className="text-xl font-black text-slate-800 tracking-tight uppercase">Overview</h2>
+          <h2 className="text-xl font-black text-[#0A3C6E] tracking-tight uppercase">Overview</h2>
         </div>
         <div className="flex items-center justify-between gap-1.5 w-full md:w-auto">
           <div className="flex items-center justify-between md:justify-start gap-1.5 w-full md:w-auto">
-            <div className="flex items-center gap-0.5 md:gap-1 bg-slate-100 p-0.5 md:p-1 rounded-xl md:rounded-2xl border border-slate-200 shadow-inner shrink-0">
+            <div className="flex items-center gap-0.5 md:gap-1 bg-white/85 p-0.5 md:p-1 rounded-xl md:rounded-2xl border border-[#0A3C6E]/15 shadow-inner shrink-0">
               <button
                 onClick={() => setTimeframe('overall')}
                 className={cn(
-                  "px-2 py-1 md:px-3 md:py-1.5 rounded-lg md:rounded-xl text-[10px] md:text-xs font-black transition-all uppercase tracking-wider",
+                  "px-2 py-1 md:px-3 md:py-1.5 rounded-lg md:rounded-xl text-[10px] md:text-xs font-black transition-all uppercase tracking-wider cursor-pointer",
                   timeframe === 'overall'
-                    ? "bg-white text-blue-600 shadow-sm"
-                    : "text-slate-500 hover:text-slate-800"
+                    ? "bg-[#0A3C6E] text-white shadow-sm"
+                    : "text-[#333333]/75 hover:text-[#0A3C6E]"
                 )}
               >
                 Overall
@@ -505,17 +505,17 @@ const Dashboard: React.FC<DashboardProps> = ({
               <button
                 onClick={() => setTimeframe('today')}
                 className={cn(
-                  "px-2 py-1 md:px-3 md:py-1.5 rounded-lg md:rounded-xl text-[10px] md:text-xs font-black transition-all uppercase tracking-wider",
+                  "px-2 py-1 md:px-3 md:py-1.5 rounded-lg md:rounded-xl text-[10px] md:text-xs font-black transition-all uppercase tracking-wider cursor-pointer",
                   timeframe === 'today'
-                    ? "bg-white text-blue-600 shadow-sm"
-                    : "text-slate-500 hover:text-slate-800"
+                    ? "bg-[#0A3C6E] text-white shadow-sm"
+                    : "text-[#333333]/75 hover:text-[#0A3C6E]"
                 )}
               >
                 Today's Sale
               </button>
             </div>
-            <div className="bg-blue-50 px-2 py-1 md:px-4 md:py-2 rounded-xl md:rounded-2xl border border-blue-100 shrink-0">
-              <span className="text-blue-700 font-extrabold text-[10px] md:text-xs font-mono whitespace-nowrap"> {currentTimeStr || getTodayFormattedIST()}</span>
+            <div className="bg-white px-2 py-1 md:px-4 md:py-2 rounded-xl md:rounded-2xl border border-[#1783C1]/25 shrink-0">
+              <span className="text-[#0A3C6E] font-extrabold text-[10px] md:text-xs font-mono whitespace-nowrap"> {currentTimeStr || getTodayFormattedIST()}</span>
             </div>
           </div>
           
@@ -524,7 +524,7 @@ const Dashboard: React.FC<DashboardProps> = ({
             <button 
               onClick={() => (window as any).setActiveTab?.('prize-collection')}
               title="Open Prize Collection"
-              className="flex items-center gap-1.5 px-2.5 py-1 md:px-3 md:py-2 rounded-xl md:rounded-2xl text-[10px] md:text-xs font-black uppercase tracking-wider transition-all cursor-pointer shrink-0 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 active:scale-95 text-white shadow-md shadow-amber-500/20"
+              className="flex items-center gap-1.5 px-2.5 py-1 md:px-3 md:py-2 rounded-xl md:rounded-2xl text-[10px] md:text-xs font-black uppercase tracking-wider transition-all cursor-pointer shrink-0 bg-[#0A3C6E] hover:bg-[#083059] active:scale-95 text-white shadow-md shadow-[#0A3C6E]/20"
             >
               <Gift size={14} className="text-white" />
               <span className="hidden sm:inline">Prizes</span>
@@ -538,7 +538,7 @@ const Dashboard: React.FC<DashboardProps> = ({
                 "hidden md:flex items-center gap-1.5 px-3 py-1.5 md:px-4 md:py-2 rounded-xl md:rounded-2xl text-[10px] md:text-xs font-black uppercase tracking-wider transition-all cursor-pointer shrink-0",
                 permissions?.canShareReport === false
                   ? "bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed opacity-65"
-                  : "bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 active:scale-95 text-white shadow-md shadow-indigo-600/20"
+                  : "bg-gradient-to-r from-[#0A3C6E] to-[#1783C1] hover:from-[#083059] hover:to-[#136fa5] active:scale-95 text-white shadow-md shadow-[#1783C1]/25"
               )}
             >
               <Share2 size={13} className={permissions?.canShareReport === false ? "" : "animate-pulse"} />
@@ -557,42 +557,42 @@ const Dashboard: React.FC<DashboardProps> = ({
             const el = document.getElementById('dashboard-add-sale-form-container');
             if (el) el.scrollIntoView({ behavior: 'smooth' });
           }}
-          className="flex flex-col items-center justify-center p-3 md:p-4 bg-blue-600 text-white rounded-xl md:rounded-2xl shadow-md hover:bg-blue-700 transition-all active:scale-95 cursor-pointer text-center"
+          className="flex flex-col items-center justify-center p-3 md:p-4 bg-[#1783C1] text-white rounded-xl md:rounded-2xl shadow-md hover:bg-[#136fa5] transition-all active:scale-95 cursor-pointer text-center"
         >
           <PlusCircle className="mb-1.5 w-5 h-5" />
           <span className="text-[10px] md:text-xs font-bold uppercase tracking-wider">Add Sale</span>
         </button>
         <button 
           onClick={() => (window as any).setActiveTab?.('transactions')}
-          className="flex flex-col items-center justify-center p-3 md:p-4 bg-slate-800 text-white rounded-xl md:rounded-2xl shadow-md hover:bg-slate-900 transition-all active:scale-95 cursor-pointer text-center"
+          className="flex flex-col items-center justify-center p-3 md:p-4 bg-[#333333] text-white rounded-xl md:rounded-2xl shadow-md hover:bg-[#222222] transition-all active:scale-95 cursor-pointer text-center"
         >
           <History className="mb-1.5 w-5 h-5" />
           <span className="text-[10px] md:text-xs font-bold uppercase tracking-wider">Sales History</span>
         </button>
         <button 
           onClick={() => (window as any).setActiveTab?.('credit')}
-          className="flex flex-col items-center justify-center p-3 md:p-4 bg-red-600 text-white rounded-xl md:rounded-2xl shadow-md hover:bg-red-700 transition-all active:scale-95 cursor-pointer text-center"
+          className="flex flex-col items-center justify-center p-3 md:p-4 bg-[#0A3C6E] text-white rounded-xl md:rounded-2xl shadow-md hover:bg-[#083059] transition-all active:scale-95 cursor-pointer text-center"
         >
           <CreditCard className="mb-1.5 w-5 h-5" />
           <span className="text-[10px] md:text-xs font-bold uppercase tracking-wider">Credit</span>
         </button>
         <button 
           onClick={() => (window as any).setActiveTab?.('prize-collection')}
-          className="flex flex-col items-center justify-center p-3 md:p-4 bg-gradient-to-br from-amber-500 to-amber-600 text-white rounded-xl md:rounded-2xl shadow-md hover:from-amber-600 hover:to-amber-700 transition-all active:scale-95 cursor-pointer text-center"
+          className="flex flex-col items-center justify-center p-3 md:p-4 bg-gradient-to-br from-[#0A3C6E] to-[#1783C1] text-white rounded-xl md:rounded-2xl shadow-md hover:from-[#083059] hover:to-[#136fa5] transition-all active:scale-95 cursor-pointer text-center"
         >
           <Gift className="mb-1.5 w-5 h-5" />
           <span className="text-[10px] md:text-xs font-bold uppercase tracking-wider">Prize Collection</span>
         </button>
         <button 
           onClick={() => (window as any).setActiveTab?.('secretary-handover')}
-          className="flex flex-col items-center justify-center p-3 md:p-4 bg-emerald-600 text-white rounded-xl md:rounded-2xl shadow-md hover:bg-emerald-700 transition-all active:scale-95 cursor-pointer text-center"
+          className="flex flex-col items-center justify-center p-3 md:p-4 bg-[#1783C1] text-white rounded-xl md:rounded-2xl shadow-md hover:bg-[#136fa5] transition-all active:scale-95 cursor-pointer text-center"
         >
           <Users className="mb-1.5 w-5 h-5" />
           <span className="text-[10px] md:text-xs font-bold uppercase tracking-wider">Treasury Handover</span>
         </button>
         <button 
           onClick={() => (window as any).setActiveTab?.('income-expense')}
-          className="flex flex-col items-center justify-center p-3 md:p-4 bg-indigo-600 text-white rounded-xl md:rounded-2xl shadow-md hover:bg-indigo-700 transition-all active:scale-95 cursor-pointer text-center"
+          className="flex flex-col items-center justify-center p-3 md:p-4 bg-[#0A3C6E] text-white rounded-xl md:rounded-2xl shadow-md hover:bg-[#083059] transition-all active:scale-95 cursor-pointer text-center"
         >
           <TrendingDown className="mb-1.5 w-5 h-5" />
           <span className="text-[10px] md:text-xs font-bold uppercase tracking-wider">Income & Expense</span>
@@ -601,8 +601,8 @@ const Dashboard: React.FC<DashboardProps> = ({
 
       {/* SECTION 1: Coupon Sales Ledger */}
       <section className="space-y-3">
-        <div className="flex items-center gap-2 border-l-4 border-blue-600 pl-2">
-          <h3 className="font-black text-slate-800 text-xs md:text-sm uppercase tracking-widest">Coupon Sales</h3>
+        <div className="flex items-center gap-2 border-l-4 border-[#1783C1] pl-2">
+          <h3 className="font-black text-[#0A3C6E] text-xs md:text-sm uppercase tracking-widest">Coupon Sales</h3>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3">
           <StatCard 
@@ -657,8 +657,8 @@ const Dashboard: React.FC<DashboardProps> = ({
         {/* Dynamic Payment methods sub-row */}
         {nonCashCreditMethods.filter(m => !m.isDisabled || getAmountByMethod(m.id, timeframe) > 0).length > 0 && (
           <div className="space-y-3 pt-2">
-            <div className="flex items-center gap-2 border-l-4 border-indigo-600 pl-2">
-              <h4 className="font-black text-slate-800 text-xs md:text-sm uppercase tracking-widest">Each UPI Receipts</h4>
+            <div className="flex items-center gap-2 border-l-4 border-[#0A3C6E] pl-2">
+              <h4 className="font-black text-[#0A3C6E] text-xs md:text-sm uppercase tracking-widest">Each UPI Receipts</h4>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
               {nonCashCreditMethods
@@ -701,17 +701,17 @@ const Dashboard: React.FC<DashboardProps> = ({
       {/* SECTION 2: Income & Expense Summary */}
       {permissions?.hideIncomeExpense !== true && (
         <section className="space-y-3">
-          <div className="flex items-center justify-between border-l-4 border-indigo-600 pl-2">
+          <div className="flex items-center justify-between border-l-4 border-[#1783C1] pl-2">
             <div className="flex items-center gap-2">
-              <TrendingDown className="w-4 h-4 text-indigo-600" />
-              <h3 className="font-black text-slate-800 text-xs md:text-sm uppercase tracking-widest">
+              <TrendingDown className="w-4 h-4 text-[#1783C1]" />
+              <h3 className="font-black text-[#0A3C6E] text-xs md:text-sm uppercase tracking-widest">
                 Income & Expense
               </h3>
             </div>
             <button 
               type="button"
               onClick={() => (window as any).setActiveTab?.('income-expense')}
-              className="text-[10px] md:text-xs font-black uppercase tracking-wider text-indigo-600 hover:underline flex items-center gap-1 cursor-pointer"
+              className="text-[10px] md:text-xs font-black uppercase tracking-wider text-[#1783C1] hover:text-[#0A3C6E] hover:underline flex items-center gap-1 cursor-pointer"
             >
               <span>Open Income & Expense</span>
               <ArrowUpRight size={13} />
@@ -759,7 +759,7 @@ const Dashboard: React.FC<DashboardProps> = ({
             "w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer",
             permissions?.canShareReport === false
               ? "bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed opacity-65"
-              : "bg-gradient-to-r from-blue-600 to-indigo-600 active:scale-95 text-white shadow-md shadow-indigo-600/20"
+              : "bg-gradient-to-r from-[#0A3C6E] to-[#1783C1] active:scale-95 text-white shadow-md shadow-[#1783C1]/25"
           )}
         >
           <Share2 size={14} className={permissions?.canShareReport === false ? "" : "animate-pulse"} />
@@ -802,16 +802,16 @@ const Dashboard: React.FC<DashboardProps> = ({
       {isShareModalOpen && typeof document !== 'undefined' && createPortal(
         <div 
           onClick={(e) => { if (e.target === e.currentTarget) setIsShareModalOpen(false); }}
-          className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 z-[99999] animate-in fade-in duration-200"
+          className="fixed inset-0 bg-[#0A3C6E]/60 backdrop-blur-sm flex items-center justify-center p-4 z-[99999] animate-in fade-in duration-200"
         >
-          <div className="bg-white rounded-2xl md:rounded-3xl p-6 md:p-8 max-w-sm w-full shadow-2xl border border-slate-100 transform scale-100 animate-in zoom-in duration-300">
+          <div className="bg-white rounded-2xl md:rounded-3xl p-6 md:p-8 max-w-sm w-full shadow-2xl border border-[#0A3C6E]/15 transform scale-100 animate-in zoom-in duration-300">
             <div className="text-center mb-6">
-              <h2 className="mx-auto w-12 h-12 bg-indigo-50 border border-indigo-100 text-indigo-600 rounded-full flex items-center justify-center mb-3">
+              <h2 className="mx-auto w-12 h-12 bg-[#EAF4FB] border border-[#1783C1]/25 text-[#1783C1] rounded-full flex items-center justify-center mb-3">
                 <Share2 size={24} />
               </h2>
-              <h3 className="font-black text-slate-800 text-lg uppercase tracking-tight">Share Report</h3>
-              <p className="text-slate-600 text-xs mt-1 font-bold">Select Report Period</p>
-              <p className="text-slate-400 text-[10px] mt-0.5">Choose report timeframe to download & share</p>
+              <h3 className="font-black text-[#0A3C6E] text-lg uppercase tracking-tight">Share Report</h3>
+              <p className="text-[#333333] text-xs mt-1 font-bold">Select Report Period</p>
+              <p className="text-[#333333]/60 text-[10px] mt-0.5">Choose report timeframe to download & share</p>
             </div>
             
             <div className="space-y-2.5">
@@ -820,7 +820,7 @@ const Dashboard: React.FC<DashboardProps> = ({
                   setIsShareModalOpen(false);
                   await shareDailyCardByTimeframe('today');
                 }}
-                className="w-full flex flex-col items-center justify-center gap-0.5 p-3.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 font-bold text-white rounded-xl active:scale-[0.98] transition-all shadow-md cursor-pointer"
+                className="w-full flex flex-col items-center justify-center gap-0.5 p-3.5 bg-gradient-to-r from-[#0A3C6E] to-[#1783C1] hover:from-[#083059] hover:to-[#136fa5] font-bold text-white rounded-xl active:scale-[0.98] transition-all shadow-md cursor-pointer"
               >
                 <span className="text-xs font-black uppercase tracking-wider">Today's Report</span>
                 <span className="text-[10px] opacity-90 font-medium">Daily summary of today's sales</span>
@@ -831,15 +831,15 @@ const Dashboard: React.FC<DashboardProps> = ({
                   setIsShareModalOpen(false);
                   await shareDailyCardByTimeframe('overall');
                 }}
-                className="w-full flex flex-col items-center justify-center gap-0.5 p-3.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl font-bold active:scale-[0.98] transition-all shadow-sm cursor-pointer"
+                className="w-full flex flex-col items-center justify-center gap-0.5 p-3.5 bg-white border border-[#0A3C6E]/20 hover:bg-[#EAF4FB]/50 text-[#0A3C6E] rounded-xl font-bold active:scale-[0.98] transition-all shadow-sm cursor-pointer"
               >
                 <span className="text-xs font-black uppercase tracking-wider">Overall Report</span>
-                <span className="text-[10px] text-slate-500 font-semibold">Complete ledger breakdown</span>
+                <span className="text-[10px] text-[#333333]/65 font-semibold">Complete ledger breakdown</span>
               </button>
               
               <button
                 onClick={() => setIsShareModalOpen(false)}
-                className="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold rounded-xl text-xs uppercase tracking-wider active:scale-[0.98] transition-all cursor-pointer mt-2"
+                className="w-full py-2.5 bg-[#EFF3F7] hover:bg-[#D1E8F7]/60 text-[#333333] font-bold rounded-xl text-xs uppercase tracking-wider active:scale-[0.98] transition-all cursor-pointer mt-2"
               >
                 Cancel
               </button>

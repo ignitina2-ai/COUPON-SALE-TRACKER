@@ -252,8 +252,8 @@ const Sidebar: React.FC<SidebarProps> = ({
         className={cn(
           'group relative w-full flex items-center justify-between gap-2 px-3 py-2 text-left transition-all duration-150 cursor-pointer select-none',
           isActive
-            ? 'bg-white text-slate-900 font-bold rounded-l-xl rounded-r-none -mr-2.5 pr-5 shadow-md'
-            : 'text-slate-300 hover:text-white hover:bg-white/[0.08] rounded-xl'
+            ? 'bg-white text-[#0A3C6E] font-bold rounded-l-xl rounded-r-none -mr-2.5 pr-5 shadow-md'
+            : 'text-white/75 hover:text-white hover:bg-white/[0.1] rounded-xl'
         )}
       >
         <div className="flex items-center gap-2.5 min-w-0">
@@ -269,7 +269,7 @@ const Sidebar: React.FC<SidebarProps> = ({
               size={17}
               className={cn(
                 'shrink-0 transition-transform duration-150 group-hover:scale-105',
-                isActive ? 'text-blue-600' : 'text-slate-400 group-hover:text-white'
+                isActive ? 'text-[#1783C1]' : 'text-white/60 group-hover:text-white'
               )}
             />
           )}
@@ -281,8 +281,8 @@ const Sidebar: React.FC<SidebarProps> = ({
             className={cn(
               'text-[11px] font-bold tabular-nums px-1.5 py-0.5 rounded-md shrink-0',
               isActive
-                ? 'bg-blue-50 text-blue-700'
-                : 'bg-white/10 text-slate-300'
+                ? 'bg-[#EAF4FB] text-[#0A3C6E]'
+                : 'bg-white/15 text-white/85'
             )}
           >
             {item.badge}
@@ -303,15 +303,15 @@ const Sidebar: React.FC<SidebarProps> = ({
         className={cn(
           'group relative w-10 h-10 mx-auto flex items-center justify-center rounded-xl transition-all duration-150 cursor-pointer active:scale-95',
           isActive
-            ? 'bg-white text-slate-900 shadow-lg'
-            : 'text-slate-300 hover:text-white hover:bg-white/10'
+            ? 'bg-white text-[#0A3C6E] shadow-lg'
+            : 'text-white/75 hover:text-white hover:bg-white/10'
         )}
       >
         {showDot && item.dotColor ? (
           <span className="relative flex items-center justify-center">
             <item.icon
               size={17}
-              className={cn(isActive ? 'text-blue-600' : 'text-slate-300 group-hover:text-white')}
+              className={cn(isActive ? 'text-[#1783C1]' : 'text-white/75 group-hover:text-white')}
             />
             <span
               className={cn(
@@ -323,17 +323,17 @@ const Sidebar: React.FC<SidebarProps> = ({
         ) : (
           <item.icon
             size={18}
-            className={cn(isActive ? 'text-blue-600' : 'text-slate-300 group-hover:text-white')}
+            className={cn(isActive ? 'text-[#1783C1]' : 'text-white/75 group-hover:text-white')}
           />
         )}
 
         <span
           role="tooltip"
-          className="pointer-events-none hidden md:inline-flex items-center gap-1.5 absolute left-full top-1/2 -translate-y-1/2 ml-3.5 px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold whitespace-nowrap shadow-xl border border-white/15 opacity-0 translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 group-focus-visible:opacity-100 group-focus-visible:translate-x-0 transition-all duration-150 z-50"
+          className="pointer-events-none hidden md:inline-flex items-center gap-1.5 absolute left-full top-1/2 -translate-y-1/2 ml-3.5 px-3 py-1.5 rounded-xl bg-[#333333] text-white text-xs font-bold whitespace-nowrap shadow-xl border border-white/15 opacity-0 translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 group-focus-visible:opacity-100 group-focus-visible:translate-x-0 transition-all duration-150 z-50"
         >
           <span>{item.label}</span>
           {typeof item.badge === 'number' && (
-            <span className="text-[10px] text-blue-300 tabular-nums">{item.badge}</span>
+            <span className="text-[10px] text-[#6FB6E4] tabular-nums">{item.badge}</span>
           )}
         </span>
       </button>
@@ -345,7 +345,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       {/* Mobile Backdrop */}
       <div
         className={cn(
-          'fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-40 md:hidden transition-opacity duration-300 ease-out print:hidden',
+          'fixed inset-0 bg-[#0A3C6E]/60 backdrop-blur-xs z-40 md:hidden transition-opacity duration-300 ease-out print:hidden',
           isOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         )}
         onClick={() => setIsOpen(false)}
@@ -356,7 +356,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       <aside
         className={cn(
           'fixed top-2.5 bottom-2.5 left-2.5 md:top-3 md:bottom-3 md:left-3 z-50 transform-gpu will-change-transform print:hidden',
-          'rounded-[28px] border border-white/15 shadow-[0_24px_60px_-15px_rgba(10,18,40,0.55)]',
+          'rounded-[28px] border border-white/15 shadow-[0_24px_60px_-15px_rgba(10,60,110,0.55)]',
           'transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]',
           isOpen
             ? 'translate-x-0 w-[280px] max-w-[calc(100vw-20px)] overflow-hidden'
@@ -366,8 +366,8 @@ const Sidebar: React.FC<SidebarProps> = ({
         {isOpen ? (
           /* ================= EXPANDED TWO-PANEL SHELL ================= */
           <div className="flex h-full w-full">
-            {/* Left Dark Indigo Panel */}
-            <div className="flex-1 min-w-0 bg-gradient-to-b from-[#1a2542] via-[#131d36] to-[#0f172a] text-white flex flex-col">
+            {/* Left Deep Navy Panel */}
+            <div className="flex-1 min-w-0 bg-gradient-to-b from-[#0A3C6E] via-[#08315c] to-[#062445] text-white flex flex-col">
               {/* Brand Header */}
               <div className="px-3.5 pt-4 pb-3 flex items-center gap-2.5">
                 <button
@@ -382,7 +382,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                   className="flex items-center gap-2.5 min-w-0 text-left group cursor-pointer active:scale-95 transition-transform"
                   aria-label="Go to Home Overview"
                 >
-                  <div className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-400 to-indigo-600 ring-2 ring-white/20 shadow-lg shadow-blue-500/30 flex items-center justify-center shrink-0 overflow-hidden">
+                  <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#1783C1] to-[#0A3C6E] ring-2 ring-white/25 shadow-lg shadow-[#1783C1]/30 flex items-center justify-center shrink-0 overflow-hidden">
                     {resolvedLogo ? (
                       <img
                         src={resolvedLogo}
@@ -398,7 +398,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                     <div className="font-bold text-sm tracking-tight text-white truncate">
                       COUPON SALE
                     </div>
-                    <div className="text-[10px] font-medium text-slate-400 truncate">
+                    <div className="text-[10px] font-medium text-white/70 truncate">
                       SCC Trust Workspace
                     </div>
                   </div>
@@ -407,8 +407,8 @@ const Sidebar: React.FC<SidebarProps> = ({
 
               {/* Search Input */}
               <div className="px-3 pb-2.5">
-                <div className="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-white/[0.08] border border-white/10 focus-within:bg-white/[0.12] focus-within:border-blue-400/50 transition-colors">
-                  <Search size={14} className="text-slate-400 shrink-0" />
+                <div className="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-white/[0.08] border border-white/15 focus-within:bg-white/[0.14] focus-within:border-[#1783C1] transition-colors">
+                  <Search size={14} className="text-white/65 shrink-0" />
                   <input
                     ref={searchInputRef}
                     type="text"
@@ -416,19 +416,19 @@ const Sidebar: React.FC<SidebarProps> = ({
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search..."
                     aria-label="Search side menu"
-                    className="w-full bg-transparent text-xs font-medium text-white placeholder:text-slate-400 outline-none"
+                    className="w-full bg-transparent text-xs font-medium text-white placeholder:text-white/60 outline-none"
                   />
                   {searchQuery ? (
                     <button
                       type="button"
                       onClick={() => setSearchQuery('')}
-                      className="text-slate-400 hover:text-white cursor-pointer"
+                      className="text-white/65 hover:text-white cursor-pointer"
                       aria-label="Clear search"
                     >
                       <X size={13} />
                     </button>
                   ) : (
-                    <span className="hidden sm:inline-block text-[10px] font-semibold text-slate-400 bg-white/10 px-1.5 py-0.5 rounded shrink-0">
+                    <span className="hidden sm:inline-block text-[10px] font-semibold text-white/75 bg-white/15 px-1.5 py-0.5 rounded shrink-0">
                       ⌘K
                     </span>
                   )}
@@ -440,8 +440,8 @@ const Sidebar: React.FC<SidebarProps> = ({
                 {primaryItems.map((item) => renderExpandedNavButton(item, false))}
 
                 {managementItems.length > 0 && (
-                  <div className="pt-2.5 mt-2 border-t border-white/10 space-y-1">
-                    <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-widest text-slate-400/80">
+                  <div className="pt-2.5 mt-2 border-t border-white/15 space-y-1">
+                    <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-widest text-white/60">
                       Operations
                     </div>
                     {managementItems.map((item) => renderExpandedNavButton(item, true))}
@@ -449,22 +449,22 @@ const Sidebar: React.FC<SidebarProps> = ({
                 )}
 
                 {filteredItems.length === 0 && (
-                  <div className="px-3 py-6 text-center text-xs text-slate-400">
+                  <div className="px-3 py-6 text-center text-xs text-white/65">
                     No matching sections
                   </div>
                 )}
               </nav>
 
               {/* Bottom APK Card & User Profile */}
-              <div className="p-2.5 space-y-2 border-t border-white/10">
-                <div className="bg-white/[0.06] border border-white/10 rounded-2xl p-2.5 flex items-center justify-between gap-2">
+              <div className="p-2.5 space-y-2 border-t border-white/15">
+                <div className="bg-white/[0.08] border border-white/15 rounded-2xl p-2.5 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     <div
                       className={cn(
                         'w-7 h-7 rounded-xl flex items-center justify-center shrink-0',
                         isInstalled
                           ? 'bg-emerald-500/20 text-emerald-300'
-                          : 'bg-blue-500/20 text-blue-300'
+                          : 'bg-[#1783C1]/25 text-sky-200'
                       )}
                     >
                       {isInstalled ? <CheckCircle2 size={15} /> : <Download size={15} />}
@@ -473,7 +473,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                       <div className="text-[11px] font-bold text-white truncate">
                         {isInstalled ? 'App Active' : 'Install App'}
                       </div>
-                      <div className="text-[9px] text-slate-400 truncate">v{version}</div>
+                      <div className="text-[9px] text-white/65 truncate">v{version}</div>
                     </div>
                   </div>
                   <button
@@ -483,7 +483,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                       'px-2.5 py-1 rounded-lg text-[10px] font-bold shrink-0 transition active:scale-95 cursor-pointer',
                       isInstalled
                         ? 'bg-emerald-500/20 text-emerald-300'
-                        : 'bg-white text-slate-900 hover:bg-blue-50'
+                        : 'bg-white text-[#0A3C6E] hover:bg-[#EAF4FB]'
                     )}
                   >
                     {isInstalled ? 'Ready' : 'APK'}
@@ -515,13 +515,13 @@ const Sidebar: React.FC<SidebarProps> = ({
               </div>
             </div>
 
-            {/* Right Slim White Utility Rail (Signature Video Look) */}
-            <div className="w-[46px] bg-white text-slate-700 flex flex-col items-center justify-between py-3.5 border-l border-slate-200/80 shrink-0">
+            {/* Right Slim White Utility Rail */}
+            <div className="w-[46px] bg-white text-[#333333] flex flex-col items-center justify-between py-3.5 border-l border-[#0A3C6E]/12 shrink-0">
               {/* Top: Collapse / Close Toggle */}
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
-                className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center transition active:scale-90 cursor-pointer"
+                className="w-8 h-8 rounded-full bg-[#EFF3F7] hover:bg-[#D1E8F7] text-[#0A3C6E] flex items-center justify-center transition active:scale-90 cursor-pointer"
                 title="Collapse sidebar"
                 aria-label="Collapse sidebar"
               >
@@ -533,7 +533,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                 <button
                   type="button"
                   onClick={handleQuickAddSale}
-                  className="w-8 h-8 rounded-full bg-blue-50 hover:bg-blue-100 text-blue-600 flex items-center justify-center transition active:scale-90 cursor-pointer"
+                  className="w-8 h-8 rounded-full bg-[#EAF4FB] hover:bg-[#D1E8F7] text-[#1783C1] flex items-center justify-center transition active:scale-90 cursor-pointer"
                   title="New Coupon Sale"
                   aria-label="New Coupon Sale"
                 >
@@ -545,8 +545,8 @@ const Sidebar: React.FC<SidebarProps> = ({
                   className={cn(
                     'w-8 h-8 rounded-full flex items-center justify-center transition active:scale-90 cursor-pointer',
                     activeTab === 'book-wise'
-                      ? 'bg-slate-900 text-white'
-                      : 'hover:bg-slate-100 text-slate-600'
+                      ? 'bg-[#0A3C6E] text-white'
+                      : 'hover:bg-[#EFF3F7] text-[#333333]/75'
                   )}
                   title="Book Wise"
                   aria-label="Book Wise"
@@ -559,8 +559,8 @@ const Sidebar: React.FC<SidebarProps> = ({
                   className={cn(
                     'w-8 h-8 rounded-full flex items-center justify-center transition active:scale-90 cursor-pointer',
                     activeTab === 'checklist'
-                      ? 'bg-slate-900 text-white'
-                      : 'hover:bg-slate-100 text-slate-600'
+                      ? 'bg-[#0A3C6E] text-white'
+                      : 'hover:bg-[#EFF3F7] text-[#333333]/75'
                   )}
                   title="Checklist"
                   aria-label="Checklist"
@@ -570,7 +570,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-600 flex items-center justify-center transition active:scale-90 cursor-pointer"
+                  className="w-8 h-8 rounded-full hover:bg-[#EFF3F7] text-[#333333]/75 flex items-center justify-center transition active:scale-90 cursor-pointer"
                   title="Print Current Page"
                   aria-label="Print Current Page"
                 >
@@ -598,14 +598,14 @@ const Sidebar: React.FC<SidebarProps> = ({
             </div>
           </div>
         ) : (
-          /* ================= COLLAPSED COMPACT DARK RAIL ================= */
-          <div className="h-full w-full bg-gradient-to-b from-[#1a2542] via-[#131d36] to-[#0f172a] text-white rounded-[28px] flex flex-col items-center py-3 px-1.5">
+          /* ================= COLLAPSED COMPACT NAVY RAIL ================= */
+          <div className="h-full w-full bg-gradient-to-b from-[#0A3C6E] via-[#08315c] to-[#062445] text-white rounded-[28px] flex flex-col items-center py-3 px-1.5">
             {/* Top Brand + Expand Trigger */}
-            <div className="flex flex-col items-center gap-2 pb-2 border-b border-white/10 w-full">
+            <div className="flex flex-col items-center gap-2 pb-2 border-b border-white/15 w-full">
               <button
                 type="button"
                 onClick={() => setIsOpen(true)}
-                className="group relative w-10 h-10 rounded-full bg-gradient-to-br from-blue-400 to-indigo-600 ring-2 ring-white/20 shadow-lg shadow-blue-500/30 flex items-center justify-center cursor-pointer active:scale-95 transition-transform"
+                className="group relative w-10 h-10 rounded-full bg-gradient-to-br from-[#1783C1] to-[#0A3C6E] ring-2 ring-white/25 shadow-lg shadow-[#1783C1]/30 flex items-center justify-center cursor-pointer active:scale-95 transition-transform"
                 aria-label="Expand sidebar"
               >
                 {resolvedLogo ? (
@@ -620,7 +620,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                 )}
                 <span
                   role="tooltip"
-                  className="pointer-events-none hidden md:inline-flex items-center absolute left-full top-1/2 -translate-y-1/2 ml-3.5 px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold whitespace-nowrap shadow-xl border border-white/15 opacity-0 translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-150 z-50"
+                  className="pointer-events-none hidden md:inline-flex items-center absolute left-full top-1/2 -translate-y-1/2 ml-3.5 px-3 py-1.5 rounded-xl bg-[#333333] text-white text-xs font-bold whitespace-nowrap shadow-xl border border-white/15 opacity-0 translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-150 z-50"
                 >
                   Expand
                 </span>
@@ -632,13 +632,13 @@ const Sidebar: React.FC<SidebarProps> = ({
                   setIsOpen(true);
                   setTimeout(() => searchInputRef.current?.focus(), 100);
                 }}
-                className="group relative w-9 h-9 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] text-slate-300 hover:text-white flex items-center justify-center transition cursor-pointer"
+                className="group relative w-9 h-9 rounded-xl bg-white/[0.1] hover:bg-white/[0.18] text-white/80 hover:text-white flex items-center justify-center transition cursor-pointer"
                 aria-label="Search menu"
               >
                 <Search size={16} />
                 <span
                   role="tooltip"
-                  className="pointer-events-none hidden md:inline-flex items-center absolute left-full top-1/2 -translate-y-1/2 ml-3.5 px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold whitespace-nowrap shadow-xl border border-white/15 opacity-0 translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-150 z-50"
+                  className="pointer-events-none hidden md:inline-flex items-center absolute left-full top-1/2 -translate-y-1/2 ml-3.5 px-3 py-1.5 rounded-xl bg-[#333333] text-white text-xs font-bold whitespace-nowrap shadow-xl border border-white/15 opacity-0 translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-150 z-50"
                 >
                   Search (⌘K)
                 </span>
@@ -659,11 +659,11 @@ const Sidebar: React.FC<SidebarProps> = ({
             </nav>
 
             {/* Bottom Avatar & Sign Out */}
-            <div className="pt-2 border-t border-white/10 w-full flex flex-col items-center gap-2">
+            <div className="pt-2 border-t border-white/15 w-full flex flex-col items-center gap-2">
               <button
                 type="button"
                 onClick={() => setIsOpen(true)}
-                className="group relative w-9 h-9 rounded-full overflow-hidden ring-2 ring-white/15 cursor-pointer active:scale-95 transition-transform"
+                className="group relative w-9 h-9 rounded-full overflow-hidden ring-2 ring-white/20 cursor-pointer active:scale-95 transition-transform"
                 aria-label="Account & Expand"
               >
                 {user?.photoURL ? (
@@ -674,13 +674,13 @@ const Sidebar: React.FC<SidebarProps> = ({
                     referrerPolicy="no-referrer"
                   />
                 ) : (
-                  <div className="w-full h-full bg-gradient-to-br from-amber-300 to-orange-400 text-slate-900 font-black text-xs flex items-center justify-center">
+                  <div className="w-full h-full bg-[#1783C1] text-white font-black text-xs flex items-center justify-center">
                     {userInitials}
                   </div>
                 )}
                 <span
                   role="tooltip"
-                  className="pointer-events-none hidden md:inline-flex items-center absolute left-full top-1/2 -translate-y-1/2 ml-3.5 px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold whitespace-nowrap shadow-xl border border-white/15 opacity-0 translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-150 z-50"
+                  className="pointer-events-none hidden md:inline-flex items-center absolute left-full top-1/2 -translate-y-1/2 ml-3.5 px-3 py-1.5 rounded-xl bg-[#333333] text-white text-xs font-bold whitespace-nowrap shadow-xl border border-white/15 opacity-0 translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-150 z-50"
                 >
                   {user?.displayName || 'Account'}
                 </span>
