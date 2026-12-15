@@ -410,14 +410,15 @@ const Dashboard: React.FC<DashboardProps> = ({
     }
   };
 
-  const StatCard = ({ title, value, icon: Icon, color, subValue, subLabel, subSuffix = '', className, isCurrency = true, subIsCurrency = true, cardBg, onClick }: any) => {
+  const StatCard = ({ title, value, icon: Icon, color, subValue, subLabel, subSuffix = '', className, isCurrency = true, subIsCurrency = true, cardBg, hideIcon = false, fullAmountMobile = false, onClick }: any) => {
     const isCustomBg = Boolean(cardBg);
     const tone = getCardTone(color);
     return (
       <div 
         onClick={onClick}
         className={cn(
-          "p-2.5 sm:p-3.5 rounded-2xl flex items-center gap-2 sm:gap-3 transition-all tap-card select-none",
+          "rounded-2xl flex flex-col items-center justify-center text-center transition-all tap-card select-none",
+          hideIcon ? "px-2 py-2.5 sm:p-3.5" : "p-2.5 sm:p-3.5 gap-1.5 sm:gap-2",
           isCustomBg
             ? cardBg
             : "bg-white border border-slate-100/90 shadow-[0_6px_20px_-6px_rgba(15,23,42,0.08),0_2px_6px_-2px_rgba(15,23,42,0.04)] hover:shadow-[0_12px_26px_-8px_rgba(15,23,42,0.12)]",
@@ -425,22 +426,27 @@ const Dashboard: React.FC<DashboardProps> = ({
           className
         )}
       >
-        <div className={cn(
-          "w-7 h-7 sm:w-9 sm:h-9 rounded-full flex items-center justify-center shrink-0",
-          isCustomBg ? color : tone.iconWrap
-        )}>
-          <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-        </div>
-        <div className="min-w-0 flex-1 text-left">
+        {!hideIcon && Icon && (
+          <div className={cn(
+            "w-7 h-7 sm:w-9 sm:h-9 rounded-full flex items-center justify-center shrink-0",
+            isCustomBg ? color : tone.iconWrap
+          )}>
+            <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+          </div>
+        )}
+        <div className="min-w-0 w-full text-center">
           <span className={cn(
             "text-[10px] sm:text-xs font-semibold tracking-tight block truncate",
             isCustomBg ? "text-red-100" : "text-slate-600"
           )}>
             {title}
           </span>
-          <div className="mt-0.5 sm:mt-1 flex items-center">
+          <div className="mt-1 sm:mt-1.5 flex items-center justify-center">
             <h3 className={cn(
-              "inline-flex items-center max-w-full truncate rounded-lg border px-1.5 sm:px-2 py-0.5 text-sm font-extrabold tracking-tight tabular-nums",
+              "inline-flex items-center justify-center rounded-lg border py-0.5 text-sm font-extrabold tabular-nums",
+              fullAmountMobile
+                ? "px-1 sm:px-2 whitespace-nowrap tracking-tighter sm:tracking-tight"
+                : "max-w-full truncate px-1.5 sm:px-2 tracking-tight",
               isCustomBg ? "bg-white/15 border-white/20 text-white" : tone.valuePill
             )}>
               {typeof value === 'number' ? (
@@ -452,7 +458,7 @@ const Dashboard: React.FC<DashboardProps> = ({
           </div>
           {subValue !== undefined && subLabel && (
             <p className={cn(
-              "text-[9px] sm:text-[10px] font-medium flex items-center gap-1 mt-0.5 truncate",
+              "text-[9px] sm:text-[10px] font-medium flex items-center justify-center gap-1 mt-1 truncate",
               isCustomBg ? "text-red-200" : "text-slate-400"
             )}>
               <span>{subLabel}:</span>
@@ -700,12 +706,13 @@ const Dashboard: React.FC<DashboardProps> = ({
             </button>
           </div>
 
-          <div className="grid grid-cols-3 gap-2 sm:gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-3">
             <StatCard 
               title="Total Income" 
               value={totalIncome} 
-              icon={TrendingUp} 
               color="bg-emerald-600" 
+              hideIcon={true}
+              fullAmountMobile={true}
               subLabel={prizeCashIncome > 0 ? "Prize Income" : undefined}
               subValue={prizeCashIncome > 0 ? prizeCashIncome : undefined}
               onClick={() => (window as any).setActiveTab?.('income-expense')}
@@ -713,15 +720,18 @@ const Dashboard: React.FC<DashboardProps> = ({
             <StatCard 
               title="Total Expense" 
               value={totalExpense} 
-              icon={TrendingDown} 
               color="bg-rose-600" 
+              hideIcon={true}
+              fullAmountMobile={true}
               onClick={() => (window as any).setActiveTab?.('income-expense')}
             />
             <StatCard 
               title="Net Balance" 
               value={incomeExpenseBalance} 
-              icon={IndianRupee} 
               color={incomeExpenseBalance >= 0 ? "bg-blue-600" : "bg-slate-800"} 
+              hideIcon={true}
+              fullAmountMobile={true}
+              className="col-span-2 sm:col-span-1"
               onClick={() => (window as any).setActiveTab?.('income-expense')}
             />
           </div>
