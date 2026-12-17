@@ -34,8 +34,10 @@ import {
   Contact,
   Banknote,
   Share2,
-  Loader2
+  Loader2,
+  ChevronRight
 } from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
 import { INITIAL_PRIZES_DATA, PrizeItem, PrizeTrackingInfo, PrizeTrackingMap, ReceivedAmountEntry } from '@/data/prizesData';
 import { exportPrizeCollectionPDF } from '@/lib/prizePdfExport';
 import { sharePrizeDetailCard } from '@/utils/shareUtils';
@@ -271,6 +273,22 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
   const [showConfirmReset, setShowConfirmReset] = useState(false);
   const [sharingPrizeNo, setSharingPrizeNo] = useState<string | null>(null);
 
+  // Interactive KPI Card Detail Modal state
+  type KpiCardKey = 'TOTAL' | 'COLLECTED' | 'PENDING' | 'TRUST' | 'RECEIVED' | 'BALANCE';
+  const [activeDetailCard, setActiveDetailCard] = useState<KpiCardKey | null>(null);
+  const [detailModalSearch, setDetailModalSearch] = useState('');
+  const [detailTotalSubTab, setDetailTotalSubTab] = useState<'LIST' | 'CATEGORIES'>('LIST');
+  const [detailCollectedSubTab, setDetailCollectedSubTab] = useState<'ALL' | 'SPONSOR' | 'CASH' | 'TRUST'>('ALL');
+  const [detailReceivedSubTab, setDetailReceivedSubTab] = useState<'ALL' | 'CASH' | 'LEDGER'>('ALL');
+
+  const openKpiDetailModal = (card: KpiCardKey) => {
+    setDetailModalSearch('');
+    setDetailTotalSubTab('LIST');
+    setDetailCollectedSubTab('ALL');
+    setDetailReceivedSubTab('ALL');
+    setActiveDetailCard(card);
+  };
+
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return;
     const mq = window.matchMedia('(max-width: 767px)');
@@ -358,13 +376,24 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
   }, []);
 
   useEffect(() => {
-    if (!contactModalPrize) return;
+    if (!contactModalPrize && !activeDetailCard) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
       document.body.style.overflow = prevOverflow;
     };
-  }, [contactModalPrize]);
+  }, [contactModalPrize, activeDetailCard]);
+
+  useEffect(() => {
+    if (!activeDetailCard) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !contactModalPrize) {
+        setActiveDetailCard(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeDetailCard, contactModalPrize]);
 
   // 1. Initial Load: Load saved collection state strictly without wiping existing entries
   useEffect(() => {
@@ -1728,13 +1757,31 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
         </div>
       </div>
 
-      {/* Dashboard KPI Stat Cards */}
+      {/* Dashboard KPI Stat Cards (Tap any card to open animated details) */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-2.5">
         {/* 1. Total */}
-        <div className="bg-[#0A3C6E] text-white p-3 rounded-2xl border-[1.5px] border-[#0053a9] shadow-sm flex flex-col justify-between min-w-0">
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => openKpiDetailModal('TOTAL')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              openKpiDetailModal('TOTAL');
+            }
+          }}
+          title="Tap to view all prizes & category details"
+          className={cn(
+            "bg-[#0A3C6E] text-white p-3 rounded-2xl border-[1.5px] border-[#0053a9] shadow-sm flex flex-col justify-between min-w-0 tap-card cursor-pointer select-none",
+            activeDetailCard === 'TOTAL' && "ring-2 ring-white/75"
+          )}
+        >
           <div className="flex items-center justify-between gap-1 text-white/90 text-[10px] font-black uppercase tracking-wider">
             <span className="truncate">Total Prizes</span>
-            <Gift size={14} className="text-[#6FB6E4] shrink-0" />
+            <div className="flex items-center gap-0.5 shrink-0">
+              <Gift size={14} className="text-[#6FB6E4]" />
+              <ChevronRight size={12} className="text-white/60" />
+            </div>
           </div>
           <div className="mt-1.5 flex items-baseline justify-between gap-1">
             <span className="text-lg sm:text-xl font-black text-white tabular-nums">
@@ -1745,10 +1792,28 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
         </div>
 
         {/* 2. Collected */}
-        <div className="bg-[#005813] text-white p-3 rounded-2xl border-[1.5px] border-[#1783C1]/45 shadow-sm flex flex-col justify-between min-w-0">
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => openKpiDetailModal('COLLECTED')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              openKpiDetailModal('COLLECTED');
+            }
+          }}
+          title="Tap to view collected prize details"
+          className={cn(
+            "bg-[#005813] text-white p-3 rounded-2xl border-[1.5px] border-[#1783C1]/45 shadow-sm flex flex-col justify-between min-w-0 tap-card cursor-pointer select-none",
+            activeDetailCard === 'COLLECTED' && "ring-2 ring-white/75"
+          )}
+        >
           <div className="flex items-center justify-between gap-1 text-white/90 text-[10px] font-black uppercase tracking-wider">
             <span className="truncate">Collected</span>
-            <CheckCircle2 size={14} className="text-[#6FB6E4] shrink-0" />
+            <div className="flex items-center gap-0.5 shrink-0">
+              <CheckCircle2 size={14} className="text-[#6FB6E4]" />
+              <ChevronRight size={12} className="text-white/60" />
+            </div>
           </div>
           <div className="mt-1.5">
             <div className="flex items-baseline justify-between gap-1">
@@ -1766,10 +1831,28 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
         </div>
 
         {/* 3. Pending */}
-        <div className="bg-[#b50000] text-white p-3 rounded-2xl border-[1.5px] border-[#1783C1]/45 shadow-sm flex flex-col justify-between min-w-0">
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => openKpiDetailModal('PENDING')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              openKpiDetailModal('PENDING');
+            }
+          }}
+          title="Tap to view pending prize details"
+          className={cn(
+            "bg-[#b50000] text-white p-3 rounded-2xl border-[1.5px] border-[#1783C1]/45 shadow-sm flex flex-col justify-between min-w-0 tap-card cursor-pointer select-none",
+            activeDetailCard === 'PENDING' && "ring-2 ring-white/75"
+          )}
+        >
           <div className="flex items-center justify-between gap-1 text-white/90 text-[10px] font-black uppercase tracking-wider">
             <span className="truncate">Pending</span>
-            <Clock size={14} className="text-[#6FB6E4] shrink-0" />
+            <div className="flex items-center gap-0.5 shrink-0">
+              <Clock size={14} className="text-[#6FB6E4]" />
+              <ChevronRight size={12} className="text-white/60" />
+            </div>
           </div>
           <div className="mt-1.5 flex items-baseline justify-between gap-1">
             <span className="text-lg sm:text-xl font-black text-white tabular-nums">
@@ -1782,10 +1865,28 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
         </div>
 
         {/* 4. Trust Expense */}
-        <div className="bg-[#0A3C6E] text-white p-3 rounded-2xl border-[1.5px] border-[#1783C1]/45 shadow-sm flex flex-col justify-between min-w-0">
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => openKpiDetailModal('TRUST')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              openKpiDetailModal('TRUST');
+            }
+          }}
+          title="Tap to view Trust purchase expense details"
+          className={cn(
+            "bg-[#0A3C6E] text-white p-3 rounded-2xl border-[1.5px] border-[#1783C1]/45 shadow-sm flex flex-col justify-between min-w-0 tap-card cursor-pointer select-none",
+            activeDetailCard === 'TRUST' && "ring-2 ring-white/75"
+          )}
+        >
           <div className="flex items-center justify-between gap-1 text-white/90 text-[10px] font-black uppercase tracking-wider">
             <span className="truncate">Trust Expense</span>
-            <ShoppingCart size={14} className="text-[#6FB6E4] shrink-0" />
+            <div className="flex items-center gap-0.5 shrink-0">
+              <ShoppingCart size={14} className="text-[#6FB6E4]" />
+              <ChevronRight size={12} className="text-white/60" />
+            </div>
           </div>
           <div className="mt-1.5">
             <div className="flex items-baseline justify-between">
@@ -1800,10 +1901,28 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
         </div>
 
         {/* 5. Received & Cash Collected */}
-        <div className="bg-[#440387] text-white p-3 rounded-2xl border-[1.5px] border-[#1783C1]/45 shadow-sm flex flex-col justify-between min-w-0">
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => openKpiDetailModal('RECEIVED')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              openKpiDetailModal('RECEIVED');
+            }
+          }}
+          title="Tap to view Received & Cash collected details"
+          className={cn(
+            "bg-[#440387] text-white p-3 rounded-2xl border-[1.5px] border-[#1783C1]/45 shadow-sm flex flex-col justify-between min-w-0 tap-card cursor-pointer select-none",
+            activeDetailCard === 'RECEIVED' && "ring-2 ring-white/75"
+          )}
+        >
           <div className="flex items-center justify-between gap-1 text-white/90 text-[10px] font-black uppercase tracking-wider">
             <span className="truncate">Received / Cash</span>
-            <HandCoins size={14} className="text-[#6FB6E4] shrink-0" />
+            <div className="flex items-center gap-0.5 shrink-0">
+              <HandCoins size={14} className="text-[#6FB6E4]" />
+              <ChevronRight size={12} className="text-white/60" />
+            </div>
           </div>
           <div className="mt-1.5">
             <div className="flex items-baseline justify-between">
@@ -1822,10 +1941,28 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
         </div>
 
         {/* 6. Balance */}
-        <div className="bg-[#0A3C6E] text-white p-3 rounded-2xl border-[1.5px] border-[#1783C1]/45 shadow-sm flex flex-col justify-between min-w-0">
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => openKpiDetailModal('BALANCE')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              openKpiDetailModal('BALANCE');
+            }
+          }}
+          title="Tap to view Net Balance breakdown"
+          className={cn(
+            "bg-[#0A3C6E] text-white p-3 rounded-2xl border-[1.5px] border-[#1783C1]/45 shadow-sm flex flex-col justify-between min-w-0 tap-card cursor-pointer select-none",
+            activeDetailCard === 'BALANCE' && "ring-2 ring-white/75"
+          )}
+        >
           <div className="flex items-center justify-between gap-1 text-white/90 text-[10px] font-black uppercase tracking-wider">
             <span className="truncate">Net Balance</span>
-            <Scale size={14} className="text-[#6FB6E4] shrink-0" />
+            <div className="flex items-center gap-0.5 shrink-0">
+              <Scale size={14} className="text-[#6FB6E4]" />
+              <ChevronRight size={12} className="text-white/60" />
+            </div>
           </div>
           <div className="mt-1.5">
             <div className="flex items-baseline justify-between">
@@ -2625,10 +2762,759 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
         document.body
       )}
 
+      {/* Animated KPI Card Details Modal (stays open on screen with spring animation) */}
+      {typeof document !== 'undefined' && createPortal(
+        <AnimatePresence>
+          {activeDetailCard && (() => {
+            const q = detailModalSearch.toLowerCase().trim();
+            const matchesPrizeQuery = (p: PrizeItem) => {
+              if (!q) return true;
+              const track = prizeTracking[p.prize_no];
+              const phone = (track?.contactNumber || p.contact_number || '').toLowerCase();
+              return (
+                p.prize_no.toLowerCase().includes(q) ||
+                p.prize_item.toLowerCase().includes(q) ||
+                p.display_sponsor.toLowerCase().includes(q) ||
+                p.origin_sponsor.toLowerCase().includes(q) ||
+                phone.includes(q)
+              );
+            };
+
+            const cardMeta: Record<KpiCardKey, {
+              title: string;
+              subtitle: string;
+              headerBg: string;
+              icon: React.ReactNode;
+            }> = {
+              TOTAL: {
+                title: 'Total Prizes Details',
+                subtitle: `${stats.total} Total Prizes · ${stats.collectedCount} Collected · ${stats.pendingCount} Pending`,
+                headerBg: 'bg-[#0A3C6E]',
+                icon: <Gift size={18} className="text-[#6FB6E4]" />,
+              },
+              COLLECTED: {
+                title: 'Collected Prizes Details',
+                subtitle: `${stats.collectedCount} Collected (${stats.percentCollected}%) · ${stats.sponsorCount} Sp · ${stats.cashCount} Cash · ${stats.trustCount} Trust`,
+                headerBg: 'bg-[#005813]',
+                icon: <CheckCircle2 size={18} className="text-emerald-300" />,
+              },
+              PENDING: {
+                title: 'Pending Prizes Details',
+                subtitle: `${stats.pendingCount} Pending (${100 - stats.percentCollected}% Remaining)`,
+                headerBg: 'bg-[#b50000]',
+                icon: <Clock size={18} className="text-rose-200" />,
+              },
+              TRUST: {
+                title: 'Trust Expense Details',
+                subtitle: `${stats.trustCount} Items Purchased · Total ₹${stats.trustTotalAmount.toLocaleString('en-IN')}`,
+                headerBg: 'bg-[#0A3C6E]',
+                icon: <ShoppingCart size={18} className="text-[#6FB6E4]" />,
+              },
+              RECEIVED: {
+                title: 'Received & Cash Details',
+                subtitle: `Total Cash In ₹${stats.totalCashIn.toLocaleString('en-IN')} · Cash ${stats.cashCount} · Ledger ${receivedAmounts.length}`,
+                headerBg: 'bg-[#440387]',
+                icon: <HandCoins size={18} className="text-purple-200" />,
+              },
+              BALANCE: {
+                title: 'Net Balance Details',
+                subtitle: `Net Balance ₹${stats.balanceAmount.toLocaleString('en-IN')} · (Received + Cash) - Trust`,
+                headerBg: 'bg-[#0A3C6E]',
+                icon: <Scale size={18} className="text-[#6FB6E4]" />,
+              },
+            };
+
+            const meta = cardMeta[activeDetailCard];
+
+            const modalPrizesList = prizes.filter((p) => {
+              const track = prizeTracking[p.prize_no] || { status: 'PENDING', amount: 0 };
+              if (activeDetailCard === 'PENDING') {
+                return track.status === 'PENDING' && matchesPrizeQuery(p);
+              }
+              if (activeDetailCard === 'COLLECTED') {
+                const isCollected = track.status === 'SPONSOR' || track.status === 'CASH' || track.status === 'TRUST';
+                if (!isCollected) return false;
+                if (detailCollectedSubTab !== 'ALL' && track.status !== detailCollectedSubTab) return false;
+                return matchesPrizeQuery(p);
+              }
+              if (activeDetailCard === 'TRUST') {
+                return track.status === 'TRUST' && matchesPrizeQuery(p);
+              }
+              if (activeDetailCard === 'TOTAL') {
+                return matchesPrizeQuery(p);
+              }
+              return false;
+            });
+
+            const filteredCashEntries = cashCollectedEntries.filter((entry) => {
+              if (!q) return true;
+              return (
+                entry.prizeNo.toLowerCase().includes(q) ||
+                entry.prizeItem.toLowerCase().includes(q) ||
+                (entry.originalSponsorName || '').toLowerCase().includes(q) ||
+                (entry.sponsorName || '').toLowerCase().includes(q)
+              );
+            });
+
+            const filteredLedgerEntries = receivedAmounts.filter((entry) => {
+              if (!q) return true;
+              return (entry.name || '').toLowerCase().includes(q);
+            });
+
+            const trustPrizes = prizes.filter((p) => (prizeTracking[p.prize_no]?.status || 'PENDING') === 'TRUST');
+
+            const renderPrizeDetailRow = (p: PrizeItem, idx: number, showAmountField = false) => {
+              const track = prizeTracking[p.prize_no] || { status: 'PENDING', amount: 0 };
+              const status = track.status;
+              const amount = Number(track.amount) || 0;
+              const catTheme = getPrizeCategoryTheme(p.prize_item);
+              const savedPhone = track.contactNumber || p.contact_number;
+
+              let statusBadgeClass = 'bg-rose-100 text-rose-800 border-rose-200';
+              let statusLabel = 'Pending';
+              if (status === 'SPONSOR') {
+                statusBadgeClass = 'bg-blue-100 text-blue-800 border-blue-200';
+                statusLabel = 'Own / Sponsor';
+              } else if (status === 'CASH') {
+                statusBadgeClass = 'bg-amber-100 text-amber-900 border-amber-200';
+                statusLabel = 'Cash Collected';
+              } else if (status === 'TRUST') {
+                statusBadgeClass = 'bg-emerald-100 text-emerald-800 border-emerald-200';
+                statusLabel = 'Trust Purchase';
+              }
+
+              return (
+                <motion.div
+                  key={p.prize_no}
+                  initial={idx < 14 ? { opacity: 0, y: 10 } : false}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.2, delay: idx < 14 ? idx * 0.02 : 0 }}
+                  className="bg-white rounded-2xl border-[1.5px] border-slate-200/90 p-3 sm:p-3.5 shadow-2xs space-y-2.5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className={cn("w-3 h-7 rounded-full shrink-0", catTheme.swatch)} />
+                      <span className="text-[11px] font-black px-2 py-0.5 rounded-lg bg-[#0A3C6E] text-white tabular-nums shrink-0">
+                        {p.prize_no}
+                      </span>
+                      <span className="font-black text-slate-900 text-xs sm:text-sm truncate">
+                        {p.prize_item}
+                      </span>
+                      <span className={cn("text-[10px] font-black px-2 py-0.5 rounded-md border shrink-0", statusBadgeClass)}>
+                        {statusLabel}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => void handleSharePrizeCard(p)}
+                        disabled={sharingPrizeNo === p.prize_no}
+                        aria-label={`Share ${p.prize_no} prize card`}
+                        title="Share Prize Card"
+                        className="min-h-[34px] min-w-[34px] flex items-center justify-center rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[#0A3C6E] transition cursor-pointer disabled:opacity-60"
+                      >
+                        {sharingPrizeNo === p.prize_no ? (
+                          <Loader2 size={14} className="animate-spin" />
+                        ) : (
+                          <Share2 size={14} />
+                        )}
+                      </button>
+
+                      <div className="relative">
+                        <select
+                          value={status}
+                          onChange={(e) => handleStatusChange(p.prize_no, e.target.value as any)}
+                          aria-label={`Status for ${p.prize_no}`}
+                          className="min-h-[34px] text-[11px] font-black rounded-xl pl-2.5 pr-7 py-1 border border-slate-300 bg-slate-50 text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#1783C1]/30 cursor-pointer appearance-none"
+                        >
+                          <option value="PENDING">⏳ Pending</option>
+                          <option value="SPONSOR">🎁 Own / Sponsor</option>
+                          <option value="CASH">💵 Cash Collected</option>
+                          <option value="TRUST">🛒 Trust Purchase</option>
+                        </select>
+                        <ChevronDown size={13} className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-slate-100 text-xs">
+                    <div>
+                      <span className="text-[9.5px] font-bold text-slate-400 uppercase tracking-wider block">
+                        Display Sponsor
+                      </span>
+                      <p className="font-malayalam text-slate-900 font-bold text-xs leading-snug mt-0.5">
+                        {p.display_sponsor}
+                      </p>
+                    </div>
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[9.5px] font-bold text-slate-400 uppercase tracking-wider">
+                          Original Sponsor
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => openContactPickerModal(p)}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition cursor-pointer shrink-0"
+                        >
+                          <Contact size={11} />
+                          <span>{savedPhone ? 'Edit' : 'Add Contact'}</span>
+                        </button>
+                      </div>
+                      <p className="font-malayalam text-slate-700 text-[11px] leading-snug mt-0.5">
+                        {p.origin_sponsor}
+                      </p>
+                    </div>
+                  </div>
+
+                  {(savedPhone || (showAmountField && (status === 'TRUST' || status === 'CASH')) || (!showAmountField && amount > 0 && (status === 'TRUST' || status === 'CASH'))) && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                      {savedPhone ? (
+                        <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1">
+                          <Phone size={12} className="text-emerald-700 shrink-0" />
+                          <span className="text-xs font-black text-slate-800 tabular-nums">{savedPhone}</span>
+                          <a
+                            href={`tel:${formatTelHref(savedPhone)}`}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10.5px] font-black transition"
+                          >
+                            <PhoneCall size={11} />
+                            <span>Call</span>
+                          </a>
+                        </div>
+                      ) : <span />}
+
+                      {(status === 'TRUST' || status === 'CASH') && (
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[11px] font-black text-slate-600">
+                            {status === 'CASH' ? 'Cash:' : 'Trust Cost:'}
+                          </span>
+                          <span className="text-xs font-bold text-slate-500">₹</span>
+                          <input
+                            key={`modal-${p.prize_no}-${status}-${amount}`}
+                            type="number"
+                            min="0"
+                            step="any"
+                            placeholder="Amount"
+                            defaultValue={amount > 0 ? amount : ''}
+                            onBlur={(e) => handlePrizeAmountChange(p.prize_no, e.target.value, status)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                handlePrizeAmountChange(p.prize_no, (e.target as HTMLInputElement).value, status);
+                              }
+                            }}
+                            className="w-28 min-h-[32px] text-xs font-black px-2.5 py-1 border-[1.5px] border-slate-300 rounded-lg bg-slate-50 focus:bg-white text-slate-900 tabular-nums focus:outline-none focus:border-[#1783C1]"
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </motion.div>
+              );
+            };
+
+            return (
+              <motion.div
+                key="kpi-detail-backdrop"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.2 }}
+                onClick={(e) => {
+                  if (e.target === e.currentTarget) setActiveDetailCard(null);
+                }}
+                className="fixed inset-0 bg-black/60 backdrop-blur-[2px] z-[105] flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-hidden"
+              >
+                <motion.div
+                  key={activeDetailCard}
+                  initial={{ opacity: 0, y: 40, scale: 0.95 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 28, scale: 0.97 }}
+                  transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+                  className="bg-[#EFF3F7] rounded-t-3xl sm:rounded-3xl max-w-3xl w-full max-h-[90vh] sm:max-h-[88vh] flex flex-col shadow-2xl overflow-hidden border border-white/20"
+                >
+                  {/* Colored Header Matching Tapped Card */}
+                  <div className={cn("px-4 sm:px-6 py-4 text-white shrink-0 space-y-3", meta.headerBg)}>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-9 h-9 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
+                          {meta.icon}
+                        </div>
+                        <div className="min-w-0">
+                          <h3 className="font-black text-base sm:text-lg tracking-tight truncate">
+                            {meta.title}
+                          </h3>
+                          <p className="text-[11px] font-bold text-white/85 truncate tabular-nums">
+                            {meta.subtitle}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setActiveDetailCard(null)}
+                        aria-label="Close details"
+                        className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/20 transition cursor-pointer shrink-0"
+                      >
+                        <X size={18} />
+                      </button>
+                    </div>
+
+                    {/* Quick Switch Pills across all 6 KPI Cards */}
+                    <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                      {(
+                        [
+                          { key: 'TOTAL', label: `Total (${stats.total})` },
+                          { key: 'COLLECTED', label: `Collected (${stats.collectedCount})` },
+                          { key: 'PENDING', label: `Pending (${stats.pendingCount})` },
+                          { key: 'TRUST', label: `Trust (₹${stats.trustTotalAmount.toLocaleString('en-IN')})` },
+                          { key: 'RECEIVED', label: `Received/Cash (₹${stats.totalCashIn.toLocaleString('en-IN')})` },
+                          { key: 'BALANCE', label: `Balance (₹${stats.balanceAmount.toLocaleString('en-IN')})` },
+                        ] as { key: KpiCardKey; label: string }[]
+                      ).map((pill) => (
+                        <button
+                          key={pill.key}
+                          type="button"
+                          onClick={() => openKpiDetailModal(pill.key)}
+                          className={cn(
+                            "px-2.5 py-1 rounded-lg text-[10.5px] font-black whitespace-nowrap shrink-0 transition cursor-pointer tabular-nums border",
+                            activeDetailCard === pill.key
+                              ? "bg-white text-[#0A3C6E] border-white shadow-xs"
+                              : "bg-white/10 text-white/85 border-white/20 hover:bg-white/20"
+                          )}
+                        >
+                          {pill.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Modal Sub-Controls (Search & Sub-tabs) */}
+                  {activeDetailCard !== 'BALANCE' && (
+                    <div className="bg-white px-4 sm:px-6 py-3 border-b border-slate-200/80 space-y-2.5 shrink-0">
+                      <div className="relative flex items-center bg-slate-50 border border-slate-200 rounded-xl focus-within:bg-white focus-within:border-[#1783C1] focus-within:ring-2 focus-within:ring-[#1783C1]/15 transition-all">
+                        <Search size={15} className="ml-3 text-slate-400 shrink-0" />
+                        <input
+                          type="text"
+                          value={detailModalSearch}
+                          onChange={(e) => setDetailModalSearch(e.target.value)}
+                          placeholder="Search prize #, item, sponsor, or phone..."
+                          className="w-full bg-transparent px-2.5 py-2 text-xs font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                        />
+                        {detailModalSearch && (
+                          <button
+                            type="button"
+                            onClick={() => setDetailModalSearch('')}
+                            className="mr-1.5 p-1 text-slate-400 hover:text-slate-700 rounded-lg cursor-pointer"
+                            aria-label="Clear modal search"
+                          >
+                            <X size={14} />
+                          </button>
+                        )}
+                      </div>
+
+                      {activeDetailCard === 'TOTAL' && (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setDetailTotalSubTab('LIST')}
+                            className={cn(
+                              "px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer",
+                              detailTotalSubTab === 'LIST'
+                                ? "bg-[#0A3C6E] text-white"
+                                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                            )}
+                          >
+                            All Prizes ({modalPrizesList.length})
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDetailTotalSubTab('CATEGORIES')}
+                            className={cn(
+                              "px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer",
+                              detailTotalSubTab === 'CATEGORIES'
+                                ? "bg-[#0A3C6E] text-white"
+                                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                            )}
+                          >
+                            22 Categories ({categories.length})
+                          </button>
+                        </div>
+                      )}
+
+                      {activeDetailCard === 'COLLECTED' && (
+                        <div className="flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                          {(
+                            [
+                              { id: 'ALL', label: `All (${stats.collectedCount})` },
+                              { id: 'SPONSOR', label: `Own/Sponsor (${stats.sponsorCount})` },
+                              { id: 'CASH', label: `Cash (${stats.cashCount})` },
+                              { id: 'TRUST', label: `Trust (${stats.trustCount})` },
+                            ] as const
+                          ).map((tab) => (
+                            <button
+                              key={tab.id}
+                              type="button"
+                              onClick={() => setDetailCollectedSubTab(tab.id)}
+                              className={cn(
+                                "px-3 py-1.5 rounded-xl text-xs font-black whitespace-nowrap shrink-0 transition cursor-pointer tabular-nums",
+                                detailCollectedSubTab === tab.id
+                                  ? "bg-[#005813] text-white"
+                                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                              )}
+                            >
+                              {tab.label}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
+                      {activeDetailCard === 'RECEIVED' && (
+                        <div className="flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                          {(
+                            [
+                              { id: 'ALL', label: `All (${filteredCashEntries.length + filteredLedgerEntries.length})` },
+                              { id: 'CASH', label: `Cash Prizes (${filteredCashEntries.length} · ₹${stats.cashTotalAmount.toLocaleString('en-IN')})` },
+                              { id: 'LEDGER', label: `Sponsor Ledger (${filteredLedgerEntries.length} · ₹${stats.totalReceivedAmount.toLocaleString('en-IN')})` },
+                            ] as const
+                          ).map((tab) => (
+                            <button
+                              key={tab.id}
+                              type="button"
+                              onClick={() => setDetailReceivedSubTab(tab.id)}
+                              className={cn(
+                                "px-3 py-1.5 rounded-xl text-xs font-black whitespace-nowrap shrink-0 transition cursor-pointer tabular-nums",
+                                detailReceivedSubTab === tab.id
+                                  ? "bg-[#440387] text-white"
+                                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                              )}
+                            >
+                              {tab.label}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Scrollable Body */}
+                  <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-2.5">
+                    {activeDetailCard === 'TOTAL' && detailTotalSubTab === 'CATEGORIES' && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {(Object.entries(categoryStatsMap) as [string, { total: number; collected: number }][])
+                          .filter(([cat]) => !q || cat.toLowerCase().includes(q))
+                          .map(([cat, data], idx) => {
+                            const pct = data.total > 0 ? Math.round((data.collected / data.total) * 100) : 0;
+                            const catTheme = getPrizeCategoryTheme(cat);
+                            return (
+                              <div
+                                key={cat}
+                                onClick={() => {
+                                  setSelectedCategory(cat);
+                                  setStatusFilter('ALL');
+                                  setActiveDetailCard(null);
+                                }}
+                                className="flex items-center justify-between bg-white hover:bg-blue-50/60 p-3 rounded-xl border border-slate-200 cursor-pointer transition-all"
+                              >
+                                <div className="flex items-center gap-2.5 min-w-0 pr-2">
+                                  <span className={cn("w-4 h-4 rounded-md shrink-0 border border-black/15", catTheme.swatch)} />
+                                  <div className="min-w-0">
+                                    <p className="font-black text-slate-800 text-xs truncate uppercase">
+                                      {idx + 1}. {cat}
+                                    </p>
+                                    <p className="text-[10px] text-slate-500 font-semibold">{pct}% collected</p>
+                                  </div>
+                                </div>
+                                <span className="text-xs font-black text-[#0A3C6E] bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-lg tabular-nums shrink-0">
+                                  {data.collected} / {data.total}
+                                </span>
+                              </div>
+                            );
+                          })}
+                      </div>
+                    )}
+
+                    {(activeDetailCard === 'PENDING' ||
+                      activeDetailCard === 'COLLECTED' ||
+                      activeDetailCard === 'TRUST' ||
+                      (activeDetailCard === 'TOTAL' && detailTotalSubTab === 'LIST')) && (
+                      modalPrizesList.length === 0 ? (
+                        <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-2">
+                          <p className="text-sm font-black text-slate-700">
+                            {activeDetailCard === 'PENDING'
+                              ? 'No pending prizes found!'
+                              : activeDetailCard === 'TRUST'
+                                ? 'No Trust Purchase items recorded yet.'
+                                : 'No matching prizes found.'}
+                          </p>
+                          <p className="text-xs text-slate-500">
+                            {detailModalSearch ? 'Try clearing your search term.' : 'Entries updated here sync immediately.'}
+                          </p>
+                        </div>
+                      ) : (
+                        <div className="space-y-2.5">
+                          {modalPrizesList.map((p, idx) =>
+                            renderPrizeDetailRow(
+                              p,
+                              idx,
+                              activeDetailCard === 'TRUST' || activeDetailCard === 'COLLECTED'
+                            )
+                          )}
+                        </div>
+                      )
+                    )}
+
+                    {activeDetailCard === 'RECEIVED' && (
+                      <div className="space-y-3">
+                        <div className="grid grid-cols-3 gap-2">
+                          <div className="bg-amber-50 border border-amber-200 rounded-xl p-2.5 text-center">
+                            <span className="text-[9.5px] font-black uppercase text-amber-800 block">Cash Prizes</span>
+                            <span className="text-sm font-black text-amber-950 tabular-nums">
+                              ₹{stats.cashTotalAmount.toLocaleString('en-IN')}
+                            </span>
+                          </div>
+                          <div className="bg-blue-50 border border-blue-200 rounded-xl p-2.5 text-center">
+                            <span className="text-[9.5px] font-black uppercase text-blue-800 block">Sponsor Ledger</span>
+                            <span className="text-sm font-black text-blue-950 tabular-nums">
+                              ₹{stats.totalReceivedAmount.toLocaleString('en-IN')}
+                            </span>
+                          </div>
+                          <div className="bg-purple-50 border border-purple-200 rounded-xl p-2.5 text-center">
+                            <span className="text-[9.5px] font-black uppercase text-purple-900 block">Total Cash In</span>
+                            <span className="text-sm font-black text-purple-950 tabular-nums">
+                              ₹{stats.totalCashIn.toLocaleString('en-IN')}
+                            </span>
+                          </div>
+                        </div>
+
+                        {(detailReceivedSubTab === 'ALL' || detailReceivedSubTab === 'CASH') && (
+                          <div className="space-y-2">
+                            <h4 className="text-[11px] font-black uppercase tracking-wider text-slate-600 px-0.5">
+                              Cash Collected Prizes ({filteredCashEntries.length})
+                            </h4>
+                            {filteredCashEntries.length === 0 ? (
+                              <div className="bg-white rounded-xl border border-slate-200 p-4 text-center text-xs text-slate-400 italic">
+                                No cash collected prizes matching filter.
+                              </div>
+                            ) : (
+                              filteredCashEntries.map((entry, idx) => {
+                                const prizeObj = prizes.find((p) => p.prize_no === entry.prizeNo);
+                                if (prizeObj) {
+                                  return renderPrizeDetailRow(prizeObj, idx, true);
+                                }
+                                return null;
+                              })
+                            )}
+                          </div>
+                        )}
+
+                        {(detailReceivedSubTab === 'ALL' || detailReceivedSubTab === 'LEDGER') && (
+                          <div className="space-y-2">
+                            <h4 className="text-[11px] font-black uppercase tracking-wider text-slate-600 px-0.5">
+                              Sponsor Received Ledger ({filteredLedgerEntries.length})
+                            </h4>
+                            {filteredLedgerEntries.length === 0 ? (
+                              <div className="bg-white rounded-xl border border-slate-200 p-4 text-center text-xs text-slate-400 italic">
+                                No sponsor ledger entries yet.
+                              </div>
+                            ) : (
+                              <div className="bg-white rounded-2xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
+                                {filteredLedgerEntries.map((entry, idx) => (
+                                  <div key={entry.id || idx} className="flex items-center justify-between gap-2 px-3.5 py-2.5">
+                                    <div className="flex items-center gap-2.5 min-w-0">
+                                      <span className="w-6 h-6 rounded-lg bg-purple-100 text-purple-800 text-[10px] font-black flex items-center justify-center shrink-0 tabular-nums">
+                                        {idx + 1}
+                                      </span>
+                                      <span className="text-xs font-bold text-slate-800 truncate">
+                                        {entry.name}
+                                      </span>
+                                    </div>
+                                    <span className="text-xs font-black text-purple-900 tabular-nums shrink-0">
+                                      ₹{(Number(entry.amount) || 0).toLocaleString('en-IN')}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {activeDetailCard === 'BALANCE' && (
+                      <div className="space-y-3">
+                        <div className="bg-white rounded-2xl border-[1.5px] border-slate-200 p-4 space-y-2.5 shadow-2xs">
+                          <h4 className="text-xs font-black uppercase tracking-wider text-[#0A3C6E]">
+                            Prize Fund Balance Summary
+                          </h4>
+                          <div className="space-y-2 text-xs">
+                            <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
+                              <span className="font-semibold text-slate-600">
+                                Sponsor Received Ledger ({receivedAmounts.length} entries)
+                              </span>
+                              <span className="font-black text-emerald-700 tabular-nums">
+                                + ₹{stats.totalReceivedAmount.toLocaleString('en-IN')}
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
+                              <span className="font-semibold text-slate-600">
+                                Prize Cash Collected ({stats.cashCount} prizes)
+                              </span>
+                              <span className="font-black text-emerald-700 tabular-nums">
+                                + ₹{stats.cashTotalAmount.toLocaleString('en-IN')}
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between py-1.5 border-b border-slate-200 bg-blue-50/60 px-2.5 rounded-lg">
+                              <span className="font-black text-[#0A3C6E]">
+                                Total Cash In (Received + Cash)
+                              </span>
+                              <span className="font-black text-[#0A3C6E] tabular-nums">
+                                ₹{stats.totalCashIn.toLocaleString('en-IN')}
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
+                              <span className="font-semibold text-slate-600">
+                                Trust Purchase Expenses ({stats.trustCount} items)
+                              </span>
+                              <span className="font-black text-rose-700 tabular-nums">
+                                − ₹{stats.trustTotalAmount.toLocaleString('en-IN')}
+                              </span>
+                            </div>
+                            <div className={cn(
+                              "flex items-center justify-between py-2.5 px-3 rounded-xl border",
+                              stats.balanceAmount >= 0
+                                ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+                                : "bg-rose-50 border-rose-200 text-rose-900"
+                            )}>
+                              <span className="text-xs sm:text-sm font-black uppercase tracking-tight">
+                                Net Balance
+                              </span>
+                              <span className="text-base sm:text-lg font-black tabular-nums">
+                                ₹{stats.balanceAmount.toLocaleString('en-IN')}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <div className="bg-white rounded-2xl border border-slate-200 p-3.5 space-y-2">
+                            <div className="flex items-center justify-between">
+                              <span className="text-[11px] font-black uppercase text-[#440387]">
+                                Cash & Received ({cashCollectedEntries.length + receivedAmounts.length})
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => openKpiDetailModal('RECEIVED')}
+                                className="text-[10.5px] font-black text-[#1783C1] hover:underline cursor-pointer"
+                              >
+                                View All
+                              </button>
+                            </div>
+                            {cashCollectedEntries.length === 0 && receivedAmounts.length === 0 ? (
+                              <p className="text-xs text-slate-400 italic py-2">No cash or received entries yet.</p>
+                            ) : (
+                              <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
+                                {cashCollectedEntries.map((c) => (
+                                  <div key={c.id} className="flex items-center justify-between text-xs bg-amber-50/70 px-2.5 py-1.5 rounded-lg border border-amber-100">
+                                    <span className="font-bold text-slate-800 truncate pr-2">
+                                      {c.prizeNo} · {c.prizeItem}
+                                    </span>
+                                    <span className="font-black text-amber-900 tabular-nums shrink-0">
+                                      ₹{c.amount.toLocaleString('en-IN')}
+                                    </span>
+                                  </div>
+                                ))}
+                                {receivedAmounts.map((r, i) => (
+                                  <div key={r.id || i} className="flex items-center justify-between text-xs bg-purple-50/60 px-2.5 py-1.5 rounded-lg border border-purple-100">
+                                    <span className="font-bold text-slate-800 truncate pr-2">{r.name}</span>
+                                    <span className="font-black text-purple-900 tabular-nums shrink-0">
+                                      ₹{(Number(r.amount) || 0).toLocaleString('en-IN')}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="bg-white rounded-2xl border border-slate-200 p-3.5 space-y-2">
+                            <div className="flex items-center justify-between">
+                              <span className="text-[11px] font-black uppercase text-[#0A3C6E]">
+                                Trust Expenses ({trustPrizes.length})
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => openKpiDetailModal('TRUST')}
+                                className="text-[10.5px] font-black text-[#1783C1] hover:underline cursor-pointer"
+                              >
+                                View All
+                              </button>
+                            </div>
+                            {trustPrizes.length === 0 ? (
+                              <p className="text-xs text-slate-400 italic py-2">No trust purchases recorded yet.</p>
+                            ) : (
+                              <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
+                                {trustPrizes.map((p) => {
+                                  const amt = Number(prizeTracking[p.prize_no]?.amount) || 0;
+                                  return (
+                                    <div key={p.prize_no} className="flex items-center justify-between text-xs bg-emerald-50/60 px-2.5 py-1.5 rounded-lg border border-emerald-100">
+                                      <span className="font-bold text-slate-800 truncate pr-2">
+                                        {p.prize_no} · {p.prize_item}
+                                      </span>
+                                      <span className="font-black text-rose-700 tabular-nums shrink-0">
+                                        ₹{amt.toLocaleString('en-IN')}
+                                      </span>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Sticky Footer */}
+                  <div className="bg-white px-4 sm:px-6 py-3 border-t border-slate-200 flex items-center justify-between gap-2 shrink-0">
+                    {activeDetailCard !== 'BALANCE' ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (activeDetailCard === 'TOTAL') setStatusFilter('ALL');
+                          else if (activeDetailCard === 'COLLECTED') setStatusFilter('COLLECTED');
+                          else if (activeDetailCard === 'PENDING') setStatusFilter('PENDING');
+                          else if (activeDetailCard === 'TRUST') setStatusFilter('TRUST');
+                          else if (activeDetailCard === 'RECEIVED') setStatusFilter('CASH');
+                          setSelectedCategory('ALL');
+                          setActiveDetailCard(null);
+                        }}
+                        className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-[#0A3C6E] rounded-xl text-xs font-black transition cursor-pointer"
+                      >
+                        Apply Filter to Page
+                      </button>
+                    ) : (
+                      <span className="text-[11px] font-bold text-slate-500">
+                        Live synced with Prize Collection
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setActiveDetailCard(null)}
+                      className="px-5 py-2 bg-[#0A3C6E] hover:bg-[#083059] text-white rounded-xl text-xs font-black transition cursor-pointer"
+                    >
+                      Close
+                    </button>
+                  </div>
+                </motion.div>
+              </motion.div>
+            );
+          })()}
+        </AnimatePresence>,
+        document.body
+      )}
+
       {/* Contact Picker Form Modal (matching attached Contact Picker HTML + Google Contacts Permission) */}
       {contactModalPrize && typeof document !== 'undefined' && createPortal(
         <div
-          className="fixed inset-0 bg-black/60 z-[100] flex items-center justify-center p-4 overflow-y-auto"
+          className="fixed inset-0 bg-black/60 z-[120] flex items-center justify-center p-4 overflow-y-auto"
           onClick={(e) => {
             if (e.target === e.currentTarget) setContactModalPrize(null);
           }}
