@@ -157,6 +157,7 @@ export interface PrizeStateCloudExtras {
   tickerSpeed?: number;
   lastSheetSyncTime?: string;
   sheetLink?: string;
+  receivedAmounts?: ReceivedAmountEntry[];
 }
 
 export async function savePrizeStateToFirestore(
@@ -216,8 +217,8 @@ export async function savePrizeStateToFirestore(
 }
 
 /**
- * Persist partial Prize Collection settings fields (e.g. tickerSpeed, lastSheetSyncTime, sheetLink)
- * without touching tracking or receivedAmounts.
+ * Persist partial Prize Collection settings fields (e.g. tickerSpeed, lastSheetSyncTime, sheetLink, receivedAmounts)
+ * without touching tracking.
  */
 export async function savePrizeStateFieldsToFirestore(
   fields: PrizeStateCloudExtras,
@@ -269,12 +270,18 @@ export async function savePrizeStateFieldsToFirestore(
 }
 
 /**
- * Persist a single prize's tracking entry (such as contactNumber) safely via Firestore merge
- * so concurrent updates to other prizes are never overwritten.
+ * Atomically persist a single prize's complete tracking entry (status, amount, contactNumber, updatedAt)
+ * via Firestore merge so concurrent or rapid updates to other prizes never overwrite each other.
  */
-export async function saveSinglePrizeContactToFirestore(
+export async function saveSinglePrizeTrackingToFirestore(
   prizeNo: string,
-  entry: { status: 'PENDING' | 'SPONSOR' | 'TRUST' | 'CASH'; amount?: number; contactNumber?: string },
+  entry: {
+    status: 'PENDING' | 'SPONSOR' | 'TRUST' | 'CASH';
+    amount?: number;
+    contactNumber?: string;
+    contactName?: string;
+    updatedAt?: string;
+  },
   userEmail?: string
 ): Promise<{ success: boolean; pending?: boolean; error?: string }> {
   const path = `prizeCollection/${FIRESTORE_PRIZE_DOC}`;
@@ -289,7 +296,9 @@ export async function saveSinglePrizeContactToFirestore(
     const cleanEntry = stripUndefined({
       status: entry.status || 'PENDING',
       amount: Number(entry.amount) || 0,
-      contactNumber: entry.contactNumber ?? '',
+      ...(entry.contactNumber !== undefined ? { contactNumber: entry.contactNumber } : {}),
+      ...(entry.contactName !== undefined ? { contactName: entry.contactName } : {}),
+      updatedAt: entry.updatedAt || new Date().toISOString(),
     });
 
     const writePromise = setDoc(docRef, {
@@ -318,13 +327,29 @@ export async function saveSinglePrizeContactToFirestore(
     ]);
 
     if (writeError) {
-      return { success: false, error: writeError?.message || 'Firestore contact write failed' };
+      return { success: false, error: writeError?.message || 'Firestore write failed' };
     }
     return { success: true, pending: !acked };
   } catch (err: any) {
-    console.error('Firestore single prize contact sync error:', err);
-    return { success: false, error: err?.message || 'Firestore contact write failed' };
+    console.error('Firestore single prize tracking sync error:', err);
+    return { success: false, error: err?.message || 'Firestore write failed' };
   }
+}
+
+/**
+ * Persist a single prize's tracking entry (such as contactNumber) safely via Firestore merge
+ * so concurrent updates to other prizes are never overwritten.
+ */
+export async function saveSinglePrizeContactToFirestore(
+  prizeNo: string,
+  entry: { status: 'PENDING' | 'SPONSOR' | 'TRUST' | 'CASH'; amount?: number; contactNumber?: string },
+  userEmail?: string
+): Promise<{ success: boolean; pending?: boolean; error?: string }> {
+  return saveSinglePrizeTrackingToFirestore(prizeNo, {
+    status: entry.status || 'PENDING',
+    amount: Number(entry.amount) || 0,
+    contactNumber: entry.contactNumber ?? '',
+  }, userEmail);
 }
 
 /**

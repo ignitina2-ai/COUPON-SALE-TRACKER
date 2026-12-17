@@ -929,6 +929,15 @@ export default function App() {
           if (data?.tracking && typeof data.tracking === 'object') {
             let mergedTracking = { ...(data.tracking as PrizeTrackingMap) };
             try {
+              const rawDirty = localStorage.getItem('stCasimirLuckyDraw2026_dirtyPrizes');
+              const dirtyMap: PrizeTrackingMap = rawDirty ? JSON.parse(rawDirty) : {};
+              Object.keys(dirtyMap).forEach((prizeNo) => {
+                if (dirtyMap[prizeNo]) {
+                  mergedTracking[prizeNo] = dirtyMap[prizeNo];
+                }
+              });
+            } catch (e) {}
+            try {
               const rawContacts = localStorage.getItem('stCasimirLuckyDraw2026_sponsorContacts');
               const localContacts: Record<string, string> = rawContacts ? JSON.parse(rawContacts) : {};
               Object.keys(localContacts).forEach((prizeNo) => {
@@ -1498,19 +1507,29 @@ export default function App() {
         } catch (e) {}
       }
 
-      // 5. Update prize collection in localStorage if cloud has data
+      // 5. Update prize collection in localStorage if cloud has data (preserving any dirty local edits)
       if (prizeSnap && prizeSnap.exists()) {
         const pData = prizeSnap.data();
         if (pData?.tracking && Object.keys(pData.tracking).length > 0) {
-          setPrizeTrackingState(pData.tracking as PrizeTrackingMap);
+          const mergedRefreshTracking = { ...(pData.tracking as PrizeTrackingMap) };
+          try {
+            const rawDirty = localStorage.getItem('stCasimirLuckyDraw2026_dirtyPrizes');
+            const dirtyMap: PrizeTrackingMap = rawDirty ? JSON.parse(rawDirty) : {};
+            Object.keys(dirtyMap).forEach((prizeNo) => {
+              if (dirtyMap[prizeNo]) {
+                mergedRefreshTracking[prizeNo] = dirtyMap[prizeNo];
+              }
+            });
+          } catch (e) {}
+          setPrizeTrackingState(mergedRefreshTracking);
           if (pData?.lastUpdated) {
             setPrizeStateLastUpdated(pData.lastUpdated);
           }
           try {
-            localStorage.setItem('stCasimirLuckyDraw2026_tracking', JSON.stringify(pData.tracking));
+            localStorage.setItem('stCasimirLuckyDraw2026_tracking', JSON.stringify(mergedRefreshTracking));
             const colMap: Record<string, boolean> = {};
-            Object.keys(pData.tracking).forEach(k => {
-              const s = pData.tracking[k]?.status;
+            Object.keys(mergedRefreshTracking).forEach(k => {
+              const s = mergedRefreshTracking[k]?.status;
               colMap[k] = (s === 'SPONSOR' || s === 'TRUST' || s === 'CASH');
             });
             localStorage.setItem('stCasimirLuckyDraw2026_collected', JSON.stringify(colMap));

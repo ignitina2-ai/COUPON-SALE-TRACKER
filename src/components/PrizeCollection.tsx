@@ -46,7 +46,7 @@ import AnimatedNumber from './AnimatedNumber';
 import { 
   savePrizeStateToFirestore, 
   savePrizeStateFieldsToFirestore,
-  saveSinglePrizeContactToFirestore,
+  saveSinglePrizeTrackingToFirestore,
   subscribeToPrizeState, 
   fetchPrizeStateFromFirestore,
   syncPrizeCollectionToGoogleSheet, 
@@ -55,7 +55,7 @@ import {
   getPrizeCashIncomeEntries
 } from '@/lib/prizeSync';
 import { getCachedAccessToken, setCachedSessionOAuthToken, getCachedContactsToken, auth, db, driveGoogleProvider } from '@/lib/firebase';
-import { signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
+import { signInWithPopup, GoogleAuthProvider, onAuthStateChanged } from 'firebase/auth';
 import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
 import { DEFAULT_WEBHOOK_URL, DriveSyncConfig } from '@/lib/googleDriveSheets';
 import { sendNotification, broadcastBackgroundPush } from '@/lib/notifications';
@@ -81,6 +81,7 @@ const STORAGE_KEY_RECEIVED = 'stCasimirLuckyDraw2026_receivedAmounts';
 const STORAGE_KEY_SPEED = 'stCasimirLuckyDraw2026_tickerSpeed';
 const STORAGE_KEY_LEGACY = 'luckyDrawCollectedPrizesV11';
 const STORAGE_KEY_CONTACTS = 'stCasimirLuckyDraw2026_sponsorContacts';
+const STORAGE_KEY_DIRTY_PRIZES = 'stCasimirLuckyDraw2026_dirtyPrizes';
 
 function readLocalContactsMap(): Record<string, string> {
   try {
@@ -100,6 +101,39 @@ function writeLocalContactBackup(prizeNo: string, phone: string) {
     localStorage.setItem(STORAGE_KEY_CONTACTS, JSON.stringify(current));
   } catch (e) {
     console.warn('Failed updating local contact backup', e);
+  }
+}
+
+function readDirtyPrizesMap(): PrizeTrackingMap {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_DIRTY_PRIZES);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeDirtyPrizeBackup(prizeNo: string, entry: PrizeTrackingInfo) {
+  try {
+    const current = readDirtyPrizesMap();
+    current[prizeNo] = entry;
+    localStorage.setItem(STORAGE_KEY_DIRTY_PRIZES, JSON.stringify(current));
+  } catch (e) {
+    console.warn('Failed updating dirty prize backup', e);
+  }
+}
+
+function clearDirtyPrizeBackup(prizeNo: string) {
+  try {
+    const current = readDirtyPrizesMap();
+    if (prizeNo in current) {
+      delete current[prizeNo];
+      localStorage.setItem(STORAGE_KEY_DIRTY_PRIZES, JSON.stringify(current));
+    }
+  } catch (e) {
+    console.warn('Failed clearing dirty prize backup', e);
   }
 }
 
@@ -372,10 +406,16 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
   const [isLoadingGoogleContacts, setIsLoadingGoogleContacts] = useState<boolean>(false);
 
   // Refs to prevent stale closure overwrites during async saves/snapshots
+  const [amountDrafts, setAmountDrafts] = useState<Record<string, string>>({});
+  const amountDraftsRef = useRef<Record<string, string>>({});
+  const amountDebounceTimersRef = useRef<Record<string, number>>({});
+  const amountDraftModesRef = useRef<Record<string, 'TRUST' | 'CASH'>>({});
   const prizeTrackingRef = useRef<PrizeTrackingMap>({});
   const receivedAmountsRef = useRef<ReceivedAmountEntry[]>([]);
   const contactModalPrizeRef = useRef<PrizeItem | null>(null);
   const pendingContactEditsRef = useRef<Record<string, { value: string; ts: number }>>({});
+  const pendingTrackingEditsRef = useRef<Record<string, { entry: PrizeTrackingInfo; ts: number }>>({});
+  const pendingReceivedSyncRef = useRef<{ entries: ReceivedAmountEntry[]; ts: number } | null>(null);
   const phoneInputRef = useRef<HTMLInputElement | null>(null);
 
   // Prize Income & Received Ledger auto-scroll refs & state
@@ -477,9 +517,21 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
         });
       }
 
-      // Ensure all prizes have a valid tracking object and merge local contact backup
+      // Ensure all prizes have a valid tracking object, merge dirty unsynced edits and local contact backup
       const localContacts = readLocalContactsMap();
+      const dirtyPrizes = readDirtyPrizesMap();
       INITIAL_PRIZES_DATA.forEach(p => {
+        if (dirtyPrizes[p.prize_no]) {
+          parsedTracking[p.prize_no] = {
+            status: dirtyPrizes[p.prize_no].status || 'PENDING',
+            amount: Number(dirtyPrizes[p.prize_no].amount) || 0,
+            ...dirtyPrizes[p.prize_no],
+          };
+          pendingTrackingEditsRef.current[p.prize_no] = {
+            entry: parsedTracking[p.prize_no],
+            ts: Date.now(),
+          };
+        }
         if (!parsedTracking[p.prize_no]) {
           const isCollected = !!parsedCollected[p.prize_no];
           parsedTracking[p.prize_no] = {
@@ -527,6 +579,61 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
     }
   }, []);
 
+  // Flush any uncommitted typed amount drafts on unmount so switching pages never drops an input
+  useEffect(() => {
+    return () => {
+      Object.keys(amountDebounceTimersRef.current).forEach((k) => {
+        window.clearTimeout(amountDebounceTimersRef.current[k]);
+      });
+      const drafts = amountDraftsRef.current;
+      const keys = Object.keys(drafts);
+      if (keys.length === 0) return;
+
+      const latestMap = { ...prizeTrackingRef.current };
+      const toSync: { prizeNo: string; entry: PrizeTrackingInfo }[] = [];
+
+      keys.forEach((prizeNo) => {
+        const raw = drafts[prizeNo];
+        if (raw === undefined) return;
+        const parsed = parseFloat(raw);
+        const validAmount = isNaN(parsed) || parsed < 0 ? 0 : parsed;
+        const mode = amountDraftModesRef.current[prizeNo] || 'CASH';
+        const current = latestMap[prizeNo] || { status: mode, amount: 0 };
+        if ((Number(current.amount) || 0) !== validAmount) {
+          const nextEntry: PrizeTrackingInfo = {
+            ...current,
+            status: current.status === 'TRUST' || current.status === 'CASH' ? current.status : mode,
+            amount: validAmount,
+            updatedAt: new Date().toISOString(),
+          };
+          latestMap[prizeNo] = nextEntry;
+          writeDirtyPrizeBackup(prizeNo, nextEntry);
+          toSync.push({ prizeNo, entry: nextEntry });
+        }
+      });
+
+      if (toSync.length > 0) {
+        try {
+          localStorage.setItem(STORAGE_KEY_TRACKING, JSON.stringify(latestMap));
+        } catch {}
+        emitPrizeTrackingUpdated(latestMap);
+        if (auth.currentUser) {
+          toSync.forEach(({ prizeNo, entry }) => {
+            void saveSinglePrizeTrackingToFirestore(
+              prizeNo,
+              entry,
+              auth.currentUser?.email || undefined
+            ).then((res) => {
+              if (res.success && !res.pending) {
+                clearDirtyPrizeBackup(prizeNo);
+              }
+            });
+          });
+        }
+      }
+    };
+  }, []);
+
   // 1.5 Load Google Sheet configuration & Realtime Firestore sync
   useEffect(() => {
     const unsubDriveConfig = onSnapshot(doc(db, 'settings', 'driveSyncConfig'), (snap) => {
@@ -541,27 +648,59 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
       console.warn('Drive config listener notice:', err);
     });
 
+    const entriesMatch = (a?: PrizeTrackingInfo, b?: PrizeTrackingInfo) => {
+      if (!a || !b) return false;
+      return (
+        a.status === b.status &&
+        (Number(a.amount) || 0) === (Number(b.amount) || 0) &&
+        (a.contactNumber ?? '') === (b.contactNumber ?? '')
+      );
+    };
+
     const unsub = subscribeToPrizeState(
       (cloudData) => {
         setCloudSyncStatus('synced');
         if (cloudData.tracking && Object.keys(cloudData.tracking).length > 0) {
           const localContacts = readLocalContactsMap();
+          const dirtyPrizes = readDirtyPrizesMap();
           const now = Date.now();
           const updatedMap: PrizeTrackingMap = {};
-          const unsyncedContactsToPush: PrizeTrackingMap = {};
+          const unsyncedEntriesToPush: PrizeTrackingMap = {};
           INITIAL_PRIZES_DATA.forEach(p => {
             const cloudEntry = cloudData.tracking[p.prize_no];
-            const baseEntry = cloudEntry || { status: 'PENDING' as const, amount: 0 };
-            const pendingEdit = pendingContactEditsRef.current[p.prize_no];
+            const baseEntry: PrizeTrackingInfo = cloudEntry || { status: 'PENDING' as const, amount: 0 };
+            const pendingTracking = pendingTrackingEditsRef.current[p.prize_no];
+            const dirtyEntry = dirtyPrizes[p.prize_no];
+            const pendingContact = pendingContactEditsRef.current[p.prize_no];
 
-            if (pendingEdit && now - pendingEdit.ts < 60000) {
-              if (cloudEntry && cloudEntry.contactNumber === pendingEdit.value) {
+            // 1. Protect any in-flight or locally dirty prize edit from being overwritten by stale snapshots
+            const activeLocalEdit =
+              pendingTracking && now - pendingTracking.ts < 120000
+                ? pendingTracking.entry
+                : dirtyEntry;
+
+            if (activeLocalEdit) {
+              if (cloudEntry && entriesMatch(cloudEntry, activeLocalEdit)) {
+                delete pendingTrackingEditsRef.current[p.prize_no];
+                clearDirtyPrizeBackup(p.prize_no);
+                updatedMap[p.prize_no] = baseEntry;
+              } else {
+                updatedMap[p.prize_no] = activeLocalEdit;
+                if (dirtyEntry && (!pendingTracking || now - pendingTracking.ts > 4500)) {
+                  unsyncedEntriesToPush[p.prize_no] = activeLocalEdit;
+                }
+              }
+              return;
+            }
+
+            if (pendingContact && now - pendingContact.ts < 60000) {
+              if (cloudEntry && cloudEntry.contactNumber === pendingContact.value) {
                 delete pendingContactEditsRef.current[p.prize_no];
                 updatedMap[p.prize_no] = baseEntry;
               } else {
                 updatedMap[p.prize_no] = {
                   ...baseEntry,
-                  contactNumber: pendingEdit.value,
+                  contactNumber: pendingContact.value,
                 };
               }
               return;
@@ -580,7 +719,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                 contactNumber: localContacts[p.prize_no],
               };
               updatedMap[p.prize_no] = mergedEntry;
-              unsyncedContactsToPush[p.prize_no] = mergedEntry;
+              unsyncedEntriesToPush[p.prize_no] = mergedEntry;
             } else {
               updatedMap[p.prize_no] = baseEntry;
             }
@@ -598,18 +737,32 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
             localStorage.setItem(STORAGE_KEY_COLLECTED, JSON.stringify(collectedMap));
           } catch (e) {}
 
-          // Push any local-only contact numbers up to Firebase once signed in
-          if (auth.currentUser && Object.keys(unsyncedContactsToPush).length > 0) {
-            Object.entries(unsyncedContactsToPush).forEach(([prizeNo, entry]) => {
-              void saveSinglePrizeContactToFirestore(
+          // Push any local-only or unsynced dirty prize entries up to Firebase once signed in
+          if (auth.currentUser && Object.keys(unsyncedEntriesToPush).length > 0) {
+            Object.entries(unsyncedEntriesToPush).forEach(([prizeNo, entry]) => {
+              void saveSinglePrizeTrackingToFirestore(
                 prizeNo,
                 entry,
                 auth.currentUser?.email || undefined
-              );
+              ).then((res) => {
+                if (res.success && !res.pending) {
+                  clearDirtyPrizeBackup(prizeNo);
+                }
+              });
             });
           }
         }
         if (Array.isArray(cloudData.receivedAmounts)) {
+          const pendingRec = pendingReceivedSyncRef.current;
+          if (pendingRec && Date.now() - pendingRec.ts < 60000) {
+            const sameLen = pendingRec.entries.length === cloudData.receivedAmounts.length;
+            const sameJson = sameLen && JSON.stringify(pendingRec.entries) === JSON.stringify(cloudData.receivedAmounts);
+            if (sameJson) {
+              pendingReceivedSyncRef.current = null;
+            } else {
+              return;
+            }
+          }
           receivedAmountsRef.current = cloudData.receivedAmounts;
           setReceivedAmounts(cloudData.receivedAmounts);
           try {
@@ -660,9 +813,30 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
       }
     );
 
+    const unsubAuth = onAuthStateChanged(auth, (user) => {
+      if (!user) return;
+      const dirty = readDirtyPrizesMap();
+      const dirtyKeys = Object.keys(dirty);
+      if (dirtyKeys.length > 0) {
+        dirtyKeys.forEach((prizeNo) => {
+          void saveSinglePrizeTrackingToFirestore(
+            prizeNo,
+            dirty[prizeNo],
+            user.email || undefined
+          ).then((res) => {
+            if (res.success && !res.pending) {
+              clearDirtyPrizeBackup(prizeNo);
+              setCloudSyncStatus('synced');
+            }
+          });
+        });
+      }
+    });
+
     return () => {
       unsubDriveConfig();
       unsub();
+      unsubAuth();
     };
   }, []);
 
@@ -676,12 +850,17 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
       const cloudState = await fetchPrizeStateFromFirestore();
       if (cloudState.exists) {
         const localContacts = readLocalContactsMap();
+        const dirtyPrizes = readDirtyPrizesMap();
         const updatedMap: PrizeTrackingMap = {};
-        const unsyncedContactsToPush: PrizeTrackingMap = {};
+        const unsyncedEntriesToPush: PrizeTrackingMap = {};
         INITIAL_PRIZES_DATA.forEach(p => {
           const cloudEntry = cloudState.tracking[p.prize_no];
           const baseEntry = cloudEntry || { status: 'PENDING' as const, amount: 0 };
-          if (cloudEntry && cloudEntry.contactNumber !== undefined) {
+          const dirtyEntry = dirtyPrizes[p.prize_no];
+          if (dirtyEntry) {
+            updatedMap[p.prize_no] = dirtyEntry;
+            unsyncedEntriesToPush[p.prize_no] = dirtyEntry;
+          } else if (cloudEntry && cloudEntry.contactNumber !== undefined) {
             updatedMap[p.prize_no] = baseEntry;
           } else if (typeof localContacts[p.prize_no] === 'string' && localContacts[p.prize_no].trim() !== '') {
             const mergedEntry = {
@@ -689,7 +868,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
               contactNumber: localContacts[p.prize_no],
             };
             updatedMap[p.prize_no] = mergedEntry;
-            unsyncedContactsToPush[p.prize_no] = mergedEntry;
+            unsyncedEntriesToPush[p.prize_no] = mergedEntry;
           } else {
             updatedMap[p.prize_no] = baseEntry;
           }
@@ -721,13 +900,17 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
           localStorage.setItem(STORAGE_KEY_COLLECTED, JSON.stringify(colMap));
           localStorage.setItem(STORAGE_KEY_RECEIVED, JSON.stringify(cloudState.receivedAmounts));
         } catch (e) {}
-        if (auth.currentUser && Object.keys(unsyncedContactsToPush).length > 0) {
-          Object.entries(unsyncedContactsToPush).forEach(([prizeNo, entry]) => {
-            void saveSinglePrizeContactToFirestore(
+        if (auth.currentUser && Object.keys(unsyncedEntriesToPush).length > 0) {
+          Object.entries(unsyncedEntriesToPush).forEach(([prizeNo, entry]) => {
+            void saveSinglePrizeTrackingToFirestore(
               prizeNo,
               entry,
               auth.currentUser?.email || undefined
-            );
+            ).then((res) => {
+              if (res.success && !res.pending) {
+                clearDirtyPrizeBackup(prizeNo);
+              }
+            });
           });
         }
         setCloudSyncStatus('synced');
@@ -745,15 +928,10 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
     }
   };
 
-  // 2. Persistent saving helpers - NEVER wipe entries & sync to Cloud Firestore
-  const saveTrackingState = async (updatedTracking: PrizeTrackingMap) => {
-    prizeTrackingRef.current = updatedTracking;
-    setPrizeTracking(updatedTracking);
-    emitPrizeTrackingUpdated(updatedTracking);
+  // 2. Persistent saving helpers - atomic per-prize saves + full bulk save fallback
+  const syncLocalTrackingStorage = (updatedTracking: PrizeTrackingMap) => {
     try {
       localStorage.setItem(STORAGE_KEY_TRACKING, JSON.stringify(updatedTracking));
-
-      // Keep collected boolean map in sync for legacy or external tools
       const collectedMap: Record<string, boolean> = {};
       Object.keys(updatedTracking).forEach(k => {
         const s = updatedTracking[k]?.status;
@@ -763,6 +941,45 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
     } catch (e) {
       console.error('Failed saving tracking to localStorage', e);
     }
+  };
+
+  const saveSinglePrizeEntry = async (prizeNo: string, nextEntry: PrizeTrackingInfo) => {
+    const latestMap = prizeTrackingRef.current;
+    const updated: PrizeTrackingMap = {
+      ...latestMap,
+      [prizeNo]: nextEntry,
+    };
+
+    pendingTrackingEditsRef.current[prizeNo] = { entry: nextEntry, ts: Date.now() };
+    writeDirtyPrizeBackup(prizeNo, nextEntry);
+    prizeTrackingRef.current = updated;
+    setPrizeTracking(updated);
+    emitPrizeTrackingUpdated(updated);
+    syncLocalTrackingStorage(updated);
+
+    const res = await saveSinglePrizeTrackingToFirestore(
+      prizeNo,
+      nextEntry,
+      auth.currentUser?.email || undefined
+    );
+    if (res.success && !res.pending) {
+      if (pendingTrackingEditsRef.current[prizeNo]?.entry === nextEntry) {
+        clearDirtyPrizeBackup(prizeNo);
+      }
+      setCloudSyncStatus('synced');
+    } else if (res.success && res.pending) {
+      setCloudSyncStatus('connecting');
+    } else {
+      setCloudSyncStatus('error');
+    }
+    return res;
+  };
+
+  const saveTrackingState = async (updatedTracking: PrizeTrackingMap) => {
+    prizeTrackingRef.current = updatedTracking;
+    setPrizeTracking(updatedTracking);
+    emitPrizeTrackingUpdated(updatedTracking);
+    syncLocalTrackingStorage(updatedTracking);
 
     // Persist to Cloud Firestore with feedback
     const res = await savePrizeStateToFirestore(updatedTracking, receivedAmountsRef.current, auth.currentUser?.email || undefined);
@@ -775,6 +992,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
   };
 
   const saveReceivedState = async (updatedReceived: ReceivedAmountEntry[]) => {
+    pendingReceivedSyncRef.current = { entries: updatedReceived, ts: Date.now() };
     receivedAmountsRef.current = updatedReceived;
     setReceivedAmounts(updatedReceived);
     try {
@@ -783,8 +1001,8 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
       console.error('Failed saving received amounts to localStorage', e);
     }
 
-    // Persist to Cloud Firestore with feedback
-    const res = await savePrizeStateToFirestore(prizeTrackingRef.current, updatedReceived, auth.currentUser?.email || undefined);
+    // Persist only receivedAmounts field so tracking edits are never clobbered
+    const res = await savePrizeStateFieldsToFirestore({ receivedAmounts: updatedReceived }, auth.currentUser?.email || undefined);
     if (res.success) {
       setCloudSyncStatus('synced');
     } else {
@@ -800,8 +1018,8 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
     const nowKolkata = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
 
     try {
-      // 1. Sync to Cloud Firestore first
-      await savePrizeStateToFirestore(prizeTracking, receivedAmounts, auth.currentUser?.email || undefined);
+      // 1. Sync to Cloud Firestore first using latest refs
+      await savePrizeStateToFirestore(prizeTrackingRef.current, receivedAmountsRef.current, auth.currentUser?.email || undefined);
 
       // 2. Fetch sheetId and config
       let preferredSheetId: string | undefined;
@@ -920,27 +1138,40 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
     }
   };
 
-  // Status Change Handler
+  // Status Change Handler — preserves entered amount when switching between Trust Purchase and Cash Collected (or other statuses)
   const handleStatusChange = (prizeNo: string, newStatus: 'PENDING' | 'SPONSOR' | 'TRUST' | 'CASH') => {
     const latestMap = prizeTrackingRef.current;
     const current = latestMap[prizeNo] || { status: 'PENDING', amount: 0 };
-    if (current.status === newStatus) return;
 
-    const nextAmount =
-      newStatus === 'CASH' || newStatus === 'TRUST'
-        ? (current.status === newStatus ? (Number(current.amount) || 0) : 0)
-        : 0;
+    // Flush any uncommitted amount draft before switching status so typed numbers are never lost
+    if (amountDebounceTimersRef.current[prizeNo]) {
+      window.clearTimeout(amountDebounceTimersRef.current[prizeNo]);
+      delete amountDebounceTimersRef.current[prizeNo];
+    }
+    let preservedAmount = Number(current.amount) || 0;
+    const draftRaw = amountDraftsRef.current[prizeNo];
+    if (draftRaw !== undefined) {
+      const parsedDraft = parseFloat(draftRaw);
+      preservedAmount = isNaN(parsedDraft) || parsedDraft < 0 ? 0 : parsedDraft;
+      delete amountDraftsRef.current[prizeNo];
+      delete amountDraftModesRef.current[prizeNo];
+      setAmountDrafts((prev) => {
+        if (!(prizeNo in prev)) return prev;
+        const copy = { ...prev };
+        delete copy[prizeNo];
+        return copy;
+      });
+    }
 
-    const updated = {
-      ...latestMap,
-      [prizeNo]: {
-        ...current,
-        status: newStatus,
-        amount: nextAmount,
-        updatedAt: new Date().toISOString()
-      }
+    if (current.status === newStatus && (Number(current.amount) || 0) === preservedAmount) return;
+
+    const nextEntry: PrizeTrackingInfo = {
+      ...current,
+      status: newStatus,
+      amount: preservedAmount,
+      updatedAt: new Date().toISOString()
     };
-    saveTrackingState(updated);
+    void saveSinglePrizeEntry(prizeNo, nextEntry);
 
     const prize = prizes.find(p => p.prize_no === prizeNo);
     const prizeItemName = prize ? `${prize.prize_no}. ${prize.prize_item}` : `Prize #${prizeNo}`;
@@ -949,9 +1180,13 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
       const sponsorInfo = prize?.display_sponsor ? ` (Sponsor: ${prize.display_sponsor})` : '';
       statusDesc = `Marked as SPONSOR${sponsorInfo}`;
     } else if (newStatus === 'CASH') {
-      statusDesc = `Marked as CASH COLLECTED`;
+      statusDesc = preservedAmount > 0
+        ? `Marked as CASH COLLECTED (₹${preservedAmount.toLocaleString('en-IN')})`
+        : `Marked as CASH COLLECTED`;
     } else if (newStatus === 'TRUST') {
-      statusDesc = `Marked as TRUST (Purchased)`;
+      statusDesc = preservedAmount > 0
+        ? `Marked as TRUST (₹${preservedAmount.toLocaleString('en-IN')})`
+        : `Marked as TRUST (Purchased)`;
     } else {
       statusDesc = `Reverted to PENDING`;
     }
@@ -968,37 +1203,77 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
     });
   };
 
-  // Trust Cost / Cash Collected Amount Input Handler
-  const handlePrizeAmountChange = (prizeNo: string, costStr: string, mode: 'TRUST' | 'CASH') => {
+  // Trust Cost / Cash Collected Amount Input Handlers (live draft + debounced auto-save + immediate flush on blur/Enter)
+  const commitPrizeAmount = (
+    prizeNo: string,
+    costStr: string,
+    mode: 'TRUST' | 'CASH',
+    options: { clearDraft?: boolean; notify?: boolean } = {}
+  ) => {
+    const { clearDraft = true, notify = true } = options;
+    if (amountDebounceTimersRef.current[prizeNo]) {
+      window.clearTimeout(amountDebounceTimersRef.current[prizeNo]);
+      delete amountDebounceTimersRef.current[prizeNo];
+    }
+
     const num = parseFloat(costStr);
     const validAmount = isNaN(num) || num < 0 ? 0 : num;
     const latestMap = prizeTrackingRef.current;
     const current = latestMap[prizeNo] || { status: mode, amount: 0 };
-    if ((Number(current.amount) || 0) === validAmount) return;
+    const effectiveStatus = current.status === 'TRUST' || current.status === 'CASH' ? current.status : mode;
 
-    const updated = {
-      ...latestMap,
-      [prizeNo]: {
-        ...current,
-        amount: validAmount,
-        updatedAt: new Date().toISOString()
-      }
+    if (clearDraft) {
+      delete amountDraftsRef.current[prizeNo];
+      delete amountDraftModesRef.current[prizeNo];
+      setAmountDrafts((prev) => {
+        if (!(prizeNo in prev)) return prev;
+        const copy = { ...prev };
+        delete copy[prizeNo];
+        return copy;
+      });
+    }
+
+    if ((Number(current.amount) || 0) === validAmount && current.status === effectiveStatus) {
+      return;
+    }
+
+    const nextEntry: PrizeTrackingInfo = {
+      ...current,
+      status: effectiveStatus,
+      amount: validAmount,
+      updatedAt: new Date().toISOString()
     };
-    saveTrackingState(updated);
+    void saveSinglePrizeEntry(prizeNo, nextEntry);
 
-    const prize = prizes.find(p => p.prize_no === prizeNo);
-    const prizeItemName = prize ? `${prize.prize_no}. ${prize.prize_item}` : `Prize #${prizeNo}`;
-    const label = mode === 'CASH' ? 'Cash Collected' : 'Trust Cost';
-    sendNotification(mode === 'CASH' ? 'Cash Collected Updated' : 'Prize Cost Updated', {
-      body: `${prizeItemName} ${label} set to ₹${validAmount.toLocaleString('en-IN')}`,
-      tag: `prize-cost-${prizeNo}`,
-    });
-    void broadcastBackgroundPush({
-      title: mode === 'CASH' ? 'Cash Collected Updated' : 'Prize Cost Updated',
-      body: `${prizeItemName} ${label} set to ₹${validAmount.toLocaleString('en-IN')}`,
-      tag: `prize-cost-${prizeNo}`,
-      url: '/',
-    });
+    if (notify) {
+      const prize = prizes.find(p => p.prize_no === prizeNo);
+      const prizeItemName = prize ? `${prize.prize_no}. ${prize.prize_item}` : `Prize #${prizeNo}`;
+      const label = effectiveStatus === 'CASH' ? 'Cash Collected' : 'Trust Cost';
+      sendNotification(effectiveStatus === 'CASH' ? 'Cash Collected Updated' : 'Prize Cost Updated', {
+        body: `${prizeItemName} ${label} set to ₹${validAmount.toLocaleString('en-IN')}`,
+        tag: `prize-cost-${prizeNo}`,
+      });
+      void broadcastBackgroundPush({
+        title: effectiveStatus === 'CASH' ? 'Cash Collected Updated' : 'Prize Cost Updated',
+        body: `${prizeItemName} ${label} set to ₹${validAmount.toLocaleString('en-IN')}`,
+        tag: `prize-cost-${prizeNo}`,
+        url: '/',
+      });
+    }
+  };
+
+  const handleAmountDraftChange = (prizeNo: string, rawValue: string, mode: 'TRUST' | 'CASH') => {
+    amountDraftsRef.current[prizeNo] = rawValue;
+    amountDraftModesRef.current[prizeNo] = mode;
+    setAmountDrafts((prev) => ({ ...prev, [prizeNo]: rawValue }));
+
+    if (amountDebounceTimersRef.current[prizeNo]) {
+      window.clearTimeout(amountDebounceTimersRef.current[prizeNo]);
+    }
+    amountDebounceTimersRef.current[prizeNo] = window.setTimeout(() => {
+      delete amountDebounceTimersRef.current[prizeNo];
+      commitPrizeAmount(prizeNo, rawValue, mode, { clearDraft: false, notify: false });
+    }, 450);
   };
 
   // Delete Received Amount
@@ -1095,9 +1370,11 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
       const current = latestMap[prize.prize_no] || { status: 'PENDING' as const, amount: 0 };
 
       const nextEntry: PrizeTrackingInfo = {
+        ...current,
         status: current.status || 'PENDING',
         amount: Number(current.amount) || 0,
         contactNumber: formattedPhone,
+        updatedAt: new Date().toISOString(),
       };
 
       const updated: PrizeTrackingMap = {
@@ -1106,14 +1383,13 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
       };
 
       pendingContactEditsRef.current[prize.prize_no] = { value: formattedPhone, ts: Date.now() };
+      pendingTrackingEditsRef.current[prize.prize_no] = { entry: nextEntry, ts: Date.now() };
+      writeDirtyPrizeBackup(prize.prize_no, nextEntry);
       writeLocalContactBackup(prize.prize_no, formattedPhone);
       prizeTrackingRef.current = updated;
       setPrizeTracking(updated);
-      try {
-        localStorage.setItem(STORAGE_KEY_TRACKING, JSON.stringify(updated));
-      } catch (e) {
-        console.error('Failed saving contact tracking to localStorage', e);
-      }
+      emitPrizeTrackingUpdated(updated);
+      syncLocalTrackingStorage(updated);
 
       if (closeModal) {
         contactModalPrizeRef.current = null;
@@ -1124,11 +1400,16 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
         setPickerMsg(`✓ "${formattedPhone}" Phone Number input-il add cheythu & save cheythu!`);
       }
 
-      const res = await saveSinglePrizeContactToFirestore(
+      const res = await saveSinglePrizeTrackingToFirestore(
         prize.prize_no,
         nextEntry,
         auth.currentUser?.email || undefined
       );
+      if (res.success && !res.pending) {
+        if (pendingTrackingEditsRef.current[prize.prize_no]?.entry === nextEntry) {
+          clearDirtyPrizeBackup(prize.prize_no);
+        }
+      }
       if (res.success && !res.pending) {
         setCloudSyncStatus('synced');
         if (!closeModal) {
@@ -1361,9 +1642,11 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
     const latestMap = prizeTrackingRef.current;
     const current = latestMap[savedPrizeNo] || { status: 'PENDING' as const, amount: 0 };
     const nextEntry: PrizeTrackingInfo = {
+      ...current,
       status: current.status || 'PENDING',
       amount: Number(current.amount) || 0,
       contactNumber: '',
+      updatedAt: new Date().toISOString(),
     };
     const updated: PrizeTrackingMap = {
       ...latestMap,
@@ -1371,20 +1654,26 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
     };
 
     pendingContactEditsRef.current[savedPrizeNo] = { value: '', ts: Date.now() };
+    pendingTrackingEditsRef.current[savedPrizeNo] = { entry: nextEntry, ts: Date.now() };
+    writeDirtyPrizeBackup(savedPrizeNo, nextEntry);
     writeLocalContactBackup(savedPrizeNo, '');
     prizeTrackingRef.current = updated;
     setPrizeTracking(updated);
-    try {
-      localStorage.setItem(STORAGE_KEY_TRACKING, JSON.stringify(updated));
-    } catch (e) {}
+    emitPrizeTrackingUpdated(updated);
+    syncLocalTrackingStorage(updated);
 
     contactModalPrizeRef.current = null;
     setContactModalPrize(null);
-    const res = await saveSinglePrizeContactToFirestore(
+    const res = await saveSinglePrizeTrackingToFirestore(
       savedPrizeNo,
       nextEntry,
       auth.currentUser?.email || undefined
     );
+    if (res.success && !res.pending) {
+      if (pendingTrackingEditsRef.current[savedPrizeNo]?.entry === nextEntry) {
+        clearDirtyPrizeBackup(savedPrizeNo);
+      }
+    }
 
     if (res.success && !res.pending) {
       setCloudSyncStatus('synced');
@@ -2512,16 +2801,19 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                       <div className="flex items-center gap-1.5 flex-1 max-w-[140px]">
                         <span className="text-xs font-bold text-amber-800">₹</span>
                         <input
-                          key={`${p.prize_no}-CASH-${amount}`}
+                          key={`${p.prize_no}-amount`}
                           type="number"
+                          inputMode="decimal"
                           min="0"
                           step="any"
                           placeholder="Amount"
-                          defaultValue={amount > 0 ? amount : ''}
-                          onBlur={(e) => handlePrizeAmountChange(p.prize_no, e.target.value, 'CASH')}
+                          value={amountDrafts[p.prize_no] !== undefined ? amountDrafts[p.prize_no] : (amount > 0 ? String(amount) : '')}
+                          onChange={(e) => handleAmountDraftChange(p.prize_no, e.target.value, 'CASH')}
+                          onBlur={(e) => commitPrizeAmount(p.prize_no, e.target.value, 'CASH')}
                           onKeyDown={(e) => {
                             if (e.key === 'Enter') {
-                              handlePrizeAmountChange(p.prize_no, (e.target as HTMLInputElement).value, 'CASH');
+                              commitPrizeAmount(p.prize_no, (e.target as HTMLInputElement).value, 'CASH');
+                              (e.target as HTMLInputElement).blur();
                             }
                           }}
                           className="w-full min-h-[38px] sm:min-h-[30px] text-xs font-black px-2.5 py-1 border-[1.5px] border-amber-300 bg-white rounded-lg text-slate-900 placeholder:text-slate-400 tabular-nums focus:outline-none focus:border-amber-600 focus:ring-2 focus:ring-amber-500/20"
@@ -2540,16 +2832,19 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                       <div className="flex items-center gap-1.5 flex-1 max-w-[140px]">
                         <span className="text-xs font-bold text-emerald-800">₹</span>
                         <input
-                          key={`${p.prize_no}-TRUST-${amount}`}
+                          key={`${p.prize_no}-amount`}
                           type="number"
+                          inputMode="decimal"
                           min="0"
                           step="any"
                           placeholder="Amount"
-                          defaultValue={amount > 0 ? amount : ''}
-                          onBlur={(e) => handlePrizeAmountChange(p.prize_no, e.target.value, 'TRUST')}
+                          value={amountDrafts[p.prize_no] !== undefined ? amountDrafts[p.prize_no] : (amount > 0 ? String(amount) : '')}
+                          onChange={(e) => handleAmountDraftChange(p.prize_no, e.target.value, 'TRUST')}
+                          onBlur={(e) => commitPrizeAmount(p.prize_no, e.target.value, 'TRUST')}
                           onKeyDown={(e) => {
                             if (e.key === 'Enter') {
-                              handlePrizeAmountChange(p.prize_no, (e.target as HTMLInputElement).value, 'TRUST');
+                              commitPrizeAmount(p.prize_no, (e.target as HTMLInputElement).value, 'TRUST');
+                              (e.target as HTMLInputElement).blur();
                             }
                           }}
                           className="w-full min-h-[38px] sm:min-h-[30px] text-xs font-black px-2.5 py-1 border-[1.5px] border-emerald-300 bg-white rounded-lg text-slate-900 placeholder:text-slate-400 tabular-nums focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20"
@@ -2688,16 +2983,19 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                             <div className="flex items-center gap-1">
                               <span className={cn("text-[10px] font-bold", status === 'CASH' ? "text-amber-800" : "text-teal-800")}>₹</span>
                               <input
-                                key={`${p.prize_no}-${status}-${amount}`}
+                                key={`${p.prize_no}-amount`}
                                 type="number"
+                                inputMode="decimal"
                                 min="0"
                                 step="any"
                                 placeholder="Amount"
-                                defaultValue={amount > 0 ? amount : ''}
-                                onBlur={(e) => handlePrizeAmountChange(p.prize_no, e.target.value, status)}
+                                value={amountDrafts[p.prize_no] !== undefined ? amountDrafts[p.prize_no] : (amount > 0 ? String(amount) : '')}
+                                onChange={(e) => handleAmountDraftChange(p.prize_no, e.target.value, status)}
+                                onBlur={(e) => commitPrizeAmount(p.prize_no, e.target.value, status)}
                                 onKeyDown={(e) => {
                                   if (e.key === 'Enter') {
-                                    handlePrizeAmountChange(p.prize_no, (e.target as HTMLInputElement).value, status);
+                                    commitPrizeAmount(p.prize_no, (e.target as HTMLInputElement).value, status);
+                                    (e.target as HTMLInputElement).blur();
                                   }
                                 }}
                                 className={cn(
@@ -2953,7 +3251,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                   } else {
                     rows = modalPrizesList.map((p) => {
                       const tr = prizeTracking[p.prize_no] || { status: 'PENDING', amount: 0 };
-                      const amt = Number(tr.amount) || 0;
+                      const amt = (tr.status === 'TRUST' || tr.status === 'CASH') ? (Number(tr.amount) || 0) : 0;
                       return {
                         badge: p.prize_no,
                         title: p.prize_item,
@@ -2984,7 +3282,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                   }
                   rows = modalPrizesList.map((p) => {
                     const tr = prizeTracking[p.prize_no] || { status: 'PENDING', amount: 0 };
-                    const amt = Number(tr.amount) || 0;
+                    const amt = (tr.status === 'TRUST' || tr.status === 'CASH') ? (Number(tr.amount) || 0) : 0;
                     const phone = tr.contactNumber || p.contact_number;
                     return {
                       badge: p.prize_no,
@@ -3205,16 +3503,19 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                           </span>
                           <span className="text-xs font-bold text-slate-500">₹</span>
                           <input
-                            key={`modal-${p.prize_no}-${status}-${amount}`}
+                            key={`modal-${p.prize_no}-amount`}
                             type="number"
+                            inputMode="decimal"
                             min="0"
                             step="any"
                             placeholder="Amount"
-                            defaultValue={amount > 0 ? amount : ''}
-                            onBlur={(e) => handlePrizeAmountChange(p.prize_no, e.target.value, status)}
+                            value={amountDrafts[p.prize_no] !== undefined ? amountDrafts[p.prize_no] : (amount > 0 ? String(amount) : '')}
+                            onChange={(e) => handleAmountDraftChange(p.prize_no, e.target.value, status)}
+                            onBlur={(e) => commitPrizeAmount(p.prize_no, e.target.value, status)}
                             onKeyDown={(e) => {
                               if (e.key === 'Enter') {
-                                handlePrizeAmountChange(p.prize_no, (e.target as HTMLInputElement).value, status);
+                                commitPrizeAmount(p.prize_no, (e.target as HTMLInputElement).value, status);
+                                (e.target as HTMLInputElement).blur();
                               }
                             }}
                             className="w-28 min-h-[32px] text-xs font-black px-2.5 py-1 border-[1.5px] border-slate-300 rounded-lg bg-slate-50 focus:bg-white text-slate-900 tabular-nums focus:outline-none focus:border-[#1783C1]"
