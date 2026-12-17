@@ -596,7 +596,7 @@ export async function exportPrizeCollectionPDF(options: PrizeReportExportOptions
             let fillBg: string | undefined;
 
             if (track.status === 'SPONSOR') {
-              statusText = 'Own / Sponsor';
+              statusText = 'Own / Sponsor Received';
               statusColor = '#1d4ed8';
               fillBg = '#eff6ff';
             } else if (track.status === 'CASH') {

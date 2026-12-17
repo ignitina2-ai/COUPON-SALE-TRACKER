@@ -258,7 +258,7 @@ const PRIZE_STATUS_THEMES: Record<
     controlBg: 'bg-[#0e6aa0] hover:bg-[#0b5885] border-white/40 text-white',
     badgeBg: 'bg-[#0A3C6E]/75 text-white ring-1 ring-white/30',
     modalCardBorder: 'border-sky-200',
-    label: 'Own / Sponsor',
+    label: 'Own / Sponsor Received',
   },
   CASH: {
     headerBg: 'bg-amber-600 border-b border-amber-200/45',
@@ -2409,7 +2409,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                         )}
                       >
                         <option value="PENDING" className="bg-rose-600 text-white font-bold">⏳ Pending</option>
-                        <option value="SPONSOR" className="bg-[#1783C1] text-white font-bold">🎁 Own / Sponsor</option>
+                        <option value="SPONSOR" className="bg-[#1783C1] text-white font-bold">🎁 Own / Sponsor Received</option>
                         <option value="CASH" className="bg-amber-600 text-white font-bold">💵 Cash Collected</option>
                         <option value="TRUST" className="bg-emerald-600 text-white font-bold">🛒 Trust Purchase</option>
                       </select>
@@ -2654,7 +2654,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                               )}
                             >
                               <option value="PENDING">⏳ Pending</option>
-                              <option value="SPONSOR">🎁 Sponsor</option>
+                              <option value="SPONSOR">🎁 Own / Sponsor Received</option>
                               <option value="CASH">💵 Cash Collected</option>
                               <option value="TRUST">🛒 Trust</option>
                             </select>
@@ -2941,7 +2941,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                 } else if (activeDetailCard === 'COLLECTED' || activeDetailCard === 'PENDING' || activeDetailCard === 'TRUST') {
                   if (activeDetailCard === 'COLLECTED') {
                     metrics = [
-                      { label: 'Own / Sponsor', value: String(stats.sponsorCount) },
+                      { label: 'Own / Sponsor Received', value: String(stats.sponsorCount) },
                       { label: 'Cash Prizes', value: String(stats.cashCount) },
                       { label: 'Trust Purchase', value: String(stats.trustCount) },
                     ];
@@ -3097,7 +3097,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                           )}
                         >
                           <option value="PENDING" className="bg-rose-600 text-white font-bold">⏳ Pending</option>
-                          <option value="SPONSOR" className="bg-[#1783C1] text-white font-bold">🎁 Own / Sponsor</option>
+                          <option value="SPONSOR" className="bg-[#1783C1] text-white font-bold">🎁 Own / Sponsor Received</option>
                           <option value="CASH" className="bg-amber-600 text-white font-bold">💵 Cash Collected</option>
                           <option value="TRUST" className="bg-emerald-600 text-white font-bold">🛒 Trust Purchase</option>
                         </select>
@@ -3331,7 +3331,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                           {(
                             [
                               { id: 'ALL', label: `All (${stats.collectedCount})` },
-                              { id: 'SPONSOR', label: `Own/Sponsor (${stats.sponsorCount})` },
+                              { id: 'SPONSOR', label: `Own/Sponsor Received (${stats.sponsorCount})` },
                               { id: 'CASH', label: `Cash (${stats.cashCount})` },
                               { id: 'TRUST', label: `Trust (${stats.trustCount})` },
                             ] as const
