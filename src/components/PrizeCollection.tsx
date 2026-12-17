@@ -2422,8 +2422,26 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                 </div>
 
                 {/* Card Body (Clean White Background) */}
-                <div className="p-3 sm:p-3.5 bg-white flex-1 flex flex-col justify-between space-y-2.5 text-slate-900">
-                  <div className="space-y-2">
+                <div className="relative overflow-hidden p-3 sm:p-3.5 bg-white flex-1 flex flex-col justify-between space-y-2.5 text-slate-900">
+                  {(status === 'SPONSOR' || status === 'CASH') && (
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none select-none absolute inset-0 flex items-center justify-center overflow-hidden z-0"
+                    >
+                      <span
+                        className={cn(
+                          "font-black uppercase tracking-[0.14em] text-[28px] sm:text-[32px] leading-none -rotate-12 whitespace-nowrap px-3.5 py-1 rounded-xl border-[3px]",
+                          status === 'CASH'
+                            ? "text-amber-700/25 border-amber-700/25"
+                            : "text-[#1783C1]/20 border-[#1783C1]/20"
+                        )}
+                      >
+                        COMPLETE
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="relative z-10 space-y-2">
                     {/* Prize Item Name with Category Swatch */}
                     <div className="flex items-center gap-2 min-w-0">
                       <span className={cn("w-2.5 h-5 rounded-full shrink-0", catTheme.swatch)} />
@@ -2486,7 +2504,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
 
                   {/* Cash Collected Amount Field */}
                   {status === 'CASH' && (
-                    <div className="bg-amber-50/80 border-[1.5px] border-amber-200 rounded-xl px-2.5 py-2 flex items-center justify-between gap-2">
+                    <div className="relative z-10 bg-amber-50/85 border-[1.5px] border-amber-200 rounded-xl px-2.5 py-2 flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 text-amber-900 font-black text-[11px] shrink-0">
                         <Banknote size={14} className="text-amber-700" />
                         <span>Cash Collected:</span>
@@ -2514,7 +2532,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
 
                   {/* Trust Purchase Cost Field */}
                   {status === 'TRUST' && (
-                    <div className="bg-emerald-50/80 border-[1.5px] border-emerald-200 rounded-xl px-2.5 py-2 flex items-center justify-between gap-2">
+                    <div className="relative z-10 bg-emerald-50/80 border-[1.5px] border-emerald-200 rounded-xl px-2.5 py-2 flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 text-emerald-900 font-black text-[11px] shrink-0">
                         <Receipt size={14} className="text-emerald-700" />
                         <span>Trust Cost:</span>
@@ -3116,8 +3134,26 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                     </div>
                   </div>
 
-                  <div className="p-3 sm:p-3.5 space-y-2.5">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                  <div className="relative overflow-hidden p-3 sm:p-3.5 space-y-2.5">
+                  {(status === 'SPONSOR' || status === 'CASH') && (
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none select-none absolute inset-0 flex items-center justify-center overflow-hidden z-0"
+                    >
+                      <span
+                        className={cn(
+                          "font-black uppercase tracking-[0.14em] text-[26px] sm:text-[32px] leading-none -rotate-12 whitespace-nowrap px-3.5 py-1 rounded-xl border-[3px]",
+                          status === 'CASH'
+                            ? "text-amber-700/25 border-amber-700/25"
+                            : "text-[#1783C1]/20 border-[#1783C1]/20"
+                        )}
+                      >
+                        COMPLETE
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                     <div>
                       <span className="text-[9.5px] font-bold text-slate-400 uppercase tracking-wider block">
                         Display Sponsor
@@ -3147,7 +3183,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                   </div>
 
                   {(savedPhone || (showAmountField && (status === 'TRUST' || status === 'CASH')) || (!showAmountField && amount > 0 && (status === 'TRUST' || status === 'CASH'))) && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                    <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
                       {savedPhone ? (
                         <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1">
                           <Phone size={12} className="text-emerald-700 shrink-0" />
