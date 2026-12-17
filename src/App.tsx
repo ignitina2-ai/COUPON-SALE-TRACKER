@@ -2615,7 +2615,7 @@ export default function App() {
           </div>
           
           <div className="flex items-center gap-1.5 shrink-0">
-            {(isPrimaryAdmin || effectivePermissions.canShareReport !== false) && (
+            {activeTab !== homePageId && (isPrimaryAdmin || effectivePermissions.canShareReport !== false) && (
               <button
                 type="button"
                 onClick={handleShareCurrentPage}
@@ -2695,7 +2695,7 @@ export default function App() {
                 )}
               </div>
 
-              {(isPrimaryAdmin || effectivePermissions.canShareReport !== false) && (
+              {activeTab !== homePageId && (isPrimaryAdmin || effectivePermissions.canShareReport !== false) && (
                 <button
                   type="button"
                   onClick={handleShareCurrentPage}
