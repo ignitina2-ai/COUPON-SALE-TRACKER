@@ -32,10 +32,13 @@ import {
   Phone,
   PhoneCall,
   Contact,
-  Banknote
+  Banknote,
+  Share2,
+  Loader2
 } from 'lucide-react';
 import { INITIAL_PRIZES_DATA, PrizeItem, PrizeTrackingInfo, PrizeTrackingMap, ReceivedAmountEntry } from '@/data/prizesData';
 import { exportPrizeCollectionPDF } from '@/lib/prizePdfExport';
+import { sharePrizeDetailCard } from '@/utils/shareUtils';
 import { cn } from '@/lib/utils';
 import AnimatedNumber from './AnimatedNumber';
 import { 
@@ -266,6 +269,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
   );
   const [showCategoryDrawer, setShowCategoryDrawer] = useState(false);
   const [showConfirmReset, setShowConfirmReset] = useState(false);
+  const [sharingPrizeNo, setSharingPrizeNo] = useState<string | null>(null);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return;
@@ -938,6 +942,30 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
       sendNotification('Prize Donation Removed', {
         body: `Removed ₹${(Number(target.amount) || 0).toLocaleString('en-IN')} (${target.name})`
       });
+    }
+  };
+
+  // Share Individual Prize Details Card
+  const handleSharePrizeCard = async (p: PrizeItem) => {
+    if (sharingPrizeNo) return;
+    setSharingPrizeNo(p.prize_no);
+    try {
+      const track = prizeTracking[p.prize_no] || { status: 'PENDING' as const, amount: 0 };
+      const catTheme = getPrizeCategoryTheme(p.prize_item);
+      const hexMatch = catTheme.swatch.match(/#([0-9a-fA-F]{6})/);
+      const cardBgHex = hexMatch ? `#${hexMatch[1]}` : '#0A3C6E';
+      await sharePrizeDetailCard({
+        prizeNo: p.prize_no,
+        prizeItem: p.prize_item,
+        displaySponsor: p.display_sponsor,
+        originSponsor: p.origin_sponsor,
+        status: track.status,
+        amount: Number(track.amount) || 0,
+        contactNumber: track.contactNumber || p.contact_number || '',
+        cardBgHex,
+      });
+    } finally {
+      setSharingPrizeNo(null);
     }
   };
 
@@ -2173,28 +2201,48 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                   cardBorder
                 )}
               >
-                {/* Top Strip: Prize Number + Status Selector */}
+                {/* Top Strip: Prize Number + Share Icon + Status Selector */}
                 <div className={cn("px-3 py-2 flex items-center justify-between gap-2", headerSurface)}>
                   <span className={cn("text-[11px] font-black px-2 py-0.5 rounded-lg tracking-tight tabular-nums", badgeBg)}>
                     {p.prize_no}
                   </span>
 
-                  <div className="relative">
-                    <select
-                      value={status}
-                      onChange={(e) => handleStatusChange(p.prize_no, e.target.value as any)}
-                      aria-label={`Status for ${p.prize_no}`}
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => void handleSharePrizeCard(p)}
+                      disabled={sharingPrizeNo === p.prize_no}
+                      aria-label={`Share ${p.prize_no} prize card`}
+                      title="Share Prize Card"
                       className={cn(
-                        "min-h-[38px] sm:min-h-[30px] text-[11px] font-black rounded-xl pl-2.5 pr-7 py-1 border-[1.5px] focus:outline-none focus:ring-2 focus:ring-white/50 cursor-pointer appearance-none",
-                        selectBorder
+                        "min-h-[38px] min-w-[38px] sm:min-h-[30px] sm:min-w-[30px] flex items-center justify-center rounded-xl border-[1.5px] border-white/35 text-white hover:bg-white/20 active:scale-95 transition cursor-pointer shrink-0 disabled:opacity-60",
+                        catTheme.control
                       )}
                     >
-                      <option value="PENDING" className="bg-white text-slate-900">⏳ Pending</option>
-                      <option value="SPONSOR" className="bg-white text-slate-900">🎁 Own / Sponsor</option>
-                      <option value="CASH" className="bg-white text-slate-900">💵 Cash Collected</option>
-                      <option value="TRUST" className="bg-white text-slate-900">🛒 Trust Purchase</option>
-                    </select>
-                    <ChevronDown size={13} className="absolute right-2 top-1/2 -translate-y-1/2 text-white/80 pointer-events-none" />
+                      {sharingPrizeNo === p.prize_no ? (
+                        <Loader2 size={14} className="animate-spin" />
+                      ) : (
+                        <Share2 size={14} />
+                      )}
+                    </button>
+
+                    <div className="relative">
+                      <select
+                        value={status}
+                        onChange={(e) => handleStatusChange(p.prize_no, e.target.value as any)}
+                        aria-label={`Status for ${p.prize_no}`}
+                        className={cn(
+                          "min-h-[38px] sm:min-h-[30px] text-[11px] font-black rounded-xl pl-2.5 pr-7 py-1 border-[1.5px] focus:outline-none focus:ring-2 focus:ring-white/50 cursor-pointer appearance-none",
+                          selectBorder
+                        )}
+                      >
+                        <option value="PENDING" className="bg-white text-slate-900">⏳ Pending</option>
+                        <option value="SPONSOR" className="bg-white text-slate-900">🎁 Own / Sponsor</option>
+                        <option value="CASH" className="bg-white text-slate-900">💵 Cash Collected</option>
+                        <option value="TRUST" className="bg-white text-slate-900">🛒 Trust Purchase</option>
+                      </select>
+                      <ChevronDown size={13} className="absolute right-2 top-1/2 -translate-y-1/2 text-white/80 pointer-events-none" />
+                    </div>
                   </div>
                 </div>
 
@@ -2413,19 +2461,35 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                       </td>
                       <td className="py-3 px-3.5 sm:px-4 text-center whitespace-nowrap">
                         <div className="inline-flex flex-col items-center gap-1.5">
-                          <select
-                            value={status}
-                            onChange={(e) => handleStatusChange(p.prize_no, e.target.value as any)}
-                            className={cn(
-                              "min-h-[36px] sm:min-h-[30px] text-xs font-black rounded-xl px-2.5 py-1 border-[1.5px] focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer",
-                              selectBorder
-                            )}
-                          >
-                            <option value="PENDING">⏳ Pending</option>
-                            <option value="SPONSOR">🎁 Sponsor</option>
-                            <option value="CASH">💵 Cash Collected</option>
-                            <option value="TRUST">🛒 Trust</option>
-                          </select>
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => void handleSharePrizeCard(p)}
+                              disabled={sharingPrizeNo === p.prize_no}
+                              aria-label={`Share ${p.prize_no} prize card`}
+                              title="Share Prize Card"
+                              className="min-h-[36px] min-w-[36px] sm:min-h-[30px] sm:min-w-[30px] inline-flex items-center justify-center rounded-xl border-[1.5px] border-slate-200 bg-white hover:bg-slate-100 text-[#0A3C6E] transition cursor-pointer disabled:opacity-60"
+                            >
+                              {sharingPrizeNo === p.prize_no ? (
+                                <Loader2 size={13} className="animate-spin" />
+                              ) : (
+                                <Share2 size={13} />
+                              )}
+                            </button>
+                            <select
+                              value={status}
+                              onChange={(e) => handleStatusChange(p.prize_no, e.target.value as any)}
+                              className={cn(
+                                "min-h-[36px] sm:min-h-[30px] text-xs font-black rounded-xl px-2.5 py-1 border-[1.5px] focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer",
+                                selectBorder
+                              )}
+                            >
+                              <option value="PENDING">⏳ Pending</option>
+                              <option value="SPONSOR">🎁 Sponsor</option>
+                              <option value="CASH">💵 Cash Collected</option>
+                              <option value="TRUST">🛒 Trust</option>
+                            </select>
+                          </div>
 
                           {(status === 'TRUST' || status === 'CASH') && (
                             <div className="flex items-center gap-1">

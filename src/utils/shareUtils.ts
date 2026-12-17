@@ -459,3 +459,161 @@ export async function shareTransactionReceiptCard(transaction: Transaction, paym
     }
   }
 }
+
+function escapeShareHtml(value: string): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+// 4. Generate Individual Prize Details Card (All Categories)
+export async function sharePrizeDetailCard(options: {
+  prizeNo: string;
+  prizeItem: string;
+  displaySponsor: string;
+  originSponsor: string;
+  status: 'PENDING' | 'SPONSOR' | 'TRUST' | 'CASH';
+  amount?: number;
+  contactNumber?: string;
+  cardBgHex?: string;
+}) {
+  const {
+    prizeNo,
+    prizeItem,
+    displaySponsor,
+    originSponsor,
+    status,
+    amount = 0,
+    contactNumber = '',
+    cardBgHex = '#0A3C6E',
+  } = options;
+
+  const statusMeta: Record<'PENDING' | 'SPONSOR' | 'TRUST' | 'CASH', { label: string; bg: string }> = {
+    PENDING: { label: 'PENDING', bg: '#E11D48' },
+    SPONSOR: { label: 'OWN / SPONSOR', bg: '#1783C1' },
+    CASH: { label: 'CASH COLLECTED', bg: '#D97706' },
+    TRUST: { label: 'TRUST PURCHASE', bg: '#059669' },
+  };
+  const activeStatus = statusMeta[status] || statusMeta.PENDING;
+
+  const container = document.createElement('div');
+  container.style.position = 'fixed';
+  container.style.left = '0px';
+  container.style.top = '0px';
+  container.style.zIndex = '-99999';
+  container.style.pointerEvents = 'none';
+  container.style.opacity = '1';
+  container.style.width = '460px';
+  container.style.backgroundColor = cardBgHex;
+  container.style.color = '#ffffff';
+  container.style.borderRadius = '24px';
+  container.style.padding = '24px';
+  container.style.display = 'flex';
+  container.style.flexDirection = 'column';
+  container.style.gap = '16px';
+  container.style.border = '2px solid rgba(255, 255, 255, 0.25)';
+  container.style.fontFamily = "'Noto Sans Malayalam', system-ui, -apple-system, sans-serif";
+
+  container.innerHTML = `
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid rgba(255,255,255,0.22);">
+      <div style="display: flex; flex-direction: column; gap: 2px;">
+        <span style="font-size: 9px; font-weight: 900; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(255,255,255,0.78);">ST. CASIMIR CHARITABLE TRUST</span>
+        <span style="font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #ffffff;">Lucky Draw 2026 &bull; Prize Details</span>
+      </div>
+      <span style="background-color: ${activeStatus.bg}; color: #ffffff; font-size: 10px; font-weight: 900; padding: 5px 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.3); letter-spacing: 0.06em; white-space: nowrap;">
+        ${activeStatus.label}
+      </span>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+      <span style="background-color: rgba(0,0,0,0.32); color: #ffffff; font-size: 12px; font-weight: 900; padding: 4px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.28); font-family: monospace;">
+        ${escapeShareHtml(prizeNo)}
+      </span>
+      <h2 style="margin: 0; font-size: 18px; font-weight: 900; color: #ffffff; line-height: 1.3;">
+        ${escapeShareHtml(prizeItem)}
+      </h2>
+    </div>
+
+    <div style="background-color: rgba(0,0,0,0.22); border: 1px solid rgba(255,255,255,0.2); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 12px;">
+      <div>
+        <span style="display: block; font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; color: rgba(255,255,255,0.72);">Display Sponsor</span>
+        <p style="margin: 4px 0 0 0; font-size: 14px; font-weight: 800; color: #ffffff; line-height: 1.4;">
+          ${escapeShareHtml(displaySponsor || '-')}
+        </p>
+      </div>
+      <div style="border-top: 1px solid rgba(255,255,255,0.18); padding-top: 10px;">
+        <span style="display: block; font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; color: rgba(255,255,255,0.72);">Original Sponsor Details</span>
+        <p style="margin: 4px 0 0 0; font-size: 13px; font-weight: 600; color: rgba(255,255,255,0.94); line-height: 1.45;">
+          ${escapeShareHtml(originSponsor || '-')}
+        </p>
+      </div>
+      ${contactNumber ? `
+      <div style="border-top: 1px solid rgba(255,255,255,0.18); padding-top: 10px; display: flex; align-items: center; justify-content: space-between;">
+        <span style="font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; color: rgba(255,255,255,0.72);">Contact Number</span>
+        <span style="font-size: 13px; font-weight: 900; color: #ffffff; font-family: monospace;">${escapeShareHtml(contactNumber)}</span>
+      </div>
+      ` : ''}
+      ${(status === 'CASH' || status === 'TRUST') && amount > 0 ? `
+      <div style="border-top: 1px solid rgba(255,255,255,0.18); padding-top: 10px; display: flex; align-items: center; justify-content: space-between;">
+        <span style="font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; color: rgba(255,255,255,0.72);">${status === 'CASH' ? 'Cash Collected' : 'Trust Cost'}</span>
+        <span style="font-size: 15px; font-weight: 900; color: #ffffff; font-family: monospace;">₹${Number(amount).toLocaleString('en-IN')}</span>
+      </div>
+      ` : ''}
+    </div>
+
+    <div style="display: flex; align-items: center; justify-content: space-between; font-size: 9px; font-weight: 800; color: rgba(255,255,255,0.72); text-transform: uppercase; letter-spacing: 0.08em; padding-top: 4px;">
+      <span>Prize Collection Card</span>
+      <span>St. Casimir Trust 2026</span>
+    </div>
+  `;
+
+  document.body.appendChild(container);
+  await new Promise((resolve) => setTimeout(resolve, 250));
+
+  try {
+    const imageOptions = { cacheBust: true, pixelRatio: 2, skipFonts: true };
+    await toPng(container, imageOptions);
+    const dataUrl = await toPng(container, imageOptions);
+    if (container.parentNode) {
+      container.parentNode.removeChild(container);
+    }
+
+    const res = await fetch(dataUrl);
+    const blob = await res.blob();
+    const safeFileName = `prize_${prizeNo.replace(/[^a-zA-Z0-9_-]/g, '_')}.png`;
+    const file = new File([blob], safeFileName, { type: 'image/png' });
+    const shareTitle = `${prizeNo} • ${prizeItem}`;
+    const shareText = `${prizeNo} - ${prizeItem}\nDisplay Sponsor: ${displaySponsor}${originSponsor ? `\nOriginal Sponsor: ${originSponsor}` : ''}${contactNumber ? `\nContact: ${contactNumber}` : ''}`;
+
+    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({
+          files: [file],
+          title: shareTitle,
+          text: shareText,
+        });
+        return;
+      } catch (shareErr: any) {
+        if (shareErr?.name === 'AbortError') return;
+        console.warn('Native file share failed, falling back to download:', shareErr);
+      }
+    }
+
+    const link = document.createElement('a');
+    link.download = safeFileName;
+    link.href = dataUrl;
+    document.body.appendChild(link);
+    link.click();
+    if (link.parentNode) {
+      link.parentNode.removeChild(link);
+    }
+  } catch (e) {
+    console.error('Error creating prize detail card:', e);
+    if (container.parentNode) {
+      container.parentNode.removeChild(container);
+    }
+  }
+}
