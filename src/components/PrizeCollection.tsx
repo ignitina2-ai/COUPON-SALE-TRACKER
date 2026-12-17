@@ -1731,7 +1731,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
       {/* Dashboard KPI Stat Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-2.5">
         {/* 1. Total */}
-        <div className="bg-[#0A3C6E] text-white p-3 rounded-2xl border-[1.5px] border-[#1783C1]/45 shadow-sm flex flex-col justify-between min-w-0">
+        <div className="bg-[#0A3C6E] text-white p-3 rounded-2xl border-[1.5px] border-[#0053a9] shadow-sm flex flex-col justify-between min-w-0">
           <div className="flex items-center justify-between gap-1 text-white/90 text-[10px] font-black uppercase tracking-wider">
             <span className="truncate">Total Prizes</span>
             <Gift size={14} className="text-[#6FB6E4] shrink-0" />
@@ -1745,7 +1745,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
         </div>
 
         {/* 2. Collected */}
-        <div className="bg-[#0A3C6E] text-white p-3 rounded-2xl border-[1.5px] border-[#1783C1]/45 shadow-sm flex flex-col justify-between min-w-0">
+        <div className="bg-[#005813] text-white p-3 rounded-2xl border-[1.5px] border-[#1783C1]/45 shadow-sm flex flex-col justify-between min-w-0">
           <div className="flex items-center justify-between gap-1 text-white/90 text-[10px] font-black uppercase tracking-wider">
             <span className="truncate">Collected</span>
             <CheckCircle2 size={14} className="text-[#6FB6E4] shrink-0" />
@@ -1766,7 +1766,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
         </div>
 
         {/* 3. Pending */}
-        <div className="bg-[#0A3C6E] text-white p-3 rounded-2xl border-[1.5px] border-[#1783C1]/45 shadow-sm flex flex-col justify-between min-w-0">
+        <div className="bg-[#b50000] text-white p-3 rounded-2xl border-[1.5px] border-[#1783C1]/45 shadow-sm flex flex-col justify-between min-w-0">
           <div className="flex items-center justify-between gap-1 text-white/90 text-[10px] font-black uppercase tracking-wider">
             <span className="truncate">Pending</span>
             <Clock size={14} className="text-[#6FB6E4] shrink-0" />
@@ -1800,7 +1800,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
         </div>
 
         {/* 5. Received & Cash Collected */}
-        <div className="bg-[#0A3C6E] text-white p-3 rounded-2xl border-[1.5px] border-[#1783C1]/45 shadow-sm flex flex-col justify-between min-w-0">
+        <div className="bg-[#440387] text-white p-3 rounded-2xl border-[1.5px] border-[#1783C1]/45 shadow-sm flex flex-col justify-between min-w-0">
           <div className="flex items-center justify-between gap-1 text-white/90 text-[10px] font-black uppercase tracking-wider">
             <span className="truncate">Received / Cash</span>
             <HandCoins size={14} className="text-[#6FB6E4] shrink-0" />
