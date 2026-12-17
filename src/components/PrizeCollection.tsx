@@ -2370,7 +2370,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                 className={cn(
                   "rounded-2xl border-[1.5px] overflow-hidden flex flex-col justify-between transition-all duration-200 shadow-sm hover:shadow-md",
                   cardBorder,
-                  status === 'CASH' && "opacity-60 focus-within:opacity-100"
+                  status === 'CASH' && "opacity-45 saturate-75 has-[input:focus]:opacity-85"
                 )}
               >
                 {/* Top Strip: Prize Number + Share Icon + Status Selector (Full Status Color) */}
@@ -2401,7 +2401,10 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                     <div className="relative">
                       <select
                         value={status}
-                        onChange={(e) => handleStatusChange(p.prize_no, e.target.value as any)}
+                        onChange={(e) => {
+                          handleStatusChange(p.prize_no, e.target.value as any);
+                          e.currentTarget.blur();
+                        }}
                         aria-label={`Status for ${p.prize_no}`}
                         className={cn(
                           "min-h-[38px] sm:min-h-[30px] text-[11px] font-black rounded-xl pl-2.5 pr-7 py-1 border-[1.5px] focus:outline-none focus:ring-2 focus:ring-white/60 cursor-pointer appearance-none transition-colors",
@@ -2578,7 +2581,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                   const savedPhone = track.contactNumber || p.contact_number;
 
                   return (
-                    <tr key={p.prize_no} className={cn("transition-all", rowBg, status === 'CASH' && "opacity-60 focus-within:opacity-100")}>
+                    <tr key={p.prize_no} className={cn("transition-all", rowBg, status === 'CASH' && "opacity-45 saturate-75 has-[input:focus]:opacity-85")}>
                       <td className="py-3 px-3.5 sm:px-4 font-black text-emerald-900 shrink-0 whitespace-nowrap tabular-nums">
                         {p.prize_no}
                       </td>
@@ -2647,7 +2650,10 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                             </button>
                             <select
                               value={status}
-                              onChange={(e) => handleStatusChange(p.prize_no, e.target.value as any)}
+                              onChange={(e) => {
+                                handleStatusChange(p.prize_no, e.target.value as any);
+                                e.currentTarget.blur();
+                              }}
                               className={cn(
                                 "min-h-[36px] sm:min-h-[30px] text-xs font-black rounded-xl px-2.5 py-1 border-[1.5px] focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer",
                                 selectBorder
@@ -3049,10 +3055,11 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                 <motion.div
                   key={p.prize_no}
                   initial={idx < 14 ? { opacity: 0, y: 10 } : false}
-                  animate={{ opacity: status === 'CASH' ? 0.6 : 1, y: 0 }}
+                  animate={{ opacity: status === 'CASH' ? 0.45 : 1, y: 0 }}
                   transition={{ duration: 0.2, delay: idx < 14 ? idx * 0.02 : 0 }}
                   className={cn(
-                    "bg-white rounded-2xl border-[1.5px] overflow-hidden shadow-2xs focus-within:!opacity-100",
+                    "bg-white rounded-2xl border-[1.5px] overflow-hidden shadow-2xs transition-[filter,opacity] has-[input:focus]:!opacity-85",
+                    status === 'CASH' && "saturate-75",
                     statusTheme.modalCardBorder
                   )}
                 >
@@ -3089,7 +3096,10 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                       <div className="relative">
                         <select
                           value={status}
-                          onChange={(e) => handleStatusChange(p.prize_no, e.target.value as any)}
+                          onChange={(e) => {
+                            handleStatusChange(p.prize_no, e.target.value as any);
+                            e.currentTarget.blur();
+                          }}
                           aria-label={`Status for ${p.prize_no}`}
                           className={cn(
                             "min-h-[34px] text-[11px] font-black rounded-xl pl-2.5 pr-7 py-1 border focus:outline-none focus:ring-2 focus:ring-white/60 cursor-pointer appearance-none transition-colors",
