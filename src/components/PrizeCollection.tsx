@@ -3366,16 +3366,17 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
               const amount = Number(track.amount) || 0;
               const savedPhone = track.contactNumber || p.contact_number;
               const statusTheme = PRIZE_STATUS_THEMES[status] || PRIZE_STATUS_THEMES.PENDING;
+              const shouldFade = status === 'CASH' && activeDetailCard !== 'RECEIVED';
 
               return (
                 <motion.div
                   key={p.prize_no}
                   initial={idx < 14 ? { opacity: 0, y: 10 } : false}
-                  animate={{ opacity: status === 'CASH' ? 0.45 : 1, y: 0 }}
+                  animate={{ opacity: shouldFade ? 0.45 : 1, y: 0 }}
                   transition={{ duration: 0.2, delay: idx < 14 ? idx * 0.02 : 0 }}
                   className={cn(
-                    "bg-white rounded-2xl border-[1.5px] overflow-hidden shadow-2xs transition-[filter,opacity] has-[input:focus]:!opacity-85",
-                    status === 'CASH' && "saturate-75",
+                    "bg-white rounded-2xl border-[1.5px] overflow-hidden shadow-2xs transition-[filter,opacity]",
+                    shouldFade && "saturate-75 has-[input:focus]:!opacity-85",
                     statusTheme.modalCardBorder
                   )}
                 >
