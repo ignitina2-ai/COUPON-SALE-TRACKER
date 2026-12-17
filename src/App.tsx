@@ -106,7 +106,7 @@ export default function App() {
   const [dashboardResetKey, setDashboardResetKey] = useState(0);
 
   const handleGoHomeOverview = () => {
-    setActiveTab('dashboard');
+    setActiveTab(homePageId);
     setEditingTransaction(null);
     setDashboardResetKey(prev => prev + 1);
     if (typeof window !== 'undefined') {
@@ -242,6 +242,11 @@ export default function App() {
     }),
     [userPermissions, effectiveHiddenPages]
   );
+
+  const homePageId = useMemo(() => {
+    if (isPrimaryAdmin) return 'dashboard';
+    return APP_HIDEABLE_PAGES.find((p) => !effectiveHiddenPages.includes(p.id))?.id || 'dashboard';
+  }, [isPrimaryAdmin, effectiveHiddenPages]);
 
   useEffect(() => {
     if (isPrimaryAdmin || activeTab === 'settings') return;
@@ -453,6 +458,7 @@ export default function App() {
           hideSecretaryHandover: false,
           hiddenPages: [],
         });
+        setActiveTab('dashboard');
         setLoading(false);
         setupDbSyncs(true);
         registerActiveSession(firebaseUser, email, dName);
@@ -502,6 +508,29 @@ export default function App() {
         const isUserActive = schema && (schema.status || 'ACTIVE').toUpperCase() === 'ACTIVE';
 
         if (schema && isUserActive) {
+          let globalHiddenPages: string[] = Array.isArray(appDataRef.current.hiddenPagesForOthers)
+            ? appDataRef.current.hiddenPagesForOthers
+            : [];
+          try {
+            const globalSnap = await getDoc(doc(db, 'settings', 'global'));
+            if (globalSnap.exists()) {
+              const gd = globalSnap.data();
+              globalHiddenPages = Array.isArray(gd?.hiddenPagesForOthers) ? gd.hiddenPagesForOthers : [];
+              setAppData(prev => ({
+                ...prev,
+                hiddenPagesForOthers: globalHiddenPages,
+              }));
+            }
+          } catch (e) {
+            console.warn("Could not pre-fetch global page visibility settings:", e);
+          }
+
+          const schemaHiddenPages = Array.isArray(schema.hiddenPages) ? schema.hiddenPages : [];
+          const combinedHidden = new Set<string>([...globalHiddenPages, ...schemaHiddenPages]);
+          if (schema.hideIncomeExpense) combinedHidden.add('income-expense');
+          if (schema.hideSecretaryHandover) combinedHidden.add('secretary-handover');
+          const accessibleHomePage = APP_HIDEABLE_PAGES.find((p) => !combinedHidden.has(p.id))?.id;
+
           const dName = firebaseUser.displayName || schema.role || 'Authorized Helper';
           setUser({
             uid: firebaseUser.uid,
@@ -518,8 +547,13 @@ export default function App() {
             canShareReport: schema.canShareReport !== false,
             hideIncomeExpense: !!schema.hideIncomeExpense,
             hideSecretaryHandover: !!schema.hideSecretaryHandover,
-            hiddenPages: Array.isArray(schema.hiddenPages) ? schema.hiddenPages : [],
+            hiddenPages: schemaHiddenPages,
           });
+          if (accessibleHomePage) {
+            setActiveTab(accessibleHomePage);
+          } else {
+            setActiveTab('dashboard');
+          }
           setLoading(false);
           setupDbSyncs(false);
           registerActiveSession(firebaseUser, email, dName);
@@ -1120,6 +1154,16 @@ export default function App() {
     try {
       // 1. Immediately reset React state so UI displays LoginPage instantly
       setUser(null);
+      setUserPermissions({
+        canAdd: true,
+        canEdit: true,
+        canDelete: true,
+        canShareReport: true,
+        hideIncomeExpense: false,
+        hideSecretaryHandover: false,
+        hiddenPages: [],
+      });
+      setActiveTab('dashboard');
       setCachedAccessToken(null);
       setDriveAccessToken(null);
       setIsSidebarOpen(false);
@@ -2264,7 +2308,7 @@ export default function App() {
               }, 100);
             }}
             customPaymentLabels={labels}
-            permissions={userPermissions}
+            permissions={effectivePermissions}
           />
         );
       case 'book-wise':
@@ -2283,7 +2327,7 @@ export default function App() {
                 }
               }, 100);
             }}
-            permissions={userPermissions}
+            permissions={effectivePermissions}
           />
         );
       case 'credit':
@@ -2304,7 +2348,7 @@ export default function App() {
             onDelete={deleteTransaction}
             customPaymentLabels={labels}
             paymentMethodsList={appData.paymentMethodsList}
-            permissions={userPermissions}
+            permissions={effectivePermissions}
           />
         );
       case 'prize-collection':
@@ -2318,11 +2362,11 @@ export default function App() {
             onAddSponsor={addSponsor}
             onUpdateSponsor={updateSponsor}
             onDeleteSponsor={deleteSponsor}
-            permissions={userPermissions}
+            permissions={effectivePermissions}
           />
         );
       case 'income-expense':
-        if (userPermissions.hideIncomeExpense) {
+        if (effectivePermissions.hideIncomeExpense) {
           return (
             <div className="p-8 text-center max-w-sm mx-auto mt-20 bg-white border border-slate-150 rounded-3xl shadow-lg shadow-slate-100/50 space-y-4 animate-in fade-in-50 slide-in-from-bottom-5 duration-300">
               <div className="mx-auto w-12 h-12 bg-rose-50 text-rose-600 rounded-full flex items-center justify-center">
@@ -2346,11 +2390,11 @@ export default function App() {
             onAddEntry={addIncomeExpense}
             onUpdateEntry={updateIncomeExpense}
             onDeleteEntry={deleteIncomeExpense}
-            permissions={userPermissions}
+            permissions={effectivePermissions}
           />
         );
       case 'secretary-handover':
-        if (userPermissions.hideSecretaryHandover) {
+        if (effectivePermissions.hideSecretaryHandover) {
           return (
             <div className="p-8 text-center max-w-sm mx-auto mt-20 bg-white border border-slate-150 rounded-3xl shadow-lg shadow-slate-100/50 space-y-4 animate-in fade-in-50 slide-in-from-bottom-5 duration-300">
               <div className="mx-auto w-12 h-12 bg-rose-50 text-rose-600 rounded-full flex items-center justify-center">
@@ -2375,7 +2419,7 @@ export default function App() {
             transactions={appData.transactions}
             paymentMethodsList={appData.paymentMethodsList}
             customPaymentLabels={labels}
-            permissions={userPermissions}
+            permissions={effectivePermissions}
           />
         );
       case 'checklist':
@@ -2387,7 +2431,7 @@ export default function App() {
             onAddItem={addChecklistItem}
             onUpdateItem={updateChecklistItem}
             onDeleteItem={deleteChecklistItem}
-            permissions={userPermissions}
+            permissions={effectivePermissions}
           />
         );
       case 'settings':
