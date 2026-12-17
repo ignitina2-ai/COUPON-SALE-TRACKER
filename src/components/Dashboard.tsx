@@ -53,6 +53,10 @@ interface DashboardProps {
     canAdd: boolean;
     canEdit: boolean;
     canDelete: boolean;
+    canShareReport?: boolean;
+    hideIncomeExpense?: boolean;
+    hideSecretaryHandover?: boolean;
+    hiddenPages?: string[];
   };
 }
 
@@ -521,14 +525,16 @@ const Dashboard: React.FC<DashboardProps> = ({
           
           <div className="flex items-center gap-1.5 shrink-0">
             {/* Quick Access Prize Collection Icon Button */}
-            <button 
-              onClick={() => (window as any).setActiveTab?.('prize-collection')}
-              title="Open Prize Collection"
-              className="flex items-center gap-1.5 px-2.5 py-1 md:px-3 md:py-2 rounded-xl md:rounded-2xl text-[10px] md:text-xs font-black uppercase tracking-wider transition-all cursor-pointer shrink-0 bg-[#0A3C6E] hover:bg-[#083059] active:scale-95 text-white shadow-md shadow-[#0A3C6E]/20"
-            >
-              <Gift size={14} className="text-white" />
-              <span className="hidden sm:inline">Prizes</span>
-            </button>
+            {!permissions?.hiddenPages?.includes('prize-collection') && (
+              <button 
+                onClick={() => (window as any).setActiveTab?.('prize-collection')}
+                title="Open Prize Collection"
+                className="flex items-center gap-1.5 px-2.5 py-1 md:px-3 md:py-2 rounded-xl md:rounded-2xl text-[10px] md:text-xs font-black uppercase tracking-wider transition-all cursor-pointer shrink-0 bg-[#0A3C6E] hover:bg-[#083059] active:scale-95 text-white shadow-md shadow-[#0A3C6E]/20"
+              >
+                <Gift size={14} className="text-white" />
+                <span className="hidden sm:inline">Prizes</span>
+              </button>
+            )}
 
             <button 
               disabled={permissions?.canShareReport === false}
@@ -562,41 +568,51 @@ const Dashboard: React.FC<DashboardProps> = ({
           <PlusCircle className="mb-1.5 w-5 h-5" />
           <span className="text-[10px] md:text-xs font-bold uppercase tracking-wider">Add Sale</span>
         </button>
-        <button 
-          onClick={() => (window as any).setActiveTab?.('transactions')}
-          className="flex flex-col items-center justify-center p-3 md:p-4 bg-[#333333] text-white rounded-xl md:rounded-2xl shadow-md hover:bg-[#222222] transition-all active:scale-95 cursor-pointer text-center"
-        >
-          <History className="mb-1.5 w-5 h-5" />
-          <span className="text-[10px] md:text-xs font-bold uppercase tracking-wider">Sales History</span>
-        </button>
-        <button 
-          onClick={() => (window as any).setActiveTab?.('credit')}
-          className="flex flex-col items-center justify-center p-3 md:p-4 bg-[#0A3C6E] text-white rounded-xl md:rounded-2xl shadow-md hover:bg-[#083059] transition-all active:scale-95 cursor-pointer text-center"
-        >
-          <CreditCard className="mb-1.5 w-5 h-5" />
-          <span className="text-[10px] md:text-xs font-bold uppercase tracking-wider">Credit</span>
-        </button>
-        <button 
-          onClick={() => (window as any).setActiveTab?.('prize-collection')}
-          className="flex flex-col items-center justify-center p-3 md:p-4 bg-gradient-to-br from-[#0A3C6E] to-[#1783C1] text-white rounded-xl md:rounded-2xl shadow-md hover:from-[#083059] hover:to-[#136fa5] transition-all active:scale-95 cursor-pointer text-center"
-        >
-          <Gift className="mb-1.5 w-5 h-5" />
-          <span className="text-[10px] md:text-xs font-bold uppercase tracking-wider">Prize Collection</span>
-        </button>
-        <button 
-          onClick={() => (window as any).setActiveTab?.('secretary-handover')}
-          className="flex flex-col items-center justify-center p-3 md:p-4 bg-[#1783C1] text-white rounded-xl md:rounded-2xl shadow-md hover:bg-[#136fa5] transition-all active:scale-95 cursor-pointer text-center"
-        >
-          <Users className="mb-1.5 w-5 h-5" />
-          <span className="text-[10px] md:text-xs font-bold uppercase tracking-wider">Treasury Handover</span>
-        </button>
-        <button 
-          onClick={() => (window as any).setActiveTab?.('income-expense')}
-          className="flex flex-col items-center justify-center p-3 md:p-4 bg-[#0A3C6E] text-white rounded-xl md:rounded-2xl shadow-md hover:bg-[#083059] transition-all active:scale-95 cursor-pointer text-center"
-        >
-          <TrendingDown className="mb-1.5 w-5 h-5" />
-          <span className="text-[10px] md:text-xs font-bold uppercase tracking-wider">Income & Expense</span>
-        </button>
+        {!permissions?.hiddenPages?.includes('transactions') && (
+          <button 
+            onClick={() => (window as any).setActiveTab?.('transactions')}
+            className="flex flex-col items-center justify-center p-3 md:p-4 bg-[#333333] text-white rounded-xl md:rounded-2xl shadow-md hover:bg-[#222222] transition-all active:scale-95 cursor-pointer text-center"
+          >
+            <History className="mb-1.5 w-5 h-5" />
+            <span className="text-[10px] md:text-xs font-bold uppercase tracking-wider">Sales History</span>
+          </button>
+        )}
+        {!permissions?.hiddenPages?.includes('credit') && (
+          <button 
+            onClick={() => (window as any).setActiveTab?.('credit')}
+            className="flex flex-col items-center justify-center p-3 md:p-4 bg-[#0A3C6E] text-white rounded-xl md:rounded-2xl shadow-md hover:bg-[#083059] transition-all active:scale-95 cursor-pointer text-center"
+          >
+            <CreditCard className="mb-1.5 w-5 h-5" />
+            <span className="text-[10px] md:text-xs font-bold uppercase tracking-wider">Credit</span>
+          </button>
+        )}
+        {!permissions?.hiddenPages?.includes('prize-collection') && (
+          <button 
+            onClick={() => (window as any).setActiveTab?.('prize-collection')}
+            className="flex flex-col items-center justify-center p-3 md:p-4 bg-gradient-to-br from-[#0A3C6E] to-[#1783C1] text-white rounded-xl md:rounded-2xl shadow-md hover:from-[#083059] hover:to-[#136fa5] transition-all active:scale-95 cursor-pointer text-center"
+          >
+            <Gift className="mb-1.5 w-5 h-5" />
+            <span className="text-[10px] md:text-xs font-bold uppercase tracking-wider">Prize Collection</span>
+          </button>
+        )}
+        {permissions?.hideSecretaryHandover !== true && !permissions?.hiddenPages?.includes('secretary-handover') && (
+          <button 
+            onClick={() => (window as any).setActiveTab?.('secretary-handover')}
+            className="flex flex-col items-center justify-center p-3 md:p-4 bg-[#1783C1] text-white rounded-xl md:rounded-2xl shadow-md hover:bg-[#136fa5] transition-all active:scale-95 cursor-pointer text-center"
+          >
+            <Users className="mb-1.5 w-5 h-5" />
+            <span className="text-[10px] md:text-xs font-bold uppercase tracking-wider">Treasury Handover</span>
+          </button>
+        )}
+        {permissions?.hideIncomeExpense !== true && !permissions?.hiddenPages?.includes('income-expense') && (
+          <button 
+            onClick={() => (window as any).setActiveTab?.('income-expense')}
+            className="flex flex-col items-center justify-center p-3 md:p-4 bg-[#0A3C6E] text-white rounded-xl md:rounded-2xl shadow-md hover:bg-[#083059] transition-all active:scale-95 cursor-pointer text-center"
+          >
+            <TrendingDown className="mb-1.5 w-5 h-5" />
+            <span className="text-[10px] md:text-xs font-bold uppercase tracking-wider">Income & Expense</span>
+          </button>
+        )}
       </div>
 
       {/* SECTION 1: Coupon Sales Ledger */}
@@ -699,7 +715,7 @@ const Dashboard: React.FC<DashboardProps> = ({
       </section>
 
       {/* SECTION 2: Income & Expense Summary */}
-      {permissions?.hideIncomeExpense !== true && (
+      {permissions?.hideIncomeExpense !== true && !permissions?.hiddenPages?.includes('income-expense') && (
         <section className="space-y-3">
           <div className="flex items-center justify-between border-l-4 border-[#1783C1] pl-2">
             <div className="flex items-center gap-2">

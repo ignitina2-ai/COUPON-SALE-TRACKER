@@ -39,7 +39,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { INITIAL_PRIZES_DATA, PrizeItem, PrizeTrackingInfo, PrizeTrackingMap, ReceivedAmountEntry } from '@/data/prizesData';
-import { exportPrizeCollectionPDF } from '@/lib/prizePdfExport';
+import { exportPrizeCollectionPDF, sharePrizeSummaryPdf } from '@/lib/prizePdfExport';
 import { sharePrizeDetailCard } from '@/utils/shareUtils';
 import { cn } from '@/lib/utils';
 import AnimatedNumber from './AnimatedNumber';
@@ -272,6 +272,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
   const [showCategoryDrawer, setShowCategoryDrawer] = useState(false);
   const [showConfirmReset, setShowConfirmReset] = useState(false);
   const [sharingPrizeNo, setSharingPrizeNo] = useState<string | null>(null);
+  const [isSharingDetailModal, setIsSharingDetailModal] = useState(false);
 
   // Interactive KPI Card Detail Modal state
   type KpiCardKey = 'TOTAL' | 'COLLECTED' | 'PENDING' | 'TRUST' | 'RECEIVED' | 'BALANCE';
@@ -2863,6 +2864,149 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
 
             const trustPrizes = prizes.filter((p) => (prizeTracking[p.prize_no]?.status || 'PENDING') === 'TRUST');
 
+            const handleShareActiveSummary = async () => {
+              if (isSharingDetailModal) return;
+              setIsSharingDetailModal(true);
+              try {
+                const headerHexMap: Record<KpiCardKey, string> = {
+                  TOTAL: '#0A3C6E',
+                  COLLECTED: '#005813',
+                  PENDING: '#b50000',
+                  TRUST: '#0A3C6E',
+                  RECEIVED: '#440387',
+                  BALANCE: '#0A3C6E',
+                };
+
+                let metrics: Array<{ label: string; value: string }> = [];
+                let rows: Array<{ badge: string; title: string; detail?: string; rightValue?: string }> = [];
+
+                if (activeDetailCard === 'TOTAL') {
+                  metrics = [
+                    { label: 'Total Prizes', value: String(stats.total) },
+                    { label: 'Collected', value: `${stats.collectedCount} (${stats.percentCollected}%)` },
+                    { label: 'Pending', value: String(stats.pendingCount) },
+                  ];
+                  if (detailTotalSubTab === 'CATEGORIES') {
+                    rows = (Object.entries(categoryStatsMap) as [string, { total: number; collected: number }][])
+                      .filter(([cat]) => !q || cat.toLowerCase().includes(q))
+                      .map(([cat, data], idx) => ({
+                        badge: `#${idx + 1}`,
+                        title: cat,
+                        detail: `${data.total > 0 ? Math.round((data.collected / data.total) * 100) : 0}% collected`,
+                        rightValue: `${data.collected} / ${data.total}`,
+                      }));
+                  } else {
+                    rows = modalPrizesList.map((p) => {
+                      const tr = prizeTracking[p.prize_no] || { status: 'PENDING', amount: 0 };
+                      const amt = Number(tr.amount) || 0;
+                      return {
+                        badge: p.prize_no,
+                        title: p.prize_item,
+                        detail: `${p.display_sponsor} (${tr.status})`,
+                        rightValue: amt > 0 ? `₹${amt.toLocaleString('en-IN')}` : tr.status,
+                      };
+                    });
+                  }
+                } else if (activeDetailCard === 'COLLECTED' || activeDetailCard === 'PENDING' || activeDetailCard === 'TRUST') {
+                  if (activeDetailCard === 'COLLECTED') {
+                    metrics = [
+                      { label: 'Own / Sponsor', value: String(stats.sponsorCount) },
+                      { label: 'Cash Prizes', value: String(stats.cashCount) },
+                      { label: 'Trust Purchase', value: String(stats.trustCount) },
+                    ];
+                  } else if (activeDetailCard === 'PENDING') {
+                    metrics = [
+                      { label: 'Pending', value: String(stats.pendingCount) },
+                      { label: 'Remaining', value: `${100 - stats.percentCollected}%` },
+                      { label: 'Collected', value: `${stats.collectedCount} / ${stats.total}` },
+                    ];
+                  } else {
+                    metrics = [
+                      { label: 'Trust Items', value: String(stats.trustCount) },
+                      { label: 'Trust Spent', value: `₹${stats.trustTotalAmount.toLocaleString('en-IN')}` },
+                      { label: 'Net Balance', value: `₹${stats.balanceAmount.toLocaleString('en-IN')}` },
+                    ];
+                  }
+                  rows = modalPrizesList.map((p) => {
+                    const tr = prizeTracking[p.prize_no] || { status: 'PENDING', amount: 0 };
+                    const amt = Number(tr.amount) || 0;
+                    const phone = tr.contactNumber || p.contact_number;
+                    return {
+                      badge: p.prize_no,
+                      title: p.prize_item,
+                      detail: phone ? `${p.display_sponsor} • ${phone}` : p.display_sponsor,
+                      rightValue: amt > 0 ? `₹${amt.toLocaleString('en-IN')}` : tr.status,
+                    };
+                  });
+                } else if (activeDetailCard === 'RECEIVED') {
+                  metrics = [
+                    { label: 'Cash Prizes', value: `₹${stats.cashTotalAmount.toLocaleString('en-IN')}` },
+                    { label: 'Sponsor Ledger', value: `₹${stats.totalReceivedAmount.toLocaleString('en-IN')}` },
+                    { label: 'Total Cash In', value: `₹${stats.totalCashIn.toLocaleString('en-IN')}` },
+                  ];
+                  const cashRows =
+                    detailReceivedSubTab === 'ALL' || detailReceivedSubTab === 'CASH'
+                      ? filteredCashEntries.map((c) => ({
+                          badge: c.prizeNo,
+                          title: c.prizeItem,
+                          detail: c.sponsorName || c.originalSponsorName || 'Cash Collected',
+                          rightValue: `₹${c.amount.toLocaleString('en-IN')}`,
+                        }))
+                      : [];
+                  const ledgerRows =
+                    detailReceivedSubTab === 'ALL' || detailReceivedSubTab === 'LEDGER'
+                      ? filteredLedgerEntries.map((r, i) => ({
+                          badge: `L${i + 1}`,
+                          title: r.name,
+                          detail: 'Sponsor Received Ledger',
+                          rightValue: `₹${(Number(r.amount) || 0).toLocaleString('en-IN')}`,
+                        }))
+                      : [];
+                  rows = [...cashRows, ...ledgerRows];
+                } else if (activeDetailCard === 'BALANCE') {
+                  metrics = [
+                    { label: 'Total Cash In', value: `₹${stats.totalCashIn.toLocaleString('en-IN')}` },
+                    { label: 'Trust Expense', value: `₹${stats.trustTotalAmount.toLocaleString('en-IN')}` },
+                    { label: 'Net Balance', value: `₹${stats.balanceAmount.toLocaleString('en-IN')}` },
+                  ];
+                  rows = [
+                    {
+                      badge: '+ LEDGER',
+                      title: `Sponsor Received Ledger (${receivedAmounts.length} entries)`,
+                      rightValue: `+ ₹${stats.totalReceivedAmount.toLocaleString('en-IN')}`,
+                    },
+                    {
+                      badge: '+ CASH',
+                      title: `Prize Cash Collected (${stats.cashCount} prizes)`,
+                      rightValue: `+ ₹${stats.cashTotalAmount.toLocaleString('en-IN')}`,
+                    },
+                    {
+                      badge: '− TRUST',
+                      title: `Trust Purchase Expenses (${stats.trustCount} items)`,
+                      rightValue: `− ₹${stats.trustTotalAmount.toLocaleString('en-IN')}`,
+                    },
+                    {
+                      badge: 'NET',
+                      title: 'Net Prize Fund Balance',
+                      detail: '(Received + Cash) − Trust Expense',
+                      rightValue: `₹${stats.balanceAmount.toLocaleString('en-IN')}`,
+                    },
+                  ];
+                }
+
+                await sharePrizeSummaryPdf({
+                  title: meta.title,
+                  subtitle: meta.subtitle,
+                  headerBgHex: headerHexMap[activeDetailCard],
+                  metrics,
+                  rows,
+                  fileName: `prize_${activeDetailCard.toLowerCase()}_summary`,
+                });
+              } finally {
+                setIsSharingDetailModal(false);
+              }
+            };
+
             const renderPrizeDetailRow = (p: PrizeItem, idx: number, showAmountField = false) => {
               const track = prizeTracking[p.prize_no] || { status: 'PENDING', amount: 0 };
               const status = track.status;
@@ -3048,14 +3192,30 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                           </p>
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setActiveDetailCard(null)}
-                        aria-label="Close details"
-                        className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/20 transition cursor-pointer shrink-0"
-                      >
-                        <X size={18} />
-                      </button>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => void handleShareActiveSummary()}
+                          disabled={isSharingDetailModal}
+                          aria-label={`Share ${meta.title} as PDF`}
+                          title="Share PDF"
+                          className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/20 transition cursor-pointer shrink-0 disabled:opacity-60"
+                        >
+                          {isSharingDetailModal ? (
+                            <Loader2 size={17} className="animate-spin" />
+                          ) : (
+                            <Share2 size={17} />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setActiveDetailCard(null)}
+                          aria-label="Close details"
+                          className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/20 transition cursor-pointer shrink-0"
+                        >
+                          <X size={18} />
+                        </button>
+                      </div>
                     </div>
 
                     {/* Quick Switch Pills across all 6 KPI Cards */}

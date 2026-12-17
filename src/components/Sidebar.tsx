@@ -44,6 +44,7 @@ interface SidebarProps {
     canDelete: boolean;
     hideIncomeExpense?: boolean;
     hideSecretaryHandover?: boolean;
+    hiddenPages?: string[];
   };
 }
 
@@ -145,8 +146,11 @@ const Sidebar: React.FC<SidebarProps> = ({
           dotColor: 'bg-violet-400',
         },
       ].filter((item) => {
-        if (item.id === 'income-expense' && permissions?.hideIncomeExpense) return false;
-        if (item.id === 'secretary-handover' && permissions?.hideSecretaryHandover) return false;
+        if (!isPrimaryAdmin) {
+          if (permissions?.hiddenPages?.includes(item.id)) return false;
+          if (item.id === 'income-expense' && permissions?.hideIncomeExpense) return false;
+          if (item.id === 'secretary-handover' && permissions?.hideSecretaryHandover) return false;
+        }
         if (item.id === 'settings' && !isPrimaryAdmin) return false;
         return true;
       }),
@@ -530,43 +534,49 @@ const Sidebar: React.FC<SidebarProps> = ({
 
               {/* Middle Quick Actions */}
               <div className="flex flex-col items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleQuickAddSale}
-                  className="w-8 h-8 rounded-full bg-[#EAF4FB] hover:bg-[#D1E8F7] text-[#1783C1] flex items-center justify-center transition active:scale-90 cursor-pointer"
-                  title="New Coupon Sale"
-                  aria-label="New Coupon Sale"
-                >
-                  <Plus size={16} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSelectTab('book-wise')}
-                  className={cn(
-                    'w-8 h-8 rounded-full flex items-center justify-center transition active:scale-90 cursor-pointer',
-                    activeTab === 'book-wise'
-                      ? 'bg-[#0A3C6E] text-white'
-                      : 'hover:bg-[#EFF3F7] text-[#333333]/75'
-                  )}
-                  title="Book Wise"
-                  aria-label="Book Wise"
-                >
-                  <BookOpen size={15} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSelectTab('checklist')}
-                  className={cn(
-                    'w-8 h-8 rounded-full flex items-center justify-center transition active:scale-90 cursor-pointer',
-                    activeTab === 'checklist'
-                      ? 'bg-[#0A3C6E] text-white'
-                      : 'hover:bg-[#EFF3F7] text-[#333333]/75'
-                  )}
-                  title="Checklist"
-                  aria-label="Checklist"
-                >
-                  <ListChecks size={15} />
-                </button>
+                {(isPrimaryAdmin || !permissions?.hiddenPages?.includes('dashboard')) && (
+                  <button
+                    type="button"
+                    onClick={handleQuickAddSale}
+                    className="w-8 h-8 rounded-full bg-[#EAF4FB] hover:bg-[#D1E8F7] text-[#1783C1] flex items-center justify-center transition active:scale-90 cursor-pointer"
+                    title="New Coupon Sale"
+                    aria-label="New Coupon Sale"
+                  >
+                    <Plus size={16} />
+                  </button>
+                )}
+                {(isPrimaryAdmin || !permissions?.hiddenPages?.includes('book-wise')) && (
+                  <button
+                    type="button"
+                    onClick={() => handleSelectTab('book-wise')}
+                    className={cn(
+                      'w-8 h-8 rounded-full flex items-center justify-center transition active:scale-90 cursor-pointer',
+                      activeTab === 'book-wise'
+                        ? 'bg-[#0A3C6E] text-white'
+                        : 'hover:bg-[#EFF3F7] text-[#333333]/75'
+                    )}
+                    title="Book Wise"
+                    aria-label="Book Wise"
+                  >
+                    <BookOpen size={15} />
+                  </button>
+                )}
+                {(isPrimaryAdmin || !permissions?.hiddenPages?.includes('checklist')) && (
+                  <button
+                    type="button"
+                    onClick={() => handleSelectTab('checklist')}
+                    className={cn(
+                      'w-8 h-8 rounded-full flex items-center justify-center transition active:scale-90 cursor-pointer',
+                      activeTab === 'checklist'
+                        ? 'bg-[#0A3C6E] text-white'
+                        : 'hover:bg-[#EFF3F7] text-[#333333]/75'
+                    )}
+                    title="Checklist"
+                    aria-label="Checklist"
+                  >
+                    <ListChecks size={15} />
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => window.print()}

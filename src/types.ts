@@ -76,7 +76,22 @@ export interface AppData {
   creditSettings?: CreditSettings;
   customPaymentLabels?: Record<PaymentMethod, string>;
   paymentMethodsList?: CustomPaymentMethod[];
+  hiddenPagesForOthers?: string[];
 }
+
+export const APP_HIDEABLE_PAGES = [
+  { id: 'dashboard', label: 'Dashboard', shortLabel: 'Dashboard' },
+  { id: 'transactions', label: 'Transaction History', shortLabel: 'History' },
+  { id: 'book-wise', label: 'Book Wise', shortLabel: 'Book Wise' },
+  { id: 'credit', label: 'Credit Management', shortLabel: 'Credit' },
+  { id: 'secretary-handover', label: 'Treasury Handover', shortLabel: 'Treasury' },
+  { id: 'prize-collection', label: 'Prize Collection', shortLabel: 'Prizes' },
+  { id: 'prize-settings', label: 'Prize Settings', shortLabel: 'Prize Set.' },
+  { id: 'income-expense', label: 'Income & Expense', shortLabel: 'Inc & Exp' },
+  { id: 'checklist', label: 'Checklist', shortLabel: 'Checklist' },
+] as const;
+
+export type HideablePageId = (typeof APP_HIDEABLE_PAGES)[number]['id'];
 
 export const DEFAULT_PAYMENT_LABELS: Record<PaymentMethod, string> = {
   CASH: 'Cash',

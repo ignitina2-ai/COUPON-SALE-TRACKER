@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Shield, Plus, Trash2, Check, X, ShieldAlert, BadgeCheck, CheckCircle2 } from 'lucide-react';
+import { APP_HIDEABLE_PAGES } from '@/types';
 import { cn } from '@/lib/utils';
 import ToggleSwitch from '../ToggleSwitch';
 
@@ -13,6 +14,7 @@ export interface AllowedUser {
   canShareReport?: boolean;
   hideIncomeExpense?: boolean;
   hideSecretaryHandover?: boolean;
+  hiddenPages?: string[];
   addedAt: string;
   addedBy: string;
 }
@@ -23,6 +25,7 @@ interface AdminSettingsProps {
   onAddAllowedUser: (email: string, role: AllowedUser['role'], perms: { canAdd: boolean; canEdit: boolean; canDelete: boolean }) => Promise<void>;
   onToggleAllowedUserDisabled: (email: string, currentStatus: AllowedUser['status']) => Promise<void>;
   onUpdateAllowedUserPermission: (email: string, field: 'canAdd' | 'canEdit' | 'canDelete' | 'canShareReport' | 'hideIncomeExpense' | 'hideSecretaryHandover', val: boolean) => Promise<void>;
+  onUpdateAllowedUserHiddenPages?: (email: string, hiddenPages: string[]) => Promise<void>;
   setUserToRevoke: (email: string | null) => void;
   showNotification: (type: 'success' | 'error', text: string) => void;
 }
@@ -33,6 +36,7 @@ export function AdminSettings({
   onAddAllowedUser,
   onToggleAllowedUserDisabled,
   onUpdateAllowedUserPermission,
+  onUpdateAllowedUserHiddenPages,
   setUserToRevoke,
   showNotification,
 }: AdminSettingsProps) {
@@ -375,38 +379,50 @@ export function AdminSettings({
                       </div>
                     </td>
                     <td className="px-3 sm:px-4 py-3 text-center">
-                      <div className="flex gap-1.5 justify-center items-center">
-                        <button
-                          type="button"
-                          disabled={!isPrimary}
-                          onClick={() => onUpdateAllowedUserPermission(userObj.email, 'hideIncomeExpense', !userObj.hideIncomeExpense)}
-                          className={cn(
-                            "text-[9px] font-black px-2 py-1 rounded-lg border cursor-pointer select-none transition-colors duration-150 flex items-center gap-1",
-                            userObj.hideIncomeExpense 
-                              ? "bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100" 
-                              : "bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100"
-                          )}
-                          title={userObj.hideIncomeExpense ? "Income & Expense tab is HIDDEN" : "Income & Expense tab is VISIBLE"}
-                        >
-                          <span className={cn("w-1 h-1 rounded-full", userObj.hideIncomeExpense ? "bg-rose-500" : "bg-emerald-500")} />
-                          {userObj.hideIncomeExpense ? "INC/EXP HIDDEN" : "INC/EXP VISIBLE"}
-                        </button>
+                      <div className="flex flex-wrap gap-1 justify-center items-center max-w-[260px] mx-auto">
+                        {APP_HIDEABLE_PAGES.map((page) => {
+                          const legacyHidden =
+                            (page.id === 'income-expense' && !!userObj.hideIncomeExpense) ||
+                            (page.id === 'secretary-handover' && !!userObj.hideSecretaryHandover);
+                          const isHidden = (userObj.hiddenPages || []).includes(page.id) || legacyHidden;
 
-                        <button
-                          type="button"
-                          disabled={!isPrimary}
-                          onClick={() => onUpdateAllowedUserPermission(userObj.email, 'hideSecretaryHandover', !userObj.hideSecretaryHandover)}
-                          className={cn(
-                            "text-[9px] font-black px-2 py-1 rounded-lg border cursor-pointer select-none transition-colors duration-150 flex items-center gap-1",
-                            userObj.hideSecretaryHandover 
-                              ? "bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100" 
-                              : "bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100"
-                          )}
-                          title={userObj.hideSecretaryHandover ? "Treasury tab is HIDDEN" : "Treasury tab is VISIBLE"}
-                        >
-                          <span className={cn("w-1 h-1 rounded-full", userObj.hideSecretaryHandover ? "bg-rose-500" : "bg-emerald-500")} />
-                          {userObj.hideSecretaryHandover ? "TREASURY HIDDEN" : "TREASURY VISIBLE"}
-                        </button>
+                          const handleToggleUserPage = () => {
+                            if (onUpdateAllowedUserHiddenPages) {
+                              const baseSet = new Set<string>(userObj.hiddenPages || []);
+                              if (userObj.hideIncomeExpense) baseSet.add('income-expense');
+                              if (userObj.hideSecretaryHandover) baseSet.add('secretary-handover');
+                              if (isHidden) {
+                                baseSet.delete(page.id);
+                              } else {
+                                baseSet.add(page.id);
+                              }
+                              void onUpdateAllowedUserHiddenPages(userObj.email, Array.from(baseSet));
+                            } else if (page.id === 'income-expense') {
+                              void onUpdateAllowedUserPermission(userObj.email, 'hideIncomeExpense', !userObj.hideIncomeExpense);
+                            } else if (page.id === 'secretary-handover') {
+                              void onUpdateAllowedUserPermission(userObj.email, 'hideSecretaryHandover', !userObj.hideSecretaryHandover);
+                            }
+                          };
+
+                          return (
+                            <button
+                              key={page.id}
+                              type="button"
+                              disabled={!isPrimary}
+                              onClick={handleToggleUserPage}
+                              className={cn(
+                                "text-[9px] font-black px-1.5 py-0.5 rounded-lg border cursor-pointer select-none transition-colors duration-150 flex items-center gap-1 whitespace-nowrap",
+                                isHidden
+                                  ? "bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100"
+                                  : "bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100"
+                              )}
+                              title={isHidden ? `${page.label} is HIDDEN for ${userObj.email}` : `${page.label} is VISIBLE for ${userObj.email}`}
+                            >
+                              <span className={cn("w-1 h-1 rounded-full shrink-0", isHidden ? "bg-rose-500" : "bg-emerald-500")} />
+                              <span>{page.shortLabel}</span>
+                            </button>
+                          );
+                        })}
                       </div>
                     </td>
                     {isPrimary && (

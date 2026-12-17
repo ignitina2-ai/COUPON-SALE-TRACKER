@@ -20,6 +20,7 @@ import { LogoSettings } from './settings/LogoSettings';
 import { BackupSettings } from './settings/BackupSettings';
 import { PaymentSettings } from './settings/PaymentSettings';
 import { AdminSettings, AllowedUser } from './settings/AdminSettings';
+import { PageVisibilitySettings } from './settings/PageVisibilitySettings';
 import { ActiveSessions } from './settings/ActiveSessions';
 import { DangerSettings } from './settings/DangerSettings';
 import { DriveSheetsSettings } from './settings/DriveSheetsSettings';
@@ -43,6 +44,8 @@ interface SettingsProps {
   onDeleteAllowedUser?: (email: string) => Promise<void>;
   onToggleAllowedUserDisabled?: (email: string, currentStatus: AllowedUser['status']) => Promise<void>;
   onUpdateAllowedUserPermission?: (email: string, field: 'canAdd' | 'canEdit' | 'canDelete' | 'canShareReport' | 'hideIncomeExpense' | 'hideSecretaryHandover', value: boolean) => Promise<void>;
+  onUpdateAllowedUserHiddenPages?: (email: string, hiddenPages: string[]) => Promise<void>;
+  onUpdateHiddenPagesForOthers?: (pages: string[]) => Promise<void>;
   activeSessions?: any[];
   onGoogleLogin?: () => Promise<void>;
   onGoogleLogout?: () => Promise<void>;
@@ -75,6 +78,8 @@ const Settings: React.FC<SettingsProps> = ({
   onDeleteAllowedUser,
   onToggleAllowedUserDisabled,
   onUpdateAllowedUserPermission,
+  onUpdateAllowedUserHiddenPages,
+  onUpdateHiddenPagesForOthers,
   activeSessions = [],
   onGoogleLogin,
   onGoogleLogout,
@@ -428,6 +433,14 @@ const Settings: React.FC<SettingsProps> = ({
             showNotification={showNotification}
           />
 
+          {/* Hide App Pages from Other Users */}
+          <PageVisibilitySettings
+            hiddenPagesForOthers={appData.hiddenPagesForOthers || []}
+            onUpdateHiddenPagesForOthers={onUpdateHiddenPagesForOthers || (async () => {})}
+            isPrimaryAdmin={user?.email?.toLowerCase().trim() === 'ignitina2@gmail.com'}
+            showNotification={showNotification}
+          />
+
           {/* Admin User Management Center */}
           <AdminSettings 
             user={user}
@@ -435,6 +448,7 @@ const Settings: React.FC<SettingsProps> = ({
             onAddAllowedUser={onAddAllowedUser || (async () => {})}
             onToggleAllowedUserDisabled={onToggleAllowedUserDisabled || (async () => {})}
             onUpdateAllowedUserPermission={onUpdateAllowedUserPermission || (async () => {})}
+            onUpdateAllowedUserHiddenPages={onUpdateAllowedUserHiddenPages}
             setUserToRevoke={setUserToRevoke}
             showNotification={showNotification}
           />

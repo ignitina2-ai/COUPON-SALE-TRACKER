@@ -95,7 +95,8 @@
         "lastSyncedAt": { "type": "string" },
         "lastSyncedBy": { "type": "string" },
         "lastSyncStatus": { "type": "string" },
-        "lastSyncMessage": { "type": "string" }
+        "lastSyncMessage": { "type": "string" },
+        "hiddenPagesForOthers": { "type": "array", "description": "App page IDs hidden from all non-primary users" }
       },
       "required": ["id"]
     },
@@ -113,6 +114,7 @@
         "canShareReport": { "type": "boolean", "description": "Whether the user can download and share reports" },
         "hideIncomeExpense": { "type": "boolean", "description": "Whether the Income & Expense tab is entirely hidden for this user" },
         "hideSecretaryHandover": { "type": "boolean", "description": "Whether the Secretary Handover tab is entirely hidden for this user" },
+        "hiddenPages": { "type": "array", "description": "List of app page IDs hidden specifically for this user" },
         "addedAt": { "type": "string", "description": "ISO timestamp when added" },
         "addedBy": { "type": "string", "description": "User who added this account" }
       },

@@ -617,3 +617,184 @@ export async function sharePrizeDetailCard(options: {
     }
   }
 }
+
+// 5. Generate & Share Prize Collection KPI Summary View Card (Total, Collected, Pending, Trust, Received/Cash, Net Balance)
+export async function sharePrizeSummaryCard(options: {
+  title: string;
+  subtitle: string;
+  headerBgHex: string;
+  metrics?: Array<{ label: string; value: string }>;
+  rows: Array<{ badge: string; title: string; detail?: string; rightValue?: string }>;
+  fileName: string;
+}) {
+  const { title, subtitle, headerBgHex, metrics = [], rows, fileName } = options;
+
+  const container = document.createElement('div');
+  container.style.position = 'fixed';
+  container.style.left = '0px';
+  container.style.top = '0px';
+  container.style.zIndex = '-99999';
+  container.style.pointerEvents = 'none';
+  container.style.opacity = '1';
+  container.style.width = '500px';
+  container.style.backgroundColor = '#EFF3F7';
+  container.style.color = '#1E293B';
+  container.style.borderRadius = '24px';
+  container.style.overflow = 'hidden';
+  container.style.border = '2px solid rgba(10, 60, 110, 0.16)';
+  container.style.fontFamily = "'Noto Sans Malayalam', system-ui, -apple-system, sans-serif";
+
+  const metricsHtml = metrics.length > 0
+    ? `<div style="display: grid; grid-template-columns: repeat(${Math.min(metrics.length, 3)}, 1fr); gap: 8px; padding: 14px 18px 0 18px;">
+        ${metrics.map((m) => `
+          <div style="background: #ffffff; border: 1px solid #CBD5E1; border-radius: 12px; padding: 8px 10px;">
+            <div style="font-size: 9px; font-weight: 800; color: #64748B; text-transform: uppercase; letter-spacing: 0.06em;">${escapeShareHtml(m.label)}</div>
+            <div style="font-size: 13px; font-weight: 900; color: #0A3C6E; margin-top: 2px;">${escapeShareHtml(m.value)}</div>
+          </div>
+        `).join('')}
+      </div>`
+    : '';
+
+  const visibleRows = rows.slice(0, 28);
+  const remainingCount = rows.length - visibleRows.length;
+
+  const rowsHtml = visibleRows.length > 0
+    ? visibleRows.map((r) => `
+        <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; background: #ffffff; border: 1px solid #E2E8F0; border-radius: 12px; padding: 9px 12px;">
+          <div style="display: flex; align-items: flex-start; gap: 8px; min-width: 0; flex: 1;">
+            <span style="background: #0A3C6E; color: #ffffff; font-size: 10px; font-weight: 900; padding: 2px 7px; border-radius: 7px; white-space: nowrap; flex-shrink: 0;">${escapeShareHtml(r.badge)}</span>
+            <div style="min-width: 0; flex: 1;">
+              <div style="font-size: 12px; font-weight: 800; color: #0F172A; line-height: 1.3;">${escapeShareHtml(r.title)}</div>
+              ${r.detail ? `<div style="font-size: 10.5px; font-weight: 600; color: #475569; margin-top: 2px; line-height: 1.35;">${escapeShareHtml(r.detail)}</div>` : ''}
+            </div>
+          </div>
+          ${r.rightValue ? `<span style="font-size: 11px; font-weight: 900; color: #0A3C6E; white-space: nowrap; flex-shrink: 0;">${escapeShareHtml(r.rightValue)}</span>` : ''}
+        </div>
+      `).join('')
+    : `<div style="background: #ffffff; border: 1px solid #E2E8F0; border-radius: 12px; padding: 16px; text-align: center; font-size: 12px; color: #64748B;">No items in this section</div>`;
+
+  container.innerHTML = `
+    <div style="background-color: ${headerBgHex}; color: #ffffff; padding: 18px 20px;">
+      <div style="font-size: 9px; font-weight: 900; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(255,255,255,0.78);">
+        ST. CASIMIR CHARITABLE TRUST &bull; LUCKY DRAW 2026
+      </div>
+      <div style="font-size: 18px; font-weight: 900; margin-top: 4px; color: #ffffff;">${escapeShareHtml(title)}</div>
+      <div style="font-size: 11px; font-weight: 700; margin-top: 2px; color: rgba(255,255,255,0.88);">${escapeShareHtml(subtitle)}</div>
+    </div>
+    ${metricsHtml}
+    <div style="padding: 14px 18px 18px 18px; display: flex; flex-direction: column; gap: 7px;">
+      ${rowsHtml}
+      ${remainingCount > 0 ? `<div style="text-align: center; font-size: 10.5px; font-weight: 800; color: #475569; padding-top: 4px;">+ ${remainingCount} more items</div>` : ''}
+      <div style="display: flex; justify-content: space-between; font-size: 9px; font-weight: 800; color: #64748B; text-transform: uppercase; letter-spacing: 0.08em; padding-top: 6px; border-top: 1px solid #CBD5E1;">
+        <span>Prize Collection Summary</span>
+        <span>${new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</span>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(container);
+  await new Promise((resolve) => setTimeout(resolve, 250));
+
+  try {
+    const imageOptions = { cacheBust: true, pixelRatio: 2, skipFonts: true };
+    await toPng(container, imageOptions);
+    const dataUrl = await toPng(container, imageOptions);
+    if (container.parentNode) {
+      container.parentNode.removeChild(container);
+    }
+
+    const res = await fetch(dataUrl);
+    const blob = await res.blob();
+    const safeFileName = `${fileName.replace(/[^a-zA-Z0-9_-]/g, '_')}.png`;
+    const file = new File([blob], safeFileName, { type: 'image/png' });
+
+    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({
+          files: [file],
+          title,
+          text: `${title} - ${subtitle}`,
+        });
+        return;
+      } catch (shareErr: any) {
+        if (shareErr?.name === 'AbortError') return;
+        console.warn('Native share failed, falling back to download:', shareErr);
+      }
+    }
+
+    const link = document.createElement('a');
+    link.download = safeFileName;
+    link.href = dataUrl;
+    document.body.appendChild(link);
+    link.click();
+    if (link.parentNode) {
+      link.parentNode.removeChild(link);
+    }
+  } catch (e) {
+    console.error('Error creating prize summary card:', e);
+    if (container.parentNode) {
+      container.parentNode.removeChild(container);
+    }
+  }
+}
+
+// 6. Capture & Share Current App Page Screenshot
+export async function shareActivePageCapture(options: {
+  element: HTMLElement | null;
+  pageTitle: string;
+  fileName: string;
+}) {
+  const { element, pageTitle, fileName } = options;
+  if (!element) return;
+
+  try {
+    const imageOptions = {
+      cacheBust: true,
+      pixelRatio: 2,
+      skipFonts: true,
+      backgroundColor: '#EFF3F7',
+    };
+    const dataUrl = await toPng(element, imageOptions);
+    const res = await fetch(dataUrl);
+    const blob = await res.blob();
+    const safeFileName = `${fileName.replace(/[^a-zA-Z0-9_-]/g, '_')}.png`;
+    const file = new File([blob], safeFileName, { type: 'image/png' });
+
+    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({
+          files: [file],
+          title: `SCC Trust - ${pageTitle}`,
+          text: `St. Casimir Charitable Trust • ${pageTitle}`,
+        });
+        return;
+      } catch (shareErr: any) {
+        if (shareErr?.name === 'AbortError') return;
+        console.warn('Native page share failed, falling back to download:', shareErr);
+      }
+    }
+
+    const link = document.createElement('a');
+    link.download = safeFileName;
+    link.href = dataUrl;
+    document.body.appendChild(link);
+    link.click();
+    if (link.parentNode) {
+      link.parentNode.removeChild(link);
+    }
+  } catch (err) {
+    console.error('Failed capturing page to share:', err);
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: `SCC Trust - ${pageTitle}`,
+          text: `St. Casimir Charitable Trust • ${pageTitle}`,
+          url: window.location.href,
+        });
+      } catch (shareErr: any) {
+        if (shareErr?.name === 'AbortError') return;
+      }
+    }
+  }
+}
+

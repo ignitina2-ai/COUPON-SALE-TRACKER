@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { Menu, X, Cloud, CloudOff, AlertCircle, CheckCircle, Bell, BellRing, Loader2, LogOut } from 'lucide-react';
+import { Menu, X, Cloud, CloudOff, AlertCircle, CheckCircle, Bell, BellRing, Loader2, LogOut, Share2 } from 'lucide-react';
 import Sidebar from './components/Sidebar';
 import Dashboard from './components/Dashboard';
 import TransactionForm from './components/TransactionForm';
@@ -33,7 +33,8 @@ import {
   PaymentMethod, 
   DEFAULT_PAYMENT_LABELS, 
   CustomPaymentMethod, 
-  getDefaultPaymentMethodsList 
+  getDefaultPaymentMethodsList,
+  APP_HIDEABLE_PAGES
 } from './types';
 import { cn } from './lib/utils';
 import { checkTransactionDuplicate } from './lib/duplicateCheck';
@@ -41,6 +42,7 @@ import { sendNotification, requestNotificationPermission, syncPushSubscription }
 import { publicAsset } from './lib/publicAsset';
 import { INITIAL_PRIZES_DATA, PrizeTrackingMap } from './data/prizesData';
 import { getPrizeCashIncomeEntries, PRIZE_TRACKING_UPDATED_EVENT } from './lib/prizeSync';
+import { shareActivePageCapture } from './utils/shareUtils';
 
 // Firebase core modules and standard handlers
 import { 
@@ -159,7 +161,9 @@ export default function App() {
     canShareReport: true,
     hideIncomeExpense: false,
     hideSecretaryHandover: false,
+    hiddenPages: [] as string[],
   });
+  const [isSharingCurrentPage, setIsSharingCurrentPage] = useState(false);
 
   const isPrimaryAdminEmail = (email?: string | null) => {
     const e = email?.toLowerCase().trim();
@@ -196,7 +200,8 @@ export default function App() {
           notificationsEnabled: !!parsed.notificationsEnabled,
           creditSettings: parsed.creditSettings || DEFAULT_CREDIT_SETTINGS,
           customPaymentLabels: parsed.customPaymentLabels || DEFAULT_PAYMENT_LABELS,
-          paymentMethodsList: parsed.paymentMethodsList || (getDefaultPaymentMethodsList ? getDefaultPaymentMethodsList() : [])
+          paymentMethodsList: parsed.paymentMethodsList || (getDefaultPaymentMethodsList ? getDefaultPaymentMethodsList() : []),
+          hiddenPagesForOthers: Array.isArray(parsed.hiddenPagesForOthers) ? parsed.hiddenPagesForOthers : []
         };
       }
     } catch (e) {
@@ -214,9 +219,62 @@ export default function App() {
       notificationsEnabled: false,
       creditSettings: DEFAULT_CREDIT_SETTINGS,
       customPaymentLabels: DEFAULT_PAYMENT_LABELS,
-      paymentMethodsList: getDefaultPaymentMethodsList ? getDefaultPaymentMethodsList() : []
+      paymentMethodsList: getDefaultPaymentMethodsList ? getDefaultPaymentMethodsList() : [],
+      hiddenPagesForOthers: []
     };
   });
+
+  const effectiveHiddenPages = useMemo(() => {
+    if (isPrimaryAdmin) return [] as string[];
+    const combined = new Set<string>([
+      ...(Array.isArray(appData.hiddenPagesForOthers) ? appData.hiddenPagesForOthers : []),
+      ...(Array.isArray(userPermissions.hiddenPages) ? userPermissions.hiddenPages : []),
+    ]);
+    if (userPermissions.hideIncomeExpense) combined.add('income-expense');
+    if (userPermissions.hideSecretaryHandover) combined.add('secretary-handover');
+    return Array.from(combined);
+  }, [isPrimaryAdmin, appData.hiddenPagesForOthers, userPermissions]);
+
+  const effectivePermissions = useMemo(
+    () => ({
+      ...userPermissions,
+      hiddenPages: effectiveHiddenPages,
+    }),
+    [userPermissions, effectiveHiddenPages]
+  );
+
+  useEffect(() => {
+    if (isPrimaryAdmin || activeTab === 'settings') return;
+    if (effectiveHiddenPages.includes(activeTab)) {
+      const firstVisible = APP_HIDEABLE_PAGES.find((p) => !effectiveHiddenPages.includes(p.id));
+      if (firstVisible && firstVisible.id !== activeTab) {
+        setActiveTab(firstVisible.id);
+      }
+    }
+  }, [isPrimaryAdmin, activeTab, effectiveHiddenPages]);
+
+  const handleShareCurrentPage = async () => {
+    if (isSharingCurrentPage) return;
+    const captureEl = document.getElementById('active-page-capture');
+    if (!captureEl) return;
+    setIsSharingCurrentPage(true);
+    try {
+      const pageMeta = APP_HIDEABLE_PAGES.find((p) => p.id === activeTab);
+      const pageTitle =
+        activeTab === 'settings'
+          ? 'Settings & Backup'
+          : activeTab === 'sponsors'
+            ? 'Sponsors List'
+            : pageMeta?.label || 'Page Overview';
+      await shareActivePageCapture({
+        element: captureEl,
+        pageTitle,
+        fileName: `scc_trust_${activeTab}_${new Date().toISOString().split('T')[0]}`,
+      });
+    } finally {
+      setIsSharingCurrentPage(false);
+    }
+  };
 
   const appDataRef = React.useRef<AppData>(appData);
   useEffect(() => {
@@ -393,6 +451,7 @@ export default function App() {
           canShareReport: true,
           hideIncomeExpense: false,
           hideSecretaryHandover: false,
+          hiddenPages: [],
         });
         setLoading(false);
         setupDbSyncs(true);
@@ -459,6 +518,7 @@ export default function App() {
             canShareReport: schema.canShareReport !== false,
             hideIncomeExpense: !!schema.hideIncomeExpense,
             hideSecretaryHandover: !!schema.hideSecretaryHandover,
+            hiddenPages: Array.isArray(schema.hiddenPages) ? schema.hiddenPages : [],
           });
           setLoading(false);
           setupDbSyncs(false);
@@ -733,6 +793,7 @@ export default function App() {
             canShareReport: currentUserDoc.canShareReport !== false,
             hideIncomeExpense: !!currentUserDoc.hideIncomeExpense,
             hideSecretaryHandover: !!currentUserDoc.hideSecretaryHandover,
+            hiddenPages: Array.isArray(currentUserDoc.hiddenPages) ? currentUserDoc.hiddenPages : [],
           });
           clearErrorOnSuccess();
         }, (err) => {
@@ -768,7 +829,8 @@ export default function App() {
             notificationsEnabled: !!d.notificationsEnabled,
             creditSettings: d.creditSettings || DEFAULT_CREDIT_SETTINGS,
             customPaymentLabels: d.customPaymentLabels || DEFAULT_PAYMENT_LABELS,
-            paymentMethodsList: d.paymentMethodsList || prev.paymentMethodsList
+            paymentMethodsList: d.paymentMethodsList || prev.paymentMethodsList,
+            hiddenPagesForOthers: Array.isArray(d.hiddenPagesForOthers) ? d.hiddenPagesForOthers : []
           }));
         }
         clearErrorOnSuccess();
@@ -1160,6 +1222,32 @@ export default function App() {
     }
   };
 
+  const handleUpdateAllowedUserHiddenPages = async (email: string, hiddenPages: string[]) => {
+    const emailId = email.toLowerCase().trim();
+    const hideIncomeExpense = hiddenPages.includes('income-expense');
+    const hideSecretaryHandover = hiddenPages.includes('secretary-handover');
+    try {
+      setAllowedUsers(prev =>
+        prev.map(u =>
+          u.email.toLowerCase() === emailId
+            ? { ...u, hiddenPages, hideIncomeExpense, hideSecretaryHandover }
+            : u
+        )
+      );
+      await commitFirestoreWrite(
+        updateDoc(doc(db, 'allowedUsers', emailId), {
+          hiddenPages,
+          hideIncomeExpense,
+          hideSecretaryHandover,
+        }),
+        `allowedUsers/${emailId}`
+      );
+    } catch (err) {
+      console.error(err);
+      throw err;
+    }
+  };
+
   const commitBatchOps = async (ops: Array<(batch: ReturnType<typeof writeBatch>) => void>) => {
     const CHUNK_SIZE = 450;
     for (let i = 0; i < ops.length; i += CHUNK_SIZE) {
@@ -1187,7 +1275,8 @@ export default function App() {
           notificationsEnabled: latestAppData.notificationsEnabled,
           creditSettings: latestAppData.creditSettings || DEFAULT_CREDIT_SETTINGS,
           customPaymentLabels: latestAppData.customPaymentLabels || DEFAULT_PAYMENT_LABELS,
-          paymentMethodsList: latestAppData.paymentMethodsList || []
+          paymentMethodsList: latestAppData.paymentMethodsList || [],
+          hiddenPagesForOthers: latestAppData.hiddenPagesForOthers || []
         }), { merge: true })
       );
 
@@ -1342,6 +1431,7 @@ export default function App() {
             creditSettings: gd.creditSettings || DEFAULT_CREDIT_SETTINGS,
             customPaymentLabels: gd.customPaymentLabels || DEFAULT_PAYMENT_LABELS,
             paymentMethodsList: gd.paymentMethodsList || prev.paymentMethodsList,
+            hiddenPagesForOthers: Array.isArray(gd.hiddenPagesForOthers) ? gd.hiddenPagesForOthers : [],
           } : {}),
         };
         appDataRef.current = nextData;
@@ -2008,6 +2098,19 @@ export default function App() {
     }
   };
 
+  const updateHiddenPagesForOthers = async (hiddenPagesForOthers: string[]) => {
+    if (!isPrimaryAdmin) return;
+    setAppData(prev => ({ ...prev, hiddenPagesForOthers }));
+    try {
+      await commitFirestoreWrite(
+        setDoc(doc(db, 'settings', 'global'), { hiddenPagesForOthers }, { merge: true }),
+        'settings/global'
+      );
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, 'settings/global');
+    }
+  };
+
   const backupData = () => {
     const dataStr = JSON.stringify(appData, null, 2);
     const dataUri = 'data:application/json;charset=utf-8,'+ encodeURIComponent(dataStr);
@@ -2052,7 +2155,8 @@ export default function App() {
           notificationsEnabled: !!data.notificationsEnabled,
           creditSettings: data.creditSettings || DEFAULT_CREDIT_SETTINGS,
           customPaymentLabels: data.customPaymentLabels || DEFAULT_PAYMENT_LABELS,
-          paymentMethodsList: data.paymentMethodsList || []
+          paymentMethodsList: data.paymentMethodsList || [],
+          hiddenPagesForOthers: Array.isArray(data.hiddenPagesForOthers) ? data.hiddenPagesForOthers : []
         }, { merge: true })
       );
 
@@ -2091,6 +2195,24 @@ export default function App() {
 
   const renderContent = () => {
     const labels = appData.customPaymentLabels || DEFAULT_PAYMENT_LABELS;
+    if (!isPrimaryAdmin && effectiveHiddenPages.includes(activeTab)) {
+      return (
+        <div className="p-8 text-center max-w-sm mx-auto mt-20 bg-white border border-slate-150 rounded-3xl shadow-lg shadow-slate-100/50 space-y-4 animate-in fade-in-50 slide-in-from-bottom-5 duration-300">
+          <div className="mx-auto w-12 h-12 bg-rose-50 text-rose-600 rounded-full flex items-center justify-center">
+            <AlertCircle size={22} className="animate-pulse" />
+          </div>
+          <div className="space-y-1">
+            <h2 className="text-sm font-black text-slate-900 uppercase tracking-tight font-sans">ലോഗിൻ തടഞ്ഞിരിക്കുന്നു (Access Denied)</h2>
+            <p className="text-slate-500 text-[10px] font-bold uppercase tracking-wider leading-relaxed">
+              ഈ പേജ് കാണാൻ നിങ്ങൾക്ക് അനുവാദമില്ല.
+              <span className="block mt-1 font-semibold text-xs border border-rose-100 bg-rose-50/30 py-1.5 px-3 rounded-xl normal-case text-rose-700 font-sans">
+                This page has been hidden for other users by the main administrator.
+              </span>
+            </p>
+          </div>
+        </div>
+      );
+    }
     switch (activeTab) {
       case 'dashboard':
         return <Dashboard 
@@ -2122,7 +2244,7 @@ export default function App() {
                    setEditingTransaction(null);
                  }}
                  resetTrigger={dashboardResetKey}
-                 permissions={userPermissions}
+                 permissions={effectivePermissions}
                />;
       case 'transactions':
         return (
@@ -2303,6 +2425,8 @@ export default function App() {
             onDeleteAllowedUser={handleDeleteAllowedUser}
             onToggleAllowedUserDisabled={handleToggleAllowedUserDisabled}
             onUpdateAllowedUserPermission={handleUpdateAllowedUserPermission}
+            onUpdateAllowedUserHiddenPages={handleUpdateAllowedUserHiddenPages}
+            onUpdateHiddenPagesForOthers={updateHiddenPagesForOthers}
             onGoogleLogin={handleGoogleLogin}
             onGoogleLogout={handleGoogleLogout}
             onSyncLocalToCloud={handleForceSyncLocalToCloud}
@@ -2348,7 +2472,7 @@ export default function App() {
                    setEditingTransaction(null);
                  }}
                  resetTrigger={dashboardResetKey}
-                 permissions={userPermissions}
+                 permissions={effectivePermissions}
                />;
     }
   };
@@ -2409,7 +2533,7 @@ export default function App() {
           creditPending: appData.transactions.filter(t => (Number(t.creditAmount) || 0) > 0).length,
           checklistPending: (appData.checklistItems || []).filter(i => !i.completed).length,
         }}
-        permissions={userPermissions}
+        permissions={effectivePermissions}
         onLogout={handleGoogleLogout}
       />
 
@@ -2446,7 +2570,23 @@ export default function App() {
             </button>
           </div>
           
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
+            {(isPrimaryAdmin || effectivePermissions.canShareReport !== false) && (
+              <button
+                type="button"
+                onClick={handleShareCurrentPage}
+                disabled={isSharingCurrentPage}
+                aria-label="Share current page"
+                title="Share this page"
+                className="p-1.5 text-[#0A3C6E] bg-[#EAF4FB] hover:bg-[#d8ecfa] border border-[#0A3C6E]/15 rounded-lg transition-all cursor-pointer active:scale-95 disabled:opacity-60"
+              >
+                {isSharingCurrentPage ? (
+                  <Loader2 size={15} className="animate-spin" />
+                ) : (
+                  <Share2 size={15} />
+                )}
+              </button>
+            )}
             <button 
               onClick={handleGoogleLogout}
               className="px-2.5 py-1 text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg transition-all flex items-center gap-1 text-[11px] font-bold border border-rose-200 cursor-pointer active:scale-95"
@@ -2510,6 +2650,23 @@ export default function App() {
                   </div>
                 )}
               </div>
+
+              {(isPrimaryAdmin || effectivePermissions.canShareReport !== false) && (
+                <button
+                  type="button"
+                  onClick={handleShareCurrentPage}
+                  disabled={isSharingCurrentPage}
+                  aria-label="Share current page"
+                  title="Share this page"
+                  className="flex items-center justify-center w-10 h-10 border border-[#0A3C6E]/20 bg-[#EAF4FB]/80 hover:bg-[#EAF4FB] text-[#0A3C6E] rounded-xl transition-all shadow-sm shrink-0 cursor-pointer active:scale-95 disabled:opacity-60"
+                >
+                  {isSharingCurrentPage ? (
+                    <Loader2 size={16} className="animate-spin" />
+                  ) : (
+                    <Share2 size={16} />
+                  )}
+                </button>
+              )}
 
               <button
                 onClick={handleGoogleLogout}
@@ -2620,7 +2777,7 @@ export default function App() {
                       </div>
                     </div>
                   )}
-                  <div key={activeTab} className="page-transition-enter">
+                  <div id="active-page-capture" key={activeTab} className="page-transition-enter">
                     {renderContent()}
                   </div>
                 </td>

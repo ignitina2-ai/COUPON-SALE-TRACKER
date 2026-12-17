@@ -657,3 +657,254 @@ export async function exportPrizeCollectionPDF(options: PrizeReportExportOptions
     `StCasimir_LuckyDraw_PrizeReport_${type}_${new Date().toISOString().slice(0, 10)}.pdf`;
   pdf.save(outName);
 }
+
+export interface SharePrizeSummaryPdfOptions {
+  title: string;
+  subtitle: string;
+  headerBgHex: string;
+  metrics?: Array<{ label: string; value: string }>;
+  rows: Array<{ badge: string; title: string; detail?: string; rightValue?: string }>;
+  fileName: string;
+}
+
+function drawRoundedRectPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+export async function sharePrizeSummaryPdf(options: SharePrizeSummaryPdfOptions): Promise<void> {
+  await ensureFontsLoaded();
+
+  const { title, subtitle, headerBgHex, metrics = [], rows, fileName } = options;
+  const pages: Array<{ canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D }> = [];
+
+  const startNewPage = () => {
+    const page = createA4Canvas();
+    pages.push(page);
+    return page;
+  };
+
+  let page = startNewPage();
+  let y = MARGIN_TOP;
+
+  // 1. Colored Header Banner
+  const bannerH = 148;
+  page.ctx.save();
+  page.ctx.fillStyle = headerBgHex || '#0A3C6E';
+  drawRoundedRectPath(page.ctx, MARGIN_X, y, CONTENT_W, bannerH, 18);
+  page.ctx.fill();
+
+  page.ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+  page.ctx.font = `800 15px ${FONT_STACK}`;
+  page.ctx.textAlign = 'left';
+  page.ctx.fillText('ST. CASIMIR CHARITABLE TRUST • LUCKY DRAW 2026', MARGIN_X + 28, y + 24);
+
+  page.ctx.textAlign = 'right';
+  page.ctx.fillText(
+    new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
+    PAGE_W - MARGIN_X - 28,
+    y + 24
+  );
+
+  page.ctx.textAlign = 'left';
+  page.ctx.fillStyle = '#ffffff';
+  page.ctx.font = `800 30px ${FONT_STACK}`;
+  page.ctx.fillText(title, MARGIN_X + 28, y + 54);
+
+  page.ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+  page.ctx.font = `600 18px ${FONT_STACK}`;
+  const subLines = wrapTextLines(page.ctx, subtitle, CONTENT_W - 56);
+  page.ctx.fillText(subLines[0] || '', MARGIN_X + 28, y + 100);
+  page.ctx.restore();
+
+  y += bannerH + 20;
+
+  // 2. Summary Metrics Strip
+  if (metrics.length > 0) {
+    const count = Math.min(metrics.length, 3);
+    const gap = 16;
+    const cardW = (CONTENT_W - gap * (count - 1)) / count;
+    const cardH = 82;
+
+    metrics.slice(0, 3).forEach((m, i) => {
+      const cx = MARGIN_X + i * (cardW + gap);
+      page.ctx.save();
+      page.ctx.fillStyle = '#f8fafc';
+      page.ctx.strokeStyle = '#cbd5e1';
+      page.ctx.lineWidth = 1.5;
+      drawRoundedRectPath(page.ctx, cx, y, cardW, cardH, 14);
+      page.ctx.fill();
+      page.ctx.stroke();
+
+      page.ctx.textAlign = 'left';
+      page.ctx.fillStyle = '#64748b';
+      page.ctx.font = `700 14px ${FONT_STACK}`;
+      page.ctx.fillText(m.label.toUpperCase(), cx + 18, y + 16);
+
+      page.ctx.fillStyle = headerBgHex || '#0A3C6E';
+      page.ctx.font = `800 22px ${FONT_STACK}`;
+      page.ctx.fillText(m.value, cx + 18, y + 42);
+      page.ctx.restore();
+    });
+
+    y += cardH + 20;
+  }
+
+  // 3. Column Header Bar
+  const drawSummaryColumnBar = (ctx: CanvasRenderingContext2D, topY: number, continuation = false): number => {
+    const barH = 42;
+    ctx.save();
+    ctx.fillStyle = '#0f172a';
+    drawRoundedRectPath(ctx, MARGIN_X, topY, CONTENT_W, barH, 10);
+    ctx.fill();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `700 15px ${FONT_STACK}`;
+    ctx.textAlign = 'left';
+    ctx.fillText(continuation ? `${title} (Continued)` : 'ITEM / DETAILS', MARGIN_X + 18, topY + 13);
+
+    ctx.textAlign = 'right';
+    ctx.fillText('STATUS / AMOUNT', PAGE_W - MARGIN_X - 18, topY + 13);
+    ctx.restore();
+    return topY + barH + 10;
+  };
+
+  y = drawSummaryColumnBar(page.ctx, y, false);
+
+  if (rows.length === 0) {
+    page.ctx.save();
+    page.ctx.fillStyle = '#f8fafc';
+    page.ctx.strokeStyle = '#cbd5e1';
+    page.ctx.lineWidth = 1.5;
+    drawRoundedRectPath(page.ctx, MARGIN_X, y, CONTENT_W, 84, 14);
+    page.ctx.fill();
+    page.ctx.stroke();
+    page.ctx.fillStyle = '#64748b';
+    page.ctx.font = `600 18px ${FONT_STACK}`;
+    page.ctx.textAlign = 'center';
+    page.ctx.fillText('No matching items in this section.', PAGE_W / 2, y + 32);
+    page.ctx.restore();
+  } else {
+    const badgeColW = 128;
+    const rightColW = 190;
+    const textColW = CONTENT_W - badgeColW - rightColW - 56;
+
+    rows.forEach((row, idx) => {
+      page.ctx.font = `700 18px ${FONT_STACK}`;
+      const titleLines = wrapTextLines(page.ctx, row.title, textColW);
+      page.ctx.font = `500 15px ${FONT_STACK}`;
+      const detailLines = row.detail ? wrapTextLines(page.ctx, row.detail, textColW) : [];
+
+      const titleH = titleLines.length * 24;
+      const detailH = detailLines.length > 0 ? detailLines.length * 21 + 4 : 0;
+      const rowH = Math.max(58, titleH + detailH + 22);
+
+      if (y + rowH > PAGE_H - MARGIN_BOTTOM) {
+        page = startNewPage();
+        y = drawSummaryColumnBar(page.ctx, MARGIN_TOP, true);
+      }
+
+      const ctx = page.ctx;
+      ctx.save();
+      ctx.fillStyle = idx % 2 === 1 ? '#f8fafc' : '#ffffff';
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1.5;
+      drawRoundedRectPath(ctx, MARGIN_X, y, CONTENT_W, rowH, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      // Left badge pill
+      const badgeX = MARGIN_X + 14;
+      const badgeY = y + 14;
+      ctx.fillStyle = headerBgHex || '#0A3C6E';
+      drawRoundedRectPath(ctx, badgeX, badgeY, badgeColW - 12, 32, 8);
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `800 14px ${FONT_STACK}`;
+      ctx.textAlign = 'center';
+      const badgeText = row.badge.length > 12 ? `${row.badge.slice(0, 11)}…` : row.badge;
+      ctx.fillText(badgeText, badgeX + (badgeColW - 12) / 2, badgeY + 9);
+
+      // Middle title + detail
+      const textX = MARGIN_X + badgeColW + 16;
+      let textY = y + 12;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#0f172a';
+      ctx.font = `700 18px ${FONT_STACK}`;
+      titleLines.forEach((line) => {
+        ctx.fillText(line, textX, textY);
+        textY += 24;
+      });
+
+      if (detailLines.length > 0) {
+        textY += 2;
+        ctx.fillStyle = '#475569';
+        ctx.font = `500 15px ${FONT_STACK}`;
+        detailLines.forEach((line) => {
+          ctx.fillText(line, textX, textY);
+          textY += 21;
+        });
+      }
+
+      // Right value
+      if (row.rightValue) {
+        ctx.textAlign = 'right';
+        ctx.fillStyle = headerBgHex || '#0A3C6E';
+        ctx.font = `800 17px ${FONT_STACK}`;
+        ctx.fillText(row.rightValue, PAGE_W - MARGIN_X - 18, y + 18);
+      }
+
+      ctx.restore();
+      y += rowH + 8;
+    });
+  }
+
+  const totalPages = pages.length;
+  pages.forEach((p, idx) => {
+    drawPageFooter(p.ctx, idx + 1, totalPages);
+  });
+
+  const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  pages.forEach((p, idx) => {
+    if (idx > 0) pdf.addPage();
+    const imgData = p.canvas.toDataURL('image/png');
+    pdf.addImage(imgData, 'PNG', 0, 0, 210, 297, undefined, 'FAST');
+  });
+
+  const safeFileName = `${fileName.replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`;
+  const pdfBlob = pdf.output('blob');
+  const pdfFile = new File([pdfBlob], safeFileName, { type: 'application/pdf' });
+
+  if (navigator.share && navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+    try {
+      await navigator.share({
+        files: [pdfFile],
+        title,
+        text: `${title} - ${subtitle}`,
+      });
+      return;
+    } catch (shareErr: any) {
+      if (shareErr?.name === 'AbortError') return;
+      console.warn('Native PDF share failed, falling back to download:', shareErr);
+    }
+  }
+
+  pdf.save(safeFileName);
+}
