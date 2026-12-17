@@ -2357,7 +2357,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
             const catTheme = getPrizeCategoryTheme(p.prize_item);
             const statusTheme = PRIZE_STATUS_THEMES[status] || PRIZE_STATUS_THEMES.PENDING;
 
-            const cardBorder = `${catTheme.card} text-white`;
+            const cardBorder = `bg-white text-slate-900 ${statusTheme.modalCardBorder}`;
             const headerSurface = `${statusTheme.headerBg} transition-colors duration-200`;
             const badgeBg = statusTheme.badgeBg;
             const selectBorder = statusTheme.controlBg;
@@ -2369,7 +2369,8 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                 key={p.prize_no}
                 className={cn(
                   "rounded-2xl border-[1.5px] overflow-hidden flex flex-col justify-between transition-all duration-200 shadow-sm hover:shadow-md",
-                  cardBorder
+                  cardBorder,
+                  status === 'CASH' && "opacity-60 focus-within:opacity-100"
                 )}
               >
                 {/* Top Strip: Prize Number + Share Icon + Status Selector (Full Status Color) */}
@@ -2417,56 +2418,59 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                   </div>
                 </div>
 
-                {/* Card Body */}
-                <div className="p-3 sm:p-3.5 flex-1 flex flex-col justify-between space-y-2.5 text-white">
+                {/* Card Body (Clean White Background) */}
+                <div className="p-3 sm:p-3.5 bg-white flex-1 flex flex-col justify-between space-y-2.5 text-slate-900">
                   <div className="space-y-2">
-                    {/* Prize Item Name */}
-                    <h3 className="font-black text-white text-sm leading-snug tracking-tight">
-                      {p.prize_item}
-                    </h3>
+                    {/* Prize Item Name with Category Swatch */}
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className={cn("w-2.5 h-5 rounded-full shrink-0", catTheme.swatch)} />
+                      <h3 className="font-black text-slate-900 text-sm leading-snug tracking-tight">
+                        {p.prize_item}
+                      </h3>
+                    </div>
 
                     {/* Sponsor Details */}
-                    <div className="pt-2 border-t border-white/20 space-y-2">
+                    <div className="pt-2 border-t border-slate-100 space-y-2">
                       <div>
-                        <span className="text-[9.5px] font-bold text-white/75 uppercase tracking-wider block">
+                        <span className="text-[9.5px] font-bold text-slate-400 uppercase tracking-wider block">
                           Display Sponsor
                         </span>
-                        <p className="font-malayalam text-white font-bold text-xs leading-snug mt-0.5">
+                        <p className="font-malayalam text-slate-900 font-bold text-xs leading-snug mt-0.5">
                           {p.display_sponsor}
                         </p>
                       </div>
 
-                      <div className="pt-2 border-t border-white/20">
+                      <div className="pt-2 border-t border-slate-100">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-[9.5px] font-bold text-white/75 uppercase tracking-wider">
+                          <span className="text-[9.5px] font-bold text-slate-400 uppercase tracking-wider">
                             Original Sponsor Details
                           </span>
                           <button
                             type="button"
                             onClick={() => openContactPickerModal(p)}
-                            className="min-h-[32px] sm:min-h-[26px] inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10.5px] font-bold bg-white/15 hover:bg-white/25 text-white border border-white/30 transition cursor-pointer shrink-0"
+                            className="min-h-[32px] sm:min-h-[26px] inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10.5px] font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition cursor-pointer shrink-0"
                             title="Add Contact Number"
                           >
                             <Contact size={11} />
                             <span>{savedPhone ? 'Edit' : 'Add Contact'}</span>
                           </button>
                         </div>
-                        <p className="font-malayalam text-white/95 text-[11px] leading-snug mt-0.5">
+                        <p className="font-malayalam text-slate-700 text-[11px] leading-snug mt-0.5">
                           {p.origin_sponsor}
                         </p>
 
                         {savedPhone && (
-                          <div className="mt-2 flex items-center justify-between gap-2 bg-white/15 border border-white/25 rounded-xl px-2.5 py-1.5">
+                          <div className="mt-2 flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">
                             <div className="min-w-0 flex items-center gap-1.5">
-                              <Phone size={12} className="text-white shrink-0" />
-                              <span className="block text-xs font-black text-white tracking-wide truncate tabular-nums">
+                              <Phone size={12} className="text-emerald-700 shrink-0" />
+                              <span className="block text-xs font-black text-slate-800 tracking-wide truncate tabular-nums">
                                 {savedPhone}
                               </span>
                             </div>
                             <a
                               href={`tel:${formatTelHref(savedPhone)}`}
                               title={`Call ${savedPhone}`}
-                              className="min-h-[34px] sm:min-h-[26px] inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg text-[11px] font-black transition active:scale-95 shrink-0"
+                              className="min-h-[34px] sm:min-h-[26px] inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-black transition active:scale-95 shrink-0"
                             >
                               <PhoneCall size={12} />
                               <span>Call</span>
@@ -2479,13 +2483,13 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
 
                   {/* Cash Collected Amount Field */}
                   {status === 'CASH' && (
-                    <div className="bg-white/12 border-[1.5px] border-white/25 rounded-xl px-2.5 py-2 flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5 text-white font-black text-[11px] shrink-0">
-                        <Banknote size={14} className="text-amber-300" />
+                    <div className="bg-amber-50/80 border-[1.5px] border-amber-200 rounded-xl px-2.5 py-2 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 text-amber-900 font-black text-[11px] shrink-0">
+                        <Banknote size={14} className="text-amber-700" />
                         <span>Cash Collected:</span>
                       </div>
                       <div className="flex items-center gap-1.5 flex-1 max-w-[140px]">
-                        <span className="text-xs font-bold text-white">₹</span>
+                        <span className="text-xs font-bold text-amber-800">₹</span>
                         <input
                           key={`${p.prize_no}-CASH-${amount}`}
                           type="number"
@@ -2499,10 +2503,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                               handlePrizeAmountChange(p.prize_no, (e.target as HTMLInputElement).value, 'CASH');
                             }
                           }}
-                          className={cn(
-                            "w-full min-h-[38px] sm:min-h-[30px] text-xs font-black px-2.5 py-1 border-[1.5px] border-white/35 rounded-lg text-white placeholder:text-white/60 tabular-nums focus:outline-none focus:border-white focus:ring-2 focus:ring-white/25",
-                            catTheme.control
-                          )}
+                          className="w-full min-h-[38px] sm:min-h-[30px] text-xs font-black px-2.5 py-1 border-[1.5px] border-amber-300 bg-white rounded-lg text-slate-900 placeholder:text-slate-400 tabular-nums focus:outline-none focus:border-amber-600 focus:ring-2 focus:ring-amber-500/20"
                         />
                       </div>
                     </div>
@@ -2510,13 +2511,13 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
 
                   {/* Trust Purchase Cost Field */}
                   {status === 'TRUST' && (
-                    <div className="bg-white/12 border-[1.5px] border-white/25 rounded-xl px-2.5 py-2 flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5 text-white font-black text-[11px] shrink-0">
-                        <Receipt size={14} className="text-emerald-300" />
+                    <div className="bg-emerald-50/80 border-[1.5px] border-emerald-200 rounded-xl px-2.5 py-2 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 text-emerald-900 font-black text-[11px] shrink-0">
+                        <Receipt size={14} className="text-emerald-700" />
                         <span>Trust Cost:</span>
                       </div>
                       <div className="flex items-center gap-1.5 flex-1 max-w-[140px]">
-                        <span className="text-xs font-bold text-white">₹</span>
+                        <span className="text-xs font-bold text-emerald-800">₹</span>
                         <input
                           key={`${p.prize_no}-TRUST-${amount}`}
                           type="number"
@@ -2530,10 +2531,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                               handlePrizeAmountChange(p.prize_no, (e.target as HTMLInputElement).value, 'TRUST');
                             }
                           }}
-                          className={cn(
-                            "w-full min-h-[38px] sm:min-h-[30px] text-xs font-black px-2.5 py-1 border-[1.5px] border-white/35 rounded-lg text-white placeholder:text-white/60 tabular-nums focus:outline-none focus:border-white focus:ring-2 focus:ring-white/25",
-                            catTheme.control
-                          )}
+                          className="w-full min-h-[38px] sm:min-h-[30px] text-xs font-black px-2.5 py-1 border-[1.5px] border-emerald-300 bg-white rounded-lg text-slate-900 placeholder:text-slate-400 tabular-nums focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20"
                         />
                       </div>
                     </div>
@@ -2580,7 +2578,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                   const savedPhone = track.contactNumber || p.contact_number;
 
                   return (
-                    <tr key={p.prize_no} className={cn("transition-colors", rowBg)}>
+                    <tr key={p.prize_no} className={cn("transition-all", rowBg, status === 'CASH' && "opacity-60 focus-within:opacity-100")}>
                       <td className="py-3 px-3.5 sm:px-4 font-black text-emerald-900 shrink-0 whitespace-nowrap tabular-nums">
                         {p.prize_no}
                       </td>
@@ -3051,10 +3049,10 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                 <motion.div
                   key={p.prize_no}
                   initial={idx < 14 ? { opacity: 0, y: 10 } : false}
-                  animate={{ opacity: 1, y: 0 }}
+                  animate={{ opacity: status === 'CASH' ? 0.6 : 1, y: 0 }}
                   transition={{ duration: 0.2, delay: idx < 14 ? idx * 0.02 : 0 }}
                   className={cn(
-                    "bg-white rounded-2xl border-[1.5px] overflow-hidden shadow-2xs",
+                    "bg-white rounded-2xl border-[1.5px] overflow-hidden shadow-2xs focus-within:!opacity-100",
                     statusTheme.modalCardBorder
                   )}
                 >
