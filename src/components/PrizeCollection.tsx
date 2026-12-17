@@ -15,7 +15,6 @@ import {
   RotateCcw, 
   FileText, 
   Filter, 
-  Plus, 
   Trash2, 
   Sparkles,
   Info,
@@ -33,9 +32,7 @@ import {
   Phone,
   PhoneCall,
   Contact,
-  Banknote,
-  Pause,
-  Play
+  Banknote
 } from 'lucide-react';
 import { INITIAL_PRIZES_DATA, PrizeItem, PrizeTrackingInfo, PrizeTrackingMap, ReceivedAmountEntry } from '@/data/prizesData';
 import { exportPrizeCollectionPDF } from '@/lib/prizePdfExport';
@@ -267,9 +264,6 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
   const [showCategoryDrawer, setShowCategoryDrawer] = useState(false);
   const [showConfirmReset, setShowConfirmReset] = useState(false);
 
-  // Received amount form inputs
-  const [newReceivedName, setNewReceivedName] = useState('');
-  const [newReceivedAmount, setNewReceivedAmount] = useState('');
   const [cloudSyncStatus, setCloudSyncStatus] = useState<'connecting' | 'synced' | 'error'>('connecting');
 
   // Add Contact Modal state (phone number only)
@@ -308,7 +302,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
   const phoneInputRef = useRef<HTMLInputElement | null>(null);
 
   // Prize Income & Received Ledger auto-scroll refs & state
-  const [isLedgerAutoScrollEnabled, setIsLedgerAutoScrollEnabled] = useState<boolean>(() => {
+  const [isLedgerAutoScrollEnabled] = useState<boolean>(() => {
     if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
       return false;
     }
@@ -915,37 +909,6 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
       title: mode === 'CASH' ? 'Cash Collected Updated' : 'Prize Cost Updated',
       body: `${prizeItemName} ${label} set to ₹${validAmount.toLocaleString('en-IN')}`,
       tag: `prize-cost-${prizeNo}`,
-      url: '/',
-    });
-  };
-
-  // Add Received Amount
-  const handleAddReceivedAmount = (e: React.FormEvent) => {
-    e.preventDefault();
-    const name = newReceivedName.trim();
-    const amount = parseFloat(newReceivedAmount);
-    if (!name || isNaN(amount) || amount < 0) return;
-
-    const newEntry: ReceivedAmountEntry = {
-      id: Date.now().toString(),
-      name,
-      amount,
-      date: new Date().toISOString()
-    };
-
-    const updated = [newEntry, ...receivedAmounts];
-    saveReceivedState(updated);
-    setNewReceivedName('');
-    setNewReceivedAmount('');
-
-    sendNotification('Prize Donation Received', {
-      body: `₹${amount.toLocaleString('en-IN')} received from ${name}`,
-      tag: `prize-donation-${newEntry.id}`,
-    });
-    void broadcastBackgroundPush({
-      title: 'Prize Donation Received',
-      body: `₹${amount.toLocaleString('en-IN')} received from ${name}`,
-      tag: `prize-donation-${newEntry.id}`,
       url: '/',
     });
   };
@@ -1836,92 +1799,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
       </div>
 
       {/* Prize Income & Received Amounts Ledger */}
-      <div className="bg-white p-3.5 sm:p-5 rounded-2xl border-[1.5px] border-slate-200/90 shadow-2xs space-y-3.5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 border-b border-slate-100 pb-3">
-          <div className="flex items-center justify-between lg:justify-start gap-2 min-w-0">
-            <div className="flex items-center gap-2 min-w-0">
-              <HandCoins size={18} className="text-blue-600 shrink-0" />
-              <h2 className="font-black text-slate-900 text-sm sm:text-base truncate">
-                Prize Income &amp; Received Ledger
-              </h2>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              {isLedgerOverflowing && (cashCollectedEntries.length + receivedAmounts.length > 0) && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const container = ledgerScrollContainerRef.current;
-                    const period = ledgerPrimaryHeightRef.current;
-                    if (container && period > 0 && container.scrollTop >= period) {
-                      const normalized = container.scrollTop % period;
-                      container.scrollTop = normalized;
-                      ledgerScrollPosRef.current = normalized;
-                    }
-                    setIsLedgerAutoScrollEnabled((prev) => !prev);
-                  }}
-                  className={cn(
-                    "inline-flex items-center gap-1 text-[10.5px] font-bold px-2 py-0.5 rounded-lg border transition cursor-pointer whitespace-nowrap",
-                    isLedgerAutoScrollEnabled
-                      ? "text-emerald-700 bg-emerald-50 border-emerald-200/90 hover:bg-emerald-100"
-                      : "text-slate-600 bg-slate-100 border-slate-200 hover:bg-slate-200/70"
-                  )}
-                  title={isLedgerAutoScrollEnabled ? "Pause auto-scroll" : "Resume auto-scroll"}
-                >
-                  {isLedgerAutoScrollEnabled ? <Pause size={10} /> : <Play size={10} />}
-                  <span>{isLedgerAutoScrollEnabled ? "Scrolling" : "Paused"}</span>
-                </button>
-              )}
-              <span className="text-[11px] font-bold text-blue-700 bg-blue-50 border border-blue-200/80 px-2 py-0.5 rounded-lg whitespace-nowrap shrink-0 tabular-nums">
-                {cashCollectedEntries.length + receivedAmounts.length} Entries
-              </span>
-            </div>
-          </div>
-          <div className="grid grid-cols-2 lg:flex lg:items-center gap-1.5 sm:gap-2 w-full lg:w-auto shrink-0">
-            <div className="flex items-center justify-between gap-1.5 text-[10.5px] sm:text-xs font-black text-amber-800 bg-amber-50/80 px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-xl border border-amber-200 whitespace-nowrap min-w-0">
-              <span className="truncate">Cash Collected:</span>
-              <span className="tabular-nums shrink-0">₹{stats.cashTotalAmount.toLocaleString('en-IN')}</span>
-            </div>
-            <div className="flex items-center justify-between gap-1.5 text-[10.5px] sm:text-xs font-black text-emerald-800 bg-emerald-50/80 px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-xl border border-emerald-200 whitespace-nowrap min-w-0">
-              <span className="truncate">Total Prize Income:</span>
-              <span className="tabular-nums shrink-0">₹{stats.totalCashIn.toLocaleString('en-IN')}</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Add Form */}
-        <form onSubmit={handleAddReceivedAmount} className="flex flex-col sm:flex-row gap-2">
-          <input
-            type="text"
-            required
-            placeholder="Contributor / Sponsor Name (e.g. Joy Varghese)"
-            value={newReceivedName}
-            onChange={(e) => setNewReceivedName(e.target.value)}
-            className="flex-1 min-h-[44px] sm:min-h-[40px] px-3.5 py-2 bg-slate-50/70 border-[1.5px] border-slate-200 rounded-xl text-sm sm:text-xs font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-600/10 focus:bg-white transition-all"
-          />
-          <div className="flex items-stretch gap-2 sm:contents">
-            <div className="relative flex-1 sm:flex-none sm:w-44">
-              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">₹</span>
-              <input
-                type="number"
-                required
-                min="0"
-                step="any"
-                placeholder="Amount"
-                value={newReceivedAmount}
-                onChange={(e) => setNewReceivedAmount(e.target.value)}
-                className="w-full min-h-[44px] sm:min-h-[40px] pl-8 pr-3 py-2 bg-slate-50/70 border-[1.5px] border-slate-200 rounded-xl text-sm sm:text-xs font-black text-slate-900 placeholder:text-slate-400 tabular-nums focus:outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-600/10 focus:bg-white transition-all"
-              />
-            </div>
-            <button
-              type="submit"
-              className="min-h-[44px] sm:min-h-[40px] px-4 sm:px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-black flex items-center justify-center gap-1.5 shadow-xs transition active:scale-95 cursor-pointer shrink-0"
-            >
-              <Plus size={15} />
-              <span>Add Entry</span>
-            </button>
-          </div>
-        </form>
-
+      <div className="bg-white p-3.5 sm:p-5 rounded-2xl border-[1.5px] border-slate-200/90 shadow-2xs">
         {/* Entries List (slowly auto-scrolls upward when overflowing; pauses on hover/touch) */}
         <div
           ref={ledgerScrollContainerRef}
