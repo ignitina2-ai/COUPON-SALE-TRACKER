@@ -36,7 +36,8 @@ export function emitPrizeTrackingUpdated(tracking: PrizeTrackingMap): void {
 export function getPrizeCashIncomeEntries(
   tracking: PrizeTrackingMap,
   prizes: PrizeItem[] = INITIAL_PRIZES_DATA,
-  fallbackDate?: string
+  fallbackDate?: string,
+  includeZeroAmount = false
 ): PrizeCashIncomeEntry[] {
   if (!tracking || typeof tracking !== 'object') return [];
   const defaultDate = fallbackDate || new Date().toISOString();
@@ -46,7 +47,7 @@ export function getPrizeCashIncomeEntries(
     const track = tracking[p.prize_no];
     if (!track || track.status !== 'CASH') return;
     const amount = Number(track.amount) || 0;
-    if (amount <= 0) return;
+    if (!includeZeroAmount && amount <= 0) return;
 
     const displaySponsor = (p.display_sponsor || '').trim();
     const originalSponsor = (p.origin_sponsor || '').trim();

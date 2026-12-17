@@ -1756,7 +1756,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
   }, [prizes, prizeTracking, receivedAmounts]);
 
   const cashCollectedEntries = useMemo(
-    () => getPrizeCashIncomeEntries(prizeTracking, prizes),
+    () => getPrizeCashIncomeEntries(prizeTracking, prizes, undefined, true),
     [prizeTracking, prizes]
   );
 
@@ -1782,13 +1782,19 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
       }
     };
 
+    const rafId = requestAnimationFrame(measure);
     measure();
-    if (typeof ResizeObserver === 'undefined') return;
+    if (typeof ResizeObserver === 'undefined') {
+      return () => cancelAnimationFrame(rafId);
+    }
     const ro = new ResizeObserver(measure);
     ro.observe(container);
     ro.observe(primary);
-    return () => ro.disconnect();
-  }, [cashCollectedEntries.length, receivedAmounts.length]);
+    return () => {
+      cancelAnimationFrame(rafId);
+      ro.disconnect();
+    };
+  }, [cashCollectedEntries, receivedAmounts]);
 
   // Smooth, slow automatic upward scroll loop for contributed & cash-collected sponsors
   useEffect(() => {
@@ -2399,8 +2405,8 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                         </div>
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
-                        <span className="text-xs font-black text-amber-900 tabular-nums">
-                          ₹{entry.amount.toLocaleString('en-IN')}
+                        <span className={cn("text-xs font-black tabular-nums", entry.amount > 0 ? "text-amber-900" : "text-amber-600/80")}>
+                          {entry.amount > 0 ? `₹${entry.amount.toLocaleString('en-IN')}` : '₹0'}
                         </span>
                         <button
                           type="button"
