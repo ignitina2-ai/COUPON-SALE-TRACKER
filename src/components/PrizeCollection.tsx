@@ -261,8 +261,22 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
   const [selectedCategory, setSelectedCategory] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING' | 'COLLECTED' | 'SPONSOR' | 'CASH' | 'TRUST'>('ALL');
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
+  const [isMobileView, setIsMobileView] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 768 : false
+  );
   const [showCategoryDrawer, setShowCategoryDrawer] = useState(false);
   const [showConfirmReset, setShowConfirmReset] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(max-width: 767px)');
+    const update = () => setIsMobileView(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
+
+  const effectiveViewMode = isMobileView ? 'grid' : viewMode;
 
   const [cloudSyncStatus, setCloudSyncStatus] = useState<'connecting' | 'synced' | 'error'>('connecting');
 
@@ -2051,8 +2065,8 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
             <ChevronDown size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
           </div>
 
-          {/* View Mode Segmented Control */}
-          <div className="flex items-center bg-[#EFF3F7] p-1 rounded-xl border-[1.5px] border-[#0A3C6E]/15 shrink-0">
+          {/* View Mode Segmented Control (Desktop only — hidden on mobile) */}
+          <div className="hidden md:flex items-center bg-[#EFF3F7] p-1 rounded-xl border-[1.5px] border-[#0A3C6E]/15 shrink-0">
             <button
               type="button"
               onClick={() => setViewMode('grid')}
@@ -2127,7 +2141,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
             Clear Filters
           </button>
         </div>
-      ) : viewMode === 'grid' ? (
+      ) : effectiveViewMode === 'grid' ? (
         /* GRID VIEW - Mobile-Friendly Unified Card Layout */
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3">
           {filteredPrizes.map((p) => {
