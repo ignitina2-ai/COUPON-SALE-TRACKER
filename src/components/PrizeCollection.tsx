@@ -236,6 +236,46 @@ function getPrizeCategoryTheme(prizeItem: string): CategoryCardTheme {
   return FALLBACK_CATEGORY_THEMES[hash % FALLBACK_CATEGORY_THEMES.length];
 }
 
+const PRIZE_STATUS_THEMES: Record<
+  'PENDING' | 'SPONSOR' | 'CASH' | 'TRUST',
+  {
+    headerBg: string;
+    controlBg: string;
+    badgeBg: string;
+    modalCardBorder: string;
+    label: string;
+  }
+> = {
+  PENDING: {
+    headerBg: 'bg-rose-600 border-b border-rose-300/45',
+    controlBg: 'bg-rose-700 hover:bg-rose-800 border-white/40 text-white',
+    badgeBg: 'bg-rose-800/80 text-white ring-1 ring-white/30',
+    modalCardBorder: 'border-rose-200',
+    label: 'Pending',
+  },
+  SPONSOR: {
+    headerBg: 'bg-[#1783C1] border-b border-sky-200/45',
+    controlBg: 'bg-[#0e6aa0] hover:bg-[#0b5885] border-white/40 text-white',
+    badgeBg: 'bg-[#0A3C6E]/75 text-white ring-1 ring-white/30',
+    modalCardBorder: 'border-sky-200',
+    label: 'Own / Sponsor',
+  },
+  CASH: {
+    headerBg: 'bg-amber-600 border-b border-amber-200/45',
+    controlBg: 'bg-amber-700 hover:bg-amber-800 border-white/40 text-white',
+    badgeBg: 'bg-amber-800/80 text-white ring-1 ring-white/30',
+    modalCardBorder: 'border-amber-200',
+    label: 'Cash Collected',
+  },
+  TRUST: {
+    headerBg: 'bg-emerald-600 border-b border-emerald-200/45',
+    controlBg: 'bg-emerald-700 hover:bg-emerald-800 border-white/40 text-white',
+    badgeBg: 'bg-emerald-800/80 text-white ring-1 ring-white/30',
+    modalCardBorder: 'border-emerald-200',
+    label: 'Trust Purchase',
+  },
+};
+
 export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab: string) => void } = {}) {
   const [prizes] = useState<PrizeItem[]>(INITIAL_PRIZES_DATA);
   const [prizeTracking, setPrizeTracking] = useState<PrizeTrackingMap>({});
@@ -2183,10 +2223,10 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
           {[
             { id: 'ALL', label: 'All', count: stats.total, activeClass: 'bg-[#0A3C6E] text-white border-[#0A3C6E] shadow-2xs' },
             { id: 'PENDING', label: 'Pending', count: stats.pendingCount, activeClass: 'bg-rose-600 text-white border-rose-600 shadow-2xs' },
-            { id: 'COLLECTED', label: 'Collected', count: stats.collectedCount, activeClass: 'bg-emerald-700 text-white border-emerald-700 shadow-2xs' },
+            { id: 'COLLECTED', label: 'Collected', count: stats.collectedCount, activeClass: 'bg-[#005813] text-white border-[#005813] shadow-2xs' },
             { id: 'SPONSOR', label: 'Sponsor', count: stats.sponsorCount, activeClass: 'bg-[#1783C1] text-white border-[#1783C1] shadow-2xs' },
             { id: 'CASH', label: 'Cash', count: stats.cashCount, activeClass: 'bg-amber-600 text-white border-amber-600 shadow-2xs' },
-            { id: 'TRUST', label: 'Trust', count: stats.trustCount, activeClass: 'bg-[#333333] text-white border-[#333333] shadow-2xs' },
+            { id: 'TRUST', label: 'Trust', count: stats.trustCount, activeClass: 'bg-emerald-600 text-white border-emerald-600 shadow-2xs' },
           ].map((tab) => {
             const isActive = statusFilter === tab.id;
             return (
@@ -2315,19 +2355,12 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
             const status = track.status;
             const amount = Number(track.amount) || 0;
             const catTheme = getPrizeCategoryTheme(p.prize_item);
+            const statusTheme = PRIZE_STATUS_THEMES[status] || PRIZE_STATUS_THEMES.PENDING;
 
             const cardBorder = `${catTheme.card} text-white`;
-            const headerSurface = 'bg-black/20 border-b border-white/15';
-            let badgeBg = 'bg-rose-600 text-white ring-1 ring-white/25';
-            const selectBorder = `border-white/35 text-white ${catTheme.control}`;
-
-            if (status === 'SPONSOR') {
-              badgeBg = 'bg-[#1783C1] text-white ring-1 ring-white/25';
-            } else if (status === 'CASH') {
-              badgeBg = 'bg-amber-600 text-white ring-1 ring-white/25';
-            } else if (status === 'TRUST') {
-              badgeBg = 'bg-emerald-600 text-white ring-1 ring-white/25';
-            }
+            const headerSurface = `${statusTheme.headerBg} transition-colors duration-200`;
+            const badgeBg = statusTheme.badgeBg;
+            const selectBorder = statusTheme.controlBg;
 
             const savedPhone = track.contactNumber || p.contact_number;
 
@@ -2339,7 +2372,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                   cardBorder
                 )}
               >
-                {/* Top Strip: Prize Number + Share Icon + Status Selector */}
+                {/* Top Strip: Prize Number + Share Icon + Status Selector (Full Status Color) */}
                 <div className={cn("px-3 py-2 flex items-center justify-between gap-2", headerSurface)}>
                   <span className={cn("text-[11px] font-black px-2 py-0.5 rounded-lg tracking-tight tabular-nums", badgeBg)}>
                     {p.prize_no}
@@ -2353,8 +2386,8 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                       aria-label={`Share ${p.prize_no} prize card`}
                       title="Share Prize Card"
                       className={cn(
-                        "min-h-[38px] min-w-[38px] sm:min-h-[30px] sm:min-w-[30px] flex items-center justify-center rounded-xl border-[1.5px] border-white/35 text-white hover:bg-white/20 active:scale-95 transition cursor-pointer shrink-0 disabled:opacity-60",
-                        catTheme.control
+                        "min-h-[38px] min-w-[38px] sm:min-h-[30px] sm:min-w-[30px] flex items-center justify-center rounded-xl border-[1.5px] active:scale-95 transition cursor-pointer shrink-0 disabled:opacity-60",
+                        statusTheme.controlBg
                       )}
                     >
                       {sharingPrizeNo === p.prize_no ? (
@@ -2370,16 +2403,16 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                         onChange={(e) => handleStatusChange(p.prize_no, e.target.value as any)}
                         aria-label={`Status for ${p.prize_no}`}
                         className={cn(
-                          "min-h-[38px] sm:min-h-[30px] text-[11px] font-black rounded-xl pl-2.5 pr-7 py-1 border-[1.5px] focus:outline-none focus:ring-2 focus:ring-white/50 cursor-pointer appearance-none",
+                          "min-h-[38px] sm:min-h-[30px] text-[11px] font-black rounded-xl pl-2.5 pr-7 py-1 border-[1.5px] focus:outline-none focus:ring-2 focus:ring-white/60 cursor-pointer appearance-none transition-colors",
                           selectBorder
                         )}
                       >
-                        <option value="PENDING" className="bg-white text-slate-900">⏳ Pending</option>
-                        <option value="SPONSOR" className="bg-white text-slate-900">🎁 Own / Sponsor</option>
-                        <option value="CASH" className="bg-white text-slate-900">💵 Cash Collected</option>
-                        <option value="TRUST" className="bg-white text-slate-900">🛒 Trust Purchase</option>
+                        <option value="PENDING" className="bg-rose-600 text-white font-bold">⏳ Pending</option>
+                        <option value="SPONSOR" className="bg-[#1783C1] text-white font-bold">🎁 Own / Sponsor</option>
+                        <option value="CASH" className="bg-amber-600 text-white font-bold">💵 Cash Collected</option>
+                        <option value="TRUST" className="bg-emerald-600 text-white font-bold">🛒 Trust Purchase</option>
                       </select>
-                      <ChevronDown size={13} className="absolute right-2 top-1/2 -translate-y-1/2 text-white/80 pointer-events-none" />
+                      <ChevronDown size={13} className="absolute right-2 top-1/2 -translate-y-1/2 text-white pointer-events-none" />
                     </div>
                   </div>
                 </div>
@@ -3011,21 +3044,8 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
               const track = prizeTracking[p.prize_no] || { status: 'PENDING', amount: 0 };
               const status = track.status;
               const amount = Number(track.amount) || 0;
-              const catTheme = getPrizeCategoryTheme(p.prize_item);
               const savedPhone = track.contactNumber || p.contact_number;
-
-              let statusBadgeClass = 'bg-rose-100 text-rose-800 border-rose-200';
-              let statusLabel = 'Pending';
-              if (status === 'SPONSOR') {
-                statusBadgeClass = 'bg-blue-100 text-blue-800 border-blue-200';
-                statusLabel = 'Own / Sponsor';
-              } else if (status === 'CASH') {
-                statusBadgeClass = 'bg-amber-100 text-amber-900 border-amber-200';
-                statusLabel = 'Cash Collected';
-              } else if (status === 'TRUST') {
-                statusBadgeClass = 'bg-emerald-100 text-emerald-800 border-emerald-200';
-                statusLabel = 'Trust Purchase';
-              }
+              const statusTheme = PRIZE_STATUS_THEMES[status] || PRIZE_STATUS_THEMES.PENDING;
 
               return (
                 <motion.div
@@ -3033,19 +3053,19 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                   initial={idx < 14 ? { opacity: 0, y: 10 } : false}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.2, delay: idx < 14 ? idx * 0.02 : 0 }}
-                  className="bg-white rounded-2xl border-[1.5px] border-slate-200/90 p-3 sm:p-3.5 shadow-2xs space-y-2.5"
+                  className={cn(
+                    "bg-white rounded-2xl border-[1.5px] overflow-hidden shadow-2xs",
+                    statusTheme.modalCardBorder
+                  )}
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                  {/* Full Status-Colored Header */}
+                  <div className={cn("px-3 sm:px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-white transition-colors duration-200", statusTheme.headerBg)}>
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className={cn("w-3 h-7 rounded-full shrink-0", catTheme.swatch)} />
-                      <span className="text-[11px] font-black px-2 py-0.5 rounded-lg bg-[#0A3C6E] text-white tabular-nums shrink-0">
+                      <span className={cn("text-[11px] font-black px-2 py-0.5 rounded-lg tabular-nums shrink-0", statusTheme.badgeBg)}>
                         {p.prize_no}
                       </span>
-                      <span className="font-black text-slate-900 text-xs sm:text-sm truncate">
+                      <span className="font-black text-white text-xs sm:text-sm truncate">
                         {p.prize_item}
-                      </span>
-                      <span className={cn("text-[10px] font-black px-2 py-0.5 rounded-md border shrink-0", statusBadgeClass)}>
-                        {statusLabel}
                       </span>
                     </div>
 
@@ -3056,7 +3076,10 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                         disabled={sharingPrizeNo === p.prize_no}
                         aria-label={`Share ${p.prize_no} prize card`}
                         title="Share Prize Card"
-                        className="min-h-[34px] min-w-[34px] flex items-center justify-center rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[#0A3C6E] transition cursor-pointer disabled:opacity-60"
+                        className={cn(
+                          "min-h-[34px] min-w-[34px] flex items-center justify-center rounded-xl border transition cursor-pointer disabled:opacity-60",
+                          statusTheme.controlBg
+                        )}
                       >
                         {sharingPrizeNo === p.prize_no ? (
                           <Loader2 size={14} className="animate-spin" />
@@ -3070,19 +3093,23 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                           value={status}
                           onChange={(e) => handleStatusChange(p.prize_no, e.target.value as any)}
                           aria-label={`Status for ${p.prize_no}`}
-                          className="min-h-[34px] text-[11px] font-black rounded-xl pl-2.5 pr-7 py-1 border border-slate-300 bg-slate-50 text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#1783C1]/30 cursor-pointer appearance-none"
+                          className={cn(
+                            "min-h-[34px] text-[11px] font-black rounded-xl pl-2.5 pr-7 py-1 border focus:outline-none focus:ring-2 focus:ring-white/60 cursor-pointer appearance-none transition-colors",
+                            statusTheme.controlBg
+                          )}
                         >
-                          <option value="PENDING">⏳ Pending</option>
-                          <option value="SPONSOR">🎁 Own / Sponsor</option>
-                          <option value="CASH">💵 Cash Collected</option>
-                          <option value="TRUST">🛒 Trust Purchase</option>
+                          <option value="PENDING" className="bg-rose-600 text-white font-bold">⏳ Pending</option>
+                          <option value="SPONSOR" className="bg-[#1783C1] text-white font-bold">🎁 Own / Sponsor</option>
+                          <option value="CASH" className="bg-amber-600 text-white font-bold">💵 Cash Collected</option>
+                          <option value="TRUST" className="bg-emerald-600 text-white font-bold">🛒 Trust Purchase</option>
                         </select>
-                        <ChevronDown size={13} className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
+                        <ChevronDown size={13} className="absolute right-2 top-1/2 -translate-y-1/2 text-white pointer-events-none" />
                       </div>
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-slate-100 text-xs">
+                  <div className="p-3 sm:p-3.5 space-y-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                     <div>
                       <span className="text-[9.5px] font-bold text-slate-400 uppercase tracking-wider block">
                         Display Sponsor
@@ -3152,6 +3179,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                       )}
                     </div>
                   )}
+                  </div>
                 </motion.div>
               );
             };
