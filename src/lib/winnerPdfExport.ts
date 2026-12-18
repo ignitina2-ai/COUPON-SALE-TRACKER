@@ -626,6 +626,362 @@ function drawTrustLogoCrest(
   ctx.restore();
 }
 
+function drawSnowflake(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  alpha: number
+) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
+  ctx.lineWidth = Math.max(1.2, r * 0.14);
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 6; i++) {
+    ctx.save();
+    ctx.rotate((Math.PI / 3) * i);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, -r);
+    ctx.moveTo(0, -r * 0.58);
+    ctx.lineTo(-r * 0.24, -r * 0.78);
+    ctx.moveTo(0, -r * 0.58);
+    ctx.lineTo(r * 0.24, -r * 0.78);
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function drawHollySprig(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  scale = 1,
+  angleRad = 0
+) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(angleRad);
+  ctx.scale(scale, scale);
+
+  const drawLeaf = (rot: number) => {
+    ctx.save();
+    ctx.rotate(rot);
+    ctx.fillStyle = '#15803D';
+    ctx.strokeStyle = '#14532D';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(10, -9, 24, -4);
+    ctx.quadraticCurveTo(19, 2, 26, 8);
+    ctx.quadraticCurveTo(14, 11, 0, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = '#4ADE80';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(2, 0);
+    ctx.lineTo(20, 4);
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  drawLeaf(-0.45);
+  drawLeaf(0.45);
+
+  const berries: Array<[number, number, number]> = [
+    [-3, 3, 4.2],
+    [3, 4, 4.2],
+    [0, -1, 4.5],
+  ];
+  for (const [bx, by, br] of berries) {
+    ctx.fillStyle = '#DC2626';
+    ctx.beginPath();
+    ctx.arc(bx, by, br, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#FCA5A5';
+    ctx.beginPath();
+    ctx.arc(bx - 1.2, by - 1.2, br * 0.34, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawChristmasGiftBox(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  bottomY: number,
+  w: number,
+  h: number,
+  boxColor: string,
+  lidColor: string,
+  ribbonColor: string,
+  tiltRad = 0
+) {
+  ctx.save();
+  ctx.translate(cx, bottomY);
+  ctx.rotate(tiltRad);
+
+  const lidH = Math.max(8, h * 0.24);
+  const bodyH = h - lidH * 0.45;
+  const x = -w / 2;
+  const bodyY = -bodyH;
+
+  // Soft shadow
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.26)';
+  drawRoundedRectPath(ctx, x + 2, -4, w - 4, 7, 3);
+  ctx.fill();
+
+  // Gift Box Body
+  drawRoundedRectPath(ctx, x, bodyY, w, bodyH, 5);
+  ctx.fillStyle = boxColor;
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.18)';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+
+  // Vertical Satin Ribbon
+  const ribW = Math.max(6, w * 0.19);
+  ctx.fillStyle = ribbonColor;
+  ctx.fillRect(-ribW / 2, bodyY, ribW, bodyH);
+
+  // Horizontal Satin Ribbon
+  ctx.fillRect(x, bodyY + bodyH * 0.46, w, Math.max(4.5, ribW * 0.68));
+
+  // Gift Box Lid
+  const lidW = w + 6;
+  const lidY = bodyY - lidH * 0.55;
+  drawRoundedRectPath(ctx, -lidW / 2, lidY, lidW, lidH, 4);
+  ctx.fillStyle = lidColor;
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.18)';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+
+  // Lid Ribbon Band
+  ctx.fillStyle = ribbonColor;
+  ctx.fillRect(-ribW / 2, lidY, ribW, lidH);
+
+  // Festive Double Bow Loops
+  const bowY = lidY;
+  ctx.fillStyle = ribbonColor;
+  ctx.beginPath();
+  ctx.ellipse(-ribW * 0.95, bowY - 4, ribW * 0.85, ribW * 0.48, -0.35, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(ribW * 0.95, bowY - 4, ribW * 0.85, ribW * 0.48, 0.35, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.arc(0, bowY - 2, ribW * 0.42, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+function drawSantaClaus(ctx: CanvasRenderingContext2D, cx: number, cy: number, scale = 1) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(scale, scale);
+
+  // Warm drop glow behind Santa
+  const sGlow = ctx.createRadialGradient(0, 0, 6, 0, 0, 56);
+  sGlow.addColorStop(0, 'rgba(254, 240, 138, 0.30)');
+  sGlow.addColorStop(1, 'rgba(254, 240, 138, 0)');
+  ctx.fillStyle = sGlow;
+  ctx.beginPath();
+  ctx.arc(0, 0, 56, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Red velvet coat shoulders
+  ctx.fillStyle = '#DC2626';
+  ctx.beginPath();
+  ctx.moveTo(-34, 46);
+  ctx.quadraticCurveTo(-32, 12, 0, 10);
+  ctx.quadraticCurveTo(32, 12, 34, 46);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#991B1B';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Black belt & Gold buckle
+  ctx.fillStyle = '#1E293B';
+  ctx.fillRect(-31, 31, 62, 8);
+  ctx.fillStyle = '#FACC15';
+  drawRoundedRectPath(ctx, -8, 29, 16, 12, 3);
+  ctx.fill();
+  ctx.fillStyle = '#1E293B';
+  ctx.fillRect(-3, 32, 6, 6);
+
+  // Waving Santa gloved hand (left/right)
+  ctx.save();
+  ctx.translate(-35, 22);
+  ctx.rotate(-0.4);
+  ctx.fillStyle = '#DC2626';
+  drawRoundedRectPath(ctx, -6, -2, 14, 18, 6);
+  ctx.fill();
+  ctx.fillStyle = '#FFFFFF';
+  drawRoundedRectPath(ctx, -7, -6, 16, 7, 3);
+  ctx.fill();
+  ctx.fillStyle = '#FEF2F2';
+  ctx.beginPath();
+  ctx.arc(1, -10, 7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Face
+  ctx.fillStyle = '#FDE2C8';
+  ctx.beginPath();
+  ctx.arc(0, -8, 20, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Rosy Cheeks
+  ctx.fillStyle = 'rgba(244, 63, 94, 0.42)';
+  ctx.beginPath();
+  ctx.arc(-11, -4, 4.5, 0, Math.PI * 2);
+  ctx.arc(11, -4, 4.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Fluffy White Beard (layered clouds)
+  ctx.fillStyle = '#FFFFFF';
+  const beardPuffs: Array<[number, number, number]> = [
+    [-14, 2, 9],
+    [14, 2, 9],
+    [-10, 10, 10],
+    [10, 10, 10],
+    [0, 14, 12],
+    [-5, 6, 9],
+    [5, 6, 9],
+  ];
+  for (const [px, py, pr] of beardPuffs) {
+    ctx.beginPath();
+    ctx.arc(px, py, pr, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Cheerful Smile
+  ctx.strokeStyle = '#991B1B';
+  ctx.lineWidth = 1.8;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(0, 4, 5, 0.2, Math.PI - 0.2);
+  ctx.stroke();
+
+  // Fluffy Mustache
+  ctx.fillStyle = '#FFFFFF';
+  ctx.beginPath();
+  ctx.ellipse(-6.5, 1, 8, 4.2, -0.22, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(6.5, 1, 8, 4.2, 0.22, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Round Nose
+  ctx.fillStyle = '#F43F5E';
+  ctx.beginPath();
+  ctx.arc(0, -4.5, 4.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Eyes + Catchlights + White Brows
+  ctx.fillStyle = '#0F172A';
+  ctx.beginPath();
+  ctx.arc(-7, -11, 2.3, 0, Math.PI * 2);
+  ctx.arc(7, -11, 2.3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#FFFFFF';
+  ctx.beginPath();
+  ctx.arc(-7.7, -11.7, 0.8, 0, Math.PI * 2);
+  ctx.arc(6.3, -11.7, 0.8, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = '#FFFFFF';
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.arc(-7, -14, 4.2, Math.PI * 1.15, Math.PI * 1.85);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(7, -14, 4.2, Math.PI * 1.15, Math.PI * 1.85);
+  ctx.stroke();
+
+  // Iconic Tilted Red Santa Hat
+  ctx.fillStyle = '#DC2626';
+  ctx.beginPath();
+  ctx.moveTo(-21, -20);
+  ctx.quadraticCurveTo(-8, -52, 16, -46);
+  ctx.quadraticCurveTo(28, -42, 32, -26);
+  ctx.quadraticCurveTo(22, -31, 18, -24);
+  ctx.quadraticCurveTo(0, -24, -21, -20);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#991B1B';
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+
+  // Fluffy White Hat Cuff
+  ctx.fillStyle = '#FFFFFF';
+  drawRoundedRectPath(ctx, -23, -25, 46, 10, 5);
+  ctx.fill();
+
+  // Hat Pom-Pom
+  ctx.beginPath();
+  ctx.arc(32, -26, 6.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawFestiveGiftCluster(ctx: CanvasRenderingContext2D, cx: number, bottomY: number) {
+  ctx.save();
+  // Mini glowing Christmas Pine Tree behind gifts
+  ctx.fillStyle = '#15803D';
+  ctx.beginPath();
+  ctx.moveTo(cx, bottomY - 94);
+  ctx.lineTo(cx - 32, bottomY - 50);
+  ctx.lineTo(cx + 32, bottomY - 50);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = '#166534';
+  ctx.beginPath();
+  ctx.moveTo(cx, bottomY - 72);
+  ctx.lineTo(cx - 40, bottomY - 22);
+  ctx.lineTo(cx + 40, bottomY - 22);
+  ctx.closePath();
+  ctx.fill();
+
+  // Gold star topper on tree
+  ctx.fillStyle = '#FEF08A';
+  drawFourPointStar(ctx, cx, bottomY - 98, 10, 4);
+
+  // Tree ornament dots
+  const ornaments: Array<[number, number, string]> = [
+    [cx - 10, bottomY - 62, '#FACC15'],
+    [cx + 12, bottomY - 56, '#EF4444'],
+    [cx - 18, bottomY - 36, '#38BDF8'],
+    [cx + 14, bottomY - 34, '#FACC15'],
+  ];
+  for (const [ox, oy, oc] of ornaments) {
+    ctx.fillStyle = oc;
+    ctx.beginPath();
+    ctx.arc(ox, oy, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Stacked Festive Gift Boxes
+  drawChristmasGiftBox(ctx, cx - 22, bottomY, 44, 38, '#16A34A', '#22C55E', '#FACC15', -0.05);
+  drawChristmasGiftBox(ctx, cx + 22, bottomY, 40, 32, '#DC2626', '#EF4444', '#FFFFFF', 0.06);
+  drawChristmasGiftBox(ctx, cx + 1, bottomY - 26, 32, 26, '#D97706', '#F59E0B', '#DC2626', -0.03);
+  ctx.restore();
+}
+
 export async function shareSingleWinnerCard(options: {
   prizeNo: string;
   prizeItem: string;
@@ -665,7 +1021,7 @@ export async function shareSingleWinnerCard(options: {
   const noticeBoxH = Math.max(74, noticeLines.length * 30 + 30);
 
   const headerH = 82;
-  const congratsBannerH = 112;
+  const congratsBannerH = 138;
   const prizeMetaH = 40 + 14 + prizeItemBlockH;
   const couponSpotH = 110;
   const whiteCardH =
@@ -706,50 +1062,70 @@ export async function shareSingleWinnerCard(options: {
   ctx.textBaseline = 'top';
 
   try {
-    // 1. Deep Royal Navy & Sapphire celebratory background
+    // 1. App Color Theme Backdrop (Royal Navy & Trust Blue Winter Night)
     const bgGrad = ctx.createLinearGradient(0, 0, CARD_W, CARD_H);
     bgGrad.addColorStop(0, '#041B38');
-    bgGrad.addColorStop(0.5, '#093869');
-    bgGrad.addColorStop(1, '#052247');
+    bgGrad.addColorStop(0.45, '#0A3C6E');
+    bgGrad.addColorStop(0.85, '#072D56');
+    bgGrad.addColorStop(1, '#041E3D');
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, CARD_W, CARD_H);
 
-    // Top radial golden celebration glow
-    const glowGrad = ctx.createRadialGradient(CARD_W / 2, 195, 16, CARD_W / 2, 195, 390);
-    glowGrad.addColorStop(0, 'rgba(251, 191, 36, 0.22)');
-    glowGrad.addColorStop(0.65, 'rgba(23, 131, 193, 0.10)');
+    // Warm Golden & Trust Sky Winter Halo behind Hero & Prize
+    const glowGrad = ctx.createRadialGradient(CARD_W / 2, 210, 18, CARD_W / 2, 210, 420);
+    glowGrad.addColorStop(0, 'rgba(253, 224, 71, 0.20)');
+    glowGrad.addColorStop(0.55, 'rgba(23, 131, 193, 0.18)');
     glowGrad.addColorStop(1, 'rgba(4, 27, 56, 0)');
     ctx.fillStyle = glowGrad;
     ctx.fillRect(0, 0, CARD_W, CARD_H);
 
-    // Crisp vector golden stars
-    const sparkles: Array<[number, number, number, number]> = [
-      [74, 152, 10, 0.6],
-      [126, 212, 6.5, 0.45],
-      [96, 282, 8, 0.38],
-      [684, 156, 10, 0.6],
-      [634, 216, 6.5, 0.45],
-      [664, 286, 8, 0.38],
+    // Soft Trust Sky Vignette at Bottom
+    const skyGlow = ctx.createRadialGradient(CARD_W / 2, CARD_H - 40, 20, CARD_W / 2, CARD_H - 40, 460);
+    skyGlow.addColorStop(0, 'rgba(23, 131, 193, 0.24)');
+    skyGlow.addColorStop(1, 'rgba(23, 131, 193, 0)');
+    ctx.fillStyle = skyGlow;
+    ctx.fillRect(0, 0, CARD_W, CARD_H);
+
+    // Crisp Snowflakes & Golden Christmas Stars
+    const snowList: Array<[number, number, number, number]> = [
+      [52, 134, 11, 0.45],
+      [708, 136, 11, 0.45],
+      [92, 316, 13, 0.36],
+      [668, 318, 13, 0.36],
+      [54, 430, 9, 0.34],
+      [706, 435, 9, 0.34],
+      [58, CARD_H - 125, 11, 0.34],
+      [702, CARD_H - 125, 11, 0.34],
     ];
-    for (const [sx, sy, sr, alpha] of sparkles) {
-      ctx.fillStyle = `rgba(253, 224, 71, ${alpha})`;
-      drawFourPointStar(ctx, sx, sy, sr, sr * 0.38);
+    for (const [fx, fy, fr, fa] of snowList) {
+      drawSnowflake(ctx, fx, fy, fr, fa);
     }
 
-    // Crisp outer & inner golden borders
+    const starDots: Array<[number, number, number, number]> = [
+      [182, 130, 7.5, 0.65],
+      [578, 130, 7.5, 0.65],
+      [130, 355, 8.5, 0.55],
+      [630, 355, 8.5, 0.55],
+    ];
+    for (const [sx, sy, sr, sa] of starDots) {
+      ctx.fillStyle = `rgba(254, 240, 138, ${sa})`;
+      drawFourPointStar(ctx, sx, sy, sr, sr * 0.36);
+    }
+
+    // Crisp Gold + Trust Sky Double Frame
     const outerGrad = ctx.createLinearGradient(0, 0, CARD_W, CARD_H);
-    outerGrad.addColorStop(0, '#FDE68A');
+    outerGrad.addColorStop(0, '#FEF08A');
     outerGrad.addColorStop(0.5, '#F59E0B');
-    outerGrad.addColorStop(1, '#FDE68A');
+    outerGrad.addColorStop(1, '#FEF08A');
 
     drawRoundedRectPath(ctx, 14, 14, CARD_W - 28, CARD_H - 28, 28);
     ctx.strokeStyle = outerGrad;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 3.5;
     ctx.stroke();
 
     drawRoundedRectPath(ctx, 23, 23, CARD_W - 46, CARD_H - 46, 21);
-    ctx.strokeStyle = 'rgba(253, 230, 138, 0.3)';
-    ctx.lineWidth = 1.25;
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.42)';
+    ctx.lineWidth = 1.5;
     ctx.stroke();
 
     let y = 38;
@@ -764,7 +1140,7 @@ export async function shareSingleWinnerCard(options: {
 
     ctx.font = `800 18.5px ${FONT_STACK}`;
     ctx.fillStyle = '#FFFFFF';
-    ctx.fillText('LUCKY DRAW 2026 • OFFICIAL WINNER', INNER_PAD + 74, y + 33);
+    ctx.fillText('CHRISTMAS LUCKY DRAW 2026 • WINNER', INNER_PAD + 74, y + 33);
 
     // Crisp status pill
     const statusText = cleanCoupon ? 'WINNER DECLARED' : 'PENDING DRAW';
@@ -784,50 +1160,68 @@ export async function shareSingleWinnerCard(options: {
 
     y += headerH;
 
-    // Divider line
-    ctx.strokeStyle = 'rgba(253, 230, 138, 0.28)';
+    // Gold festive divider with center holly sprig
+    ctx.strokeStyle = 'rgba(253, 230, 138, 0.35)';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(INNER_PAD, y - 8);
+    ctx.lineTo(CARD_W / 2 - 28, y - 8);
+    ctx.moveTo(CARD_W / 2 + 28, y - 8);
     ctx.lineTo(CARD_W - INNER_PAD, y - 8);
     ctx.stroke();
+    drawHollySprig(ctx, CARD_W / 2, y - 8, 0.72, 0);
 
     y += 14;
 
-    // 3. Celebratory CONGRATULATIONS + അഭിനന്ദനങ്ങൾ! Banner
-    drawRoundedRectPath(ctx, INNER_PAD, y, CONTENT_BOX_W, congratsBannerH, 20);
+    // 3. Festive Christmas Congratulations Hero Banner (App Theme + Santa + Tree & Gifts)
+    drawRoundedRectPath(ctx, INNER_PAD, y, CONTENT_BOX_W, congratsBannerH, 22);
     const congratsBg = ctx.createLinearGradient(INNER_PAD, y, INNER_PAD + CONTENT_BOX_W, y + congratsBannerH);
-    congratsBg.addColorStop(0, 'rgba(245, 158, 11, 0.28)');
-    congratsBg.addColorStop(0.5, 'rgba(253, 224, 71, 0.20)');
-    congratsBg.addColorStop(1, 'rgba(245, 158, 11, 0.28)');
+    congratsBg.addColorStop(0, 'rgba(23, 131, 193, 0.38)');
+    congratsBg.addColorStop(0.5, 'rgba(251, 191, 36, 0.16)');
+    congratsBg.addColorStop(1, 'rgba(23, 131, 193, 0.38)');
     ctx.fillStyle = congratsBg;
     ctx.fill();
     ctx.strokeStyle = '#FCD34D';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.2;
     ctx.stroke();
 
+    // Left: Jolly Santa Claus
+    drawSantaClaus(ctx, INNER_PAD + 64, y + 76, 1.02);
+
+    // Right: Christmas Tree & Gift Boxes Stack
+    drawFestiveGiftCluster(ctx, CARD_W - INNER_PAD - 64, y + congratsBannerH - 12);
+
+    // Center: Congratulations Copy
     ctx.textAlign = 'center';
-    ctx.font = `900 28px ${FONT_STACK}`;
+    ctx.font = `800 12.5px ${FONT_STACK}`;
+    ctx.fillStyle = '#BAE6FD';
+    ctx.fillText('MERRY CHRISTMAS & SEASON GREETINGS', CARD_W / 2, y + 18);
+
+    ctx.font = `900 26px ${FONT_STACK}`;
     ctx.fillStyle = '#FEF08A';
-    ctx.fillText('★  CONGRATULATIONS!  ★', CARD_W / 2, y + 18);
+    ctx.fillText('★ CONGRATULATIONS! ★', CARD_W / 2, y + 40);
 
     ctx.font = `800 30px ${FONT_STACK}`;
     ctx.fillStyle = '#FFFFFF';
-    ctx.fillText('അഭിനന്ദനങ്ങൾ!', CARD_W / 2, y + 60);
+    ctx.fillText('അഭിനന്ദനങ്ങൾ!', CARD_W / 2, y + 78);
 
     y += congratsBannerH + 24;
 
-    // 4. Prize Number Pill + Prize Title
+    // 4. Prize Number Gold Ribbon Pill + Prize Item Title
     ctx.font = `900 18px ${FONT_STACK}`;
     const prizeNoText = prizeNo.toUpperCase();
-    const prizePillW = Math.max(136, Math.ceil(ctx.measureText(prizeNoText).width) + 42);
+    const prizePillW = Math.max(142, Math.ceil(ctx.measureText(prizeNoText).width) + 46);
     const prizePillX = (CARD_W - prizePillW) / 2;
     drawRoundedRectPath(ctx, prizePillX, y, prizePillW, 40, 20);
     const pillGrad = ctx.createLinearGradient(prizePillX, y, prizePillX + prizePillW, y + 40);
     pillGrad.addColorStop(0, '#FEF08A');
+    pillGrad.addColorStop(0.5, '#FACC15');
     pillGrad.addColorStop(1, '#F59E0B');
     ctx.fillStyle = pillGrad;
     ctx.fill();
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
 
     ctx.textAlign = 'center';
     ctx.fillStyle = '#062344';
@@ -844,12 +1238,18 @@ export async function shareSingleWinnerCard(options: {
 
     y += 24;
 
-    // 5. White Certificate Detail Card (without Coupon Seller details)
+    // 5. Snow-White Certificate Detail Card with App Gold/Sky Borders + Gifts & Holly Accents
     drawRoundedRectPath(ctx, INNER_PAD, y, CONTENT_BOX_W, whiteCardH, 22);
     ctx.fillStyle = '#FFFFFF';
     ctx.fill();
     ctx.strokeStyle = '#F59E0B';
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Inner sky-blue hairline inside white card
+    drawRoundedRectPath(ctx, INNER_PAD + 6, y + 6, CONTENT_BOX_W - 12, whiteCardH - 12, 17);
+    ctx.strokeStyle = 'rgba(23, 131, 193, 0.30)';
+    ctx.lineWidth = 1.2;
     ctx.stroke();
 
     let cardY = y + WHITE_CARD_PAD;
@@ -862,6 +1262,10 @@ export async function shareSingleWinnerCard(options: {
     ctx.strokeStyle = cleanCoupon ? '#10B981' : '#F59E0B';
     ctx.lineWidth = 2;
     ctx.stroke();
+
+    // Small festive gifts beside Coupon Box inside spotlight edges
+    drawChristmasGiftBox(ctx, whiteLeft + 34, cardY + couponSpotH - 16, 26, 22, '#DC2626', '#EF4444', '#FEF08A', -0.06);
+    drawChristmasGiftBox(ctx, whiteLeft + WHITE_CARD_INNER_W - 34, cardY + couponSpotH - 16, 26, 22, '#15803D', '#22C55E', '#FEF08A', 0.06);
 
     ctx.textAlign = 'center';
     ctx.font = `800 13.5px ${FONT_STACK}`;
@@ -888,6 +1292,10 @@ export async function shareSingleWinnerCard(options: {
       cardY += 32;
     }
 
+    // Corner holly sprigs on white card corners (clear of text)
+    drawHollySprig(ctx, INNER_PAD + 20, y + 18, 0.78, -0.3);
+    drawHollySprig(ctx, CARD_W - INNER_PAD - 20, y + 18, 0.78, 0.3);
+
     y += whiteCardH + 22;
 
     // 6. Malayalam Claim Contact Notice Box
@@ -911,9 +1319,9 @@ export async function shareSingleWinnerCard(options: {
 
     // 7. Bottom Footer
     ctx.font = `800 12.5px ${FONT_STACK}`;
-    ctx.fillStyle = '#E2E8F0';
+    ctx.fillStyle = '#FEF08A';
     ctx.textAlign = 'left';
-    ctx.fillText('OFFICIAL WINNER CARD', INNER_PAD, y + 4);
+    ctx.fillText('OFFICIAL CHRISTMAS WINNER CARD', INNER_PAD, y + 4);
     ctx.textAlign = 'right';
     ctx.fillText('ST. CASIMIR CHARITABLE TRUST • 2026', CARD_W - INNER_PAD, y + 4);
 
@@ -922,9 +1330,9 @@ export async function shareSingleWinnerCard(options: {
     const blob = await res.blob();
     const safeFileName = `winner_${prizeNo.replace(/[^a-zA-Z0-9_-]/g, '_')}.png`;
     const file = new File([blob], safeFileName, { type: 'image/png' });
-    const shareTitle = `Congratulations! ${prizeNo} Winner • ${prizeItem}`;
+    const shareTitle = `Merry Christmas! ${prizeNo} Winner • ${prizeItem}`;
     const shareText = [
-      `🎉 *CONGRATULATIONS! അഭിനന്ദനങ്ങൾ!*`,
+      `🎄🎅 *MERRY CHRISTMAS & CONGRATULATIONS! അഭിനന്ദനങ്ങൾ!* 🎁`,
       `${prizeNo} - ${prizeItem}`,
       `Sponsor: ${displaySponsor}`,
       `Winner Coupon No: ${cleanCoupon || 'Pending'}`,
