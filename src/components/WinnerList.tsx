@@ -394,18 +394,19 @@ const WinnerList: React.FC<WinnerListProps> = ({
       </div>
 
       {/* Screen Header */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 shadow-xs space-y-4 print:hidden">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-amber-50 border border-amber-200/80 text-amber-700 flex items-center justify-center shrink-0">
-              <Trophy size={20} />
+      <div className="bg-white rounded-2xl border border-slate-200/90 p-3 sm:p-5 shadow-xs space-y-2.5 sm:space-y-4 print:hidden">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3">
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-amber-50 border border-amber-200/80 text-amber-700 flex items-center justify-center shrink-0">
+              <Trophy size={16} className="sm:hidden" />
+              <Trophy size={20} className="hidden sm:block" />
             </div>
-            <div>
-              <h1 className="text-lg sm:text-xl font-black text-[#0A3C6E] tracking-tight uppercase">
+            <div className="min-w-0">
+              <h1 className="text-sm sm:text-xl font-black text-[#0A3C6E] tracking-tight uppercase truncate">
                 Lucky Draw 2026 — Winner List
               </h1>
-              <p className="text-xs text-slate-500 font-semibold mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                <span>Total Prizes: <strong className="text-slate-800 tabular-nums"><AnimatedNumber value={stats.total} /></strong></span>
+              <p className="text-[11px] sm:text-xs text-slate-500 font-semibold mt-0.5 flex flex-wrap items-center gap-x-1.5 sm:gap-x-2 gap-y-0.5">
+                <span>Total: <strong className="text-slate-800 tabular-nums"><AnimatedNumber value={stats.total} /></strong></span>
                 <span aria-hidden="true">·</span>
                 <span>Declared: <strong className="text-emerald-700 tabular-nums"><AnimatedNumber value={stats.declared} /></strong></span>
                 <span aria-hidden="true">·</span>
@@ -415,27 +416,32 @@ const WinnerList: React.FC<WinnerListProps> = ({
           </div>
 
           {/* Action Toolbar: Share & PDF */}
-          <div className="flex flex-wrap items-center gap-2">
+          <div
+            className={cn(
+              'gap-1.5 sm:gap-2 w-full lg:w-auto',
+              canShare ? 'grid grid-cols-3 sm:flex sm:items-center' : 'flex items-center justify-end'
+            )}
+          >
             {canShare && (
               <>
                 <button
                   type="button"
                   onClick={() => void handleShareListPdf()}
                   disabled={isSharingList}
-                  className="min-h-[40px] sm:min-h-[36px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0A3C6E] hover:bg-[#083059] text-white text-xs font-black transition active:scale-95 cursor-pointer disabled:opacity-60"
+                  className="h-8 sm:h-9 inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3.5 py-1 rounded-lg sm:rounded-xl bg-[#0A3C6E] hover:bg-[#083059] text-white text-[11px] sm:text-xs font-black transition active:scale-95 cursor-pointer disabled:opacity-60 whitespace-nowrap"
                   title="Share Winner List PDF"
                 >
-                  {isSharingList ? <Loader2 size={14} className="animate-spin" /> : <Share2 size={14} />}
+                  {isSharingList ? <Loader2 size={13} className="animate-spin shrink-0" /> : <Share2 size={13} className="shrink-0" />}
                   <span>Share PDF</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => void handleCopyShareText()}
-                  className="min-h-[40px] sm:min-h-[36px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black transition active:scale-95 cursor-pointer"
+                  className="h-8 sm:h-9 inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3.5 py-1 rounded-lg sm:rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] sm:text-xs font-black transition active:scale-95 cursor-pointer whitespace-nowrap"
                   title="Share or copy winner list text"
                 >
-                  {copiedText ? <Check size={14} /> : <Copy size={14} />}
+                  {copiedText ? <Check size={13} className="shrink-0" /> : <Copy size={13} className="shrink-0" />}
                   <span>{copiedText ? 'Copied' : 'Share Text'}</span>
                 </button>
               </>
@@ -445,10 +451,10 @@ const WinnerList: React.FC<WinnerListProps> = ({
               type="button"
               onClick={() => void handleExportPdf()}
               disabled={isExportingPdf}
-              className="min-h-[40px] sm:min-h-[36px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 text-xs font-black transition active:scale-95 cursor-pointer disabled:opacity-60"
+              className="h-8 sm:h-9 inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1 rounded-lg sm:rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 text-[11px] sm:text-xs font-black transition active:scale-95 cursor-pointer disabled:opacity-60 whitespace-nowrap"
               title="Download A4 PDF"
             >
-              {isExportingPdf ? <Loader2 size={14} className="animate-spin" /> : <FileDown size={14} className="text-rose-600" />}
+              {isExportingPdf ? <Loader2 size={13} className="animate-spin shrink-0" /> : <FileDown size={13} className="text-rose-600 shrink-0" />}
               <span>PDF</span>
             </button>
           </div>
@@ -471,31 +477,31 @@ const WinnerList: React.FC<WinnerListProps> = ({
         )}
 
         {/* Search, Filter & View Switcher */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 pt-2 border-t border-slate-100">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2 pt-2 border-t border-slate-100">
           <div className="relative flex-1">
-            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search prize number, prize item, sponsor, or winner coupon no..."
-              className="w-full min-h-[40px] sm:min-h-[36px] pl-9 pr-8 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-[#1783C1]"
+              placeholder="Search prize no., item, sponsor, or coupon..."
+              className="w-full h-8 sm:h-9 pl-8 pr-7 py-1 bg-slate-50 border border-slate-200 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-[#1783C1]"
             />
             {searchTerm && (
               <button
                 type="button"
                 onClick={() => setSearchTerm('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
                 aria-label="Clear search"
               >
-                <X size={14} />
+                <X size={13} />
               </button>
             )}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2">
             {/* Segmented Filter */}
-            <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl">
+            <div className="grid grid-cols-3 sm:flex items-center gap-1 p-0.5 sm:p-1 bg-slate-100 rounded-lg sm:rounded-xl w-full sm:w-auto">
               {(
                 [
                   { id: 'ALL', label: `All (${stats.total})` },
@@ -508,7 +514,7 @@ const WinnerList: React.FC<WinnerListProps> = ({
                   type="button"
                   onClick={() => setFilterMode(tab.id)}
                   className={cn(
-                    'min-h-[32px] px-3 py-1 rounded-lg text-xs font-black transition cursor-pointer tabular-nums',
+                    'h-7 sm:h-8 px-1.5 sm:px-3 py-0.5 rounded-md sm:rounded-lg text-[11px] sm:text-xs font-black transition cursor-pointer tabular-nums whitespace-nowrap text-center',
                     filterMode === tab.id
                       ? 'bg-[#0A3C6E] text-white shadow-2xs'
                       : 'text-slate-600 hover:text-slate-900'
@@ -519,48 +525,51 @@ const WinnerList: React.FC<WinnerListProps> = ({
               ))}
             </div>
 
-            {/* Order Dropdown (1-111 / 111-1) */}
-            <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl">
-              <ArrowUpDown size={13} className="text-[#0A3C6E] ml-2 shrink-0" />
-              <select
-                value={sortOrder}
-                onChange={(e) => setSortOrder(e.target.value as SortOrder)}
-                aria-label="Prize order filter"
-                className="min-h-[32px] bg-white text-[#0A3C6E] text-xs font-black rounded-lg px-2.5 py-1 border border-slate-200/80 shadow-2xs focus:outline-none focus:border-[#1783C1] cursor-pointer tabular-nums"
-              >
-                <option value="ASC">1 - 111</option>
-                <option value="DESC">111 - 1</option>
-              </select>
-            </div>
+            {/* Order Dropdown & Table/Card View Switcher */}
+            <div className="grid grid-cols-2 sm:flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
+              {/* Order Dropdown (1-111 / 111-1) */}
+              <div className="flex items-center gap-1 p-0.5 sm:p-1 bg-slate-100 rounded-lg sm:rounded-xl w-full sm:w-auto">
+                <ArrowUpDown size={12} className="text-[#0A3C6E] ml-1.5 shrink-0" />
+                <select
+                  value={sortOrder}
+                  onChange={(e) => setSortOrder(e.target.value as SortOrder)}
+                  aria-label="Prize order filter"
+                  className="w-full sm:w-auto h-7 sm:h-8 bg-white text-[#0A3C6E] text-[11px] sm:text-xs font-black rounded-md sm:rounded-lg px-1.5 sm:px-2.5 py-0.5 border border-slate-200/80 shadow-2xs focus:outline-none focus:border-[#1783C1] cursor-pointer tabular-nums"
+                >
+                  <option value="ASC">1 - 111</option>
+                  <option value="DESC">111 - 1</option>
+                </select>
+              </div>
 
-            {/* Table / Card View Toggle */}
-            <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl">
-              <button
-                type="button"
-                onClick={() => setViewMode('table')}
-                className={cn(
-                  'min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-black inline-flex items-center gap-1 transition cursor-pointer',
-                  effectiveViewMode === 'table'
-                    ? 'bg-white text-[#0A3C6E] shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                )}
-              >
-                <TableIcon size={14} />
-                <span>Table</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('grid')}
-                className={cn(
-                  'min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-black inline-flex items-center gap-1 transition cursor-pointer',
-                  effectiveViewMode === 'grid'
-                    ? 'bg-white text-[#0A3C6E] shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                )}
-              >
-                <LayoutGrid size={14} />
-                <span>Cards</span>
-              </button>
+              {/* Table / Card View Toggle */}
+              <div className="grid grid-cols-2 sm:flex items-center gap-1 p-0.5 sm:p-1 bg-slate-100 rounded-lg sm:rounded-xl w-full sm:w-auto">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('table')}
+                  className={cn(
+                    'h-7 sm:h-8 px-2 sm:px-2.5 py-0.5 rounded-md sm:rounded-lg text-[11px] sm:text-xs font-black inline-flex items-center justify-center gap-1 transition cursor-pointer whitespace-nowrap',
+                    effectiveViewMode === 'table'
+                      ? 'bg-white text-[#0A3C6E] shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  )}
+                >
+                  <TableIcon size={13} />
+                  <span>Table</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('grid')}
+                  className={cn(
+                    'h-7 sm:h-8 px-2 sm:px-2.5 py-0.5 rounded-md sm:rounded-lg text-[11px] sm:text-xs font-black inline-flex items-center justify-center gap-1 transition cursor-pointer whitespace-nowrap',
+                    effectiveViewMode === 'grid'
+                      ? 'bg-white text-[#0A3C6E] shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  )}
+                >
+                  <LayoutGrid size={13} />
+                  <span>Cards</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -746,7 +755,7 @@ const WinnerList: React.FC<WinnerListProps> = ({
           </div>
         ) : (
           /* CARD VIEW */
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3">
             {filteredPrizes.map((p) => {
               const savedVal = winners[p.prize_no]?.couponNumber || '';
               const inputVal = couponDrafts[p.prize_no] !== undefined ? couponDrafts[p.prize_no] : savedVal;
@@ -759,13 +768,13 @@ const WinnerList: React.FC<WinnerListProps> = ({
                 <div
                   key={p.prize_no}
                   className={cn(
-                    'bg-white rounded-2xl border-[1.5px] overflow-hidden shadow-xs flex flex-col justify-between transition',
+                    'bg-white rounded-xl sm:rounded-2xl border-[1.5px] overflow-hidden shadow-xs flex flex-col justify-between transition',
                     hasWinner ? 'border-emerald-300' : 'border-slate-200'
                   )}
                 >
                   <div
                     className={cn(
-                      'px-3.5 py-2.5 flex items-center justify-between gap-2 text-white',
+                      'px-3 py-2 sm:px-3.5 sm:py-2.5 flex items-center justify-between gap-2 text-white',
                       hasWinner ? 'bg-emerald-600' : 'bg-[#0A3C6E]'
                     )}
                   >
@@ -776,7 +785,7 @@ const WinnerList: React.FC<WinnerListProps> = ({
 
                     <div className="flex items-center gap-1.5 shrink-0">
                       <span className="text-[10px] font-black uppercase tracking-wider text-white/90 inline-flex items-center gap-1">
-                        {hasWinner ? <CheckCircle2 size={12} /> : <Clock size={12} />}
+                        {hasWinner ? <CheckCircle2 size={11} /> : <Clock size={11} />}
                         {hasWinner ? 'Declared' : 'Pending'}
                       </span>
                       {canShare && (
@@ -785,29 +794,29 @@ const WinnerList: React.FC<WinnerListProps> = ({
                           onClick={() => void handleShareSinglePrize(p)}
                           disabled={sharingPrizeNo === p.prize_no}
                           aria-label={`Share ${p.prize_no} winner`}
-                          className="min-h-[34px] min-w-[34px] flex items-center justify-center rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/25 transition cursor-pointer disabled:opacity-60"
+                          className="h-7 w-7 sm:h-8 sm:w-8 flex items-center justify-center rounded-lg sm:rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/25 transition cursor-pointer disabled:opacity-60"
                         >
                           {sharingPrizeNo === p.prize_no ? (
-                            <Loader2 size={14} className="animate-spin" />
+                            <Loader2 size={13} className="animate-spin" />
                           ) : (
-                            <Share2 size={14} />
+                            <Share2 size={13} />
                           )}
                         </button>
                       )}
                     </div>
                   </div>
 
-                  <div className="p-3.5 space-y-3 flex-1 flex flex-col justify-between">
+                  <div className="p-3 sm:p-3.5 space-y-2 sm:space-y-3 flex-1 flex flex-col justify-between">
                     <div>
                       <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
                         Sponsor Name
                       </span>
-                      <p className="font-malayalam text-xs sm:text-[13px] font-bold text-slate-900 leading-snug mt-1">
+                      <p className="font-malayalam text-xs sm:text-[13px] font-bold text-slate-900 leading-snug mt-0.5 sm:mt-1">
                         {p.display_sponsor || '-'}
                       </p>
                     </div>
 
-                    <div className="pt-2.5 border-t border-slate-100 space-y-1.5">
+                    <div className="pt-2 sm:pt-2.5 border-t border-slate-100 space-y-1 sm:space-y-1.5">
                       <div className="flex items-center justify-between gap-2">
                         <label
                           htmlFor={`winner-input-${p.prize_no}`}
@@ -828,9 +837,9 @@ const WinnerList: React.FC<WinnerListProps> = ({
 
                       <div className="relative">
                         <Ticket
-                          size={14}
+                          size={13}
                           className={cn(
-                            'absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none',
+                            'absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none',
                             hasWinner ? 'text-emerald-700' : 'text-slate-400'
                           )}
                         />
@@ -850,7 +859,7 @@ const WinnerList: React.FC<WinnerListProps> = ({
                             }
                           }}
                           className={cn(
-                            'w-full min-h-[40px] pl-9 pr-8 py-1.5 text-sm font-black rounded-xl border-[1.5px] tabular-nums focus:outline-none focus:ring-2 transition',
+                            'w-full h-9 sm:h-10 pl-8 pr-8 py-1 text-xs sm:text-sm font-black rounded-lg sm:rounded-xl border-[1.5px] tabular-nums focus:outline-none focus:ring-2 transition',
                             hasWinner
                               ? 'bg-emerald-50/40 border-emerald-400 text-emerald-950 focus:border-emerald-600 focus:ring-emerald-500/20'
                               : 'bg-slate-50 border-slate-300 text-slate-900 focus:bg-white focus:border-[#1783C1] focus:ring-[#1783C1]/20',
