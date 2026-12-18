@@ -59,6 +59,85 @@ function createA4Canvas(): { canvas: HTMLCanvasElement; ctx: CanvasRenderingCont
   return { canvas, ctx };
 }
 
+const DEFAULT_TRUST_LOGO_SVG = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
+  `<svg width="200" height="200" viewBox="0 0 500 500" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <circle cx="250" cy="250" r="235" fill="white" stroke="#0A3C6E" stroke-width="14"/>
+    <path d="M210 215 C230 195, 270 195, 290 215" stroke="#15803d" stroke-width="10" stroke-linecap="round"/>
+    <circle cx="250" cy="225" r="16" fill="#881337"/>
+    <path d="M250 240 C225 240, 210 220, 215 210 M250 240 C275 240, 290 220, 285 210 M250 236 L250 290 M250 290 C235 305, 230 330, 230 345 M250 290 C265 305, 270 330, 270 345 M250 290 L250 345" stroke="#881337" stroke-width="10" stroke-linecap="round"/>
+    <path d="M170 230 C185 200, 220 230, 230 250 C240 270, 250 320, 250 345 C225 345, 190 310, 180 295 C160 265, 150 250, 170 230 Z" fill="#be123c" stroke="#881337" stroke-width="3"/>
+    <path d="M330 230 C315 200, 280 230, 270 250 C260 270, 250 320, 250 345 C275 345, 310 310, 320 295 C340 265, 350 250, 330 230 Z" fill="#e11d48" stroke="#be123c" stroke-width="3"/>
+    <g transform="translate(0, -48)">
+      <path d="M210 160 Q250 115 290 160" fill="#dc2626" stroke="#991b1b" stroke-width="3"/>
+      <rect x="210" y="160" width="80" height="15" rx="5" fill="#f59e0b" stroke="#78350f" stroke-width="3"/>
+      <path d="M250 82 L250 64 M241 73 L259 73" stroke="#f59e0b" stroke-width="8" stroke-linecap="round"/>
+    </g>
+  </svg>`
+)}`;
+
+function loadImageElement(src: string, useCors = false): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    if (useCors) img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+async function fetchUrlAsDataUrl(url: string): Promise<string | null> {
+  try {
+    const response = await fetch(url, { mode: 'cors', credentials: 'omit' });
+    if (!response.ok) return null;
+    const blob = await response.blob();
+    return await new Promise<string | null>((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : null);
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return null;
+  }
+}
+
+async function loadLogoImageForCanvas(logoUrl?: string): Promise<HTMLImageElement | null> {
+  const cleanUrl = (logoUrl || '').trim();
+  if (cleanUrl) {
+    if (cleanUrl.startsWith('data:') || cleanUrl.startsWith('/')) {
+      const direct = await loadImageElement(cleanUrl, false);
+      if (direct) return direct;
+    } else if (cleanUrl.startsWith('http://') || cleanUrl.startsWith('https://')) {
+      const dataUrl = await fetchUrlAsDataUrl(cleanUrl);
+      if (dataUrl) {
+        const fromBlob = await loadImageElement(dataUrl, false);
+        if (fromBlob) return fromBlob;
+      }
+      const corsImg = await loadImageElement(cleanUrl, true);
+      if (corsImg) return corsImg;
+    }
+  }
+  return await loadImageElement(DEFAULT_TRUST_LOGO_SVG, false);
+}
+
+function drawContainImage(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  boxX: number,
+  boxY: number,
+  boxSize: number
+) {
+  const iw = img.naturalWidth || img.width || boxSize;
+  const ih = img.naturalHeight || img.height || boxSize;
+  if (!iw || !ih) return;
+  const scale = Math.min(boxSize / iw, boxSize / ih);
+  const dw = iw * scale;
+  const dh = ih * scale;
+  const dx = boxX + (boxSize - dw) / 2;
+  const dy = boxY + (boxSize - dh) / 2;
+  ctx.drawImage(img, dx, dy, dw, dh);
+}
+
 function wrapTextLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
   const safe = String(text ?? '').replace(/\r\n/g, '\n');
   if (!safe.trim()) return ['-'];
@@ -152,37 +231,61 @@ function drawPageFooter(ctx: CanvasRenderingContext2D, pageNum: number, totalPag
 function drawDocumentHeader(
   ctx: CanvasRenderingContext2D,
   title: string,
-  metaLine: string
+  metaLine: string,
+  logoImg: HTMLImageElement | null
 ): number {
   let y = MARGIN_TOP;
 
   ctx.save();
+
+  const logoSize = 62;
+  const textX = logoImg ? MARGIN_X + logoSize + 14 : MARGIN_X;
+  const textMaxW = CONTENT_W - (textX - MARGIN_X);
+
+  if (logoImg) {
+    ctx.save();
+    drawRoundedRectPath(ctx, MARGIN_X, y + 2, logoSize, logoSize, 12);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.clip();
+    drawContainImage(ctx, logoImg, MARGIN_X + 4, y + 6, logoSize - 8);
+    ctx.restore();
+  }
+
   ctx.textAlign = 'left';
 
   ctx.font = `800 20px ${FONT_STACK}`;
   ctx.fillStyle = '#0A3C6E';
-  ctx.fillText('ST. CASIMIR CHARITABLE TRUST, KADAVOOR', MARGIN_X, y);
+  ctx.fillText('ST. CASIMIR CHARITABLE TRUST, KADAVOOR', textX, y);
   y += 26;
 
   ctx.font = `600 12px ${FONT_STACK}`;
   ctx.fillStyle = '#475569';
-  ctx.fillText('Kollam, Kerala • Lucky Draw 2026 Official Winner Registry', MARGIN_X, y);
+  ctx.fillText('Kollam, Kerala • Lucky Draw 2026 Official Winner Registry', textX, y);
   y += 20;
 
   ctx.font = `800 16px ${FONT_STACK}`;
   ctx.fillStyle = '#0f172a';
-  ctx.fillText(title, MARGIN_X, y);
+  ctx.fillText(title, textX, y);
   y += 22;
 
   ctx.font = `500 11px ${FONT_STACK}`;
   ctx.fillStyle = '#64748b';
-  const metaLines = wrapTextLines(ctx, metaLine, CONTENT_W);
+  const metaLines = wrapTextLines(ctx, metaLine, textMaxW);
   for (const ml of metaLines) {
-    ctx.fillText(ml, MARGIN_X, y);
+    ctx.fillText(ml, textX, y);
     y += 15;
   }
 
-  y += 6;
+  if (logoImg) {
+    y = Math.max(y, MARGIN_TOP + logoSize + 8);
+  } else {
+    y += 6;
+  }
+
   // Highlighted Malayalam claim contact banner at the top of PDF
   const noticeH = 30;
   ctx.fillStyle = '#FEF3C7';
@@ -236,18 +339,23 @@ export interface ExportWinnerListPdfOptions {
   filterLabel?: string;
   mode?: 'download' | 'share';
   filename?: string;
+  logoUrl?: string;
 }
 
 export async function exportWinnerListPDF(options: ExportWinnerListPdfOptions): Promise<void> {
-  await ensureFontsLoaded();
-
   const {
     prizes,
     winners,
     filterLabel = 'All Prizes',
     mode = 'download',
     filename,
+    logoUrl,
   } = options;
+
+  const [, logoImg] = await Promise.all([
+    ensureFontsLoaded(),
+    loadLogoImageForCanvas(logoUrl),
+  ]);
 
   const declaredCount = prizes.filter((p) => (winners[p.prize_no]?.couponNumber || '').trim() !== '').length;
   const dateStr = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
@@ -263,7 +371,8 @@ export async function exportWinnerListPDF(options: ExportWinnerListPdfOptions): 
   let y = drawDocumentHeader(
     page.ctx,
     `Lucky Draw 2026 — Winner List (${filterLabel})`,
-    `Generated: ${dateStr} | Listed: ${prizes.length} Prizes | Winners Declared: ${declaredCount}`
+    `Generated: ${dateStr} | Listed: ${prizes.length} Prizes | Winners Declared: ${declaredCount}`,
+    logoImg
   );
 
   // Total width = 788 (= CONTENT_W = 860 - 72)
@@ -490,19 +599,47 @@ function drawTrophyCrest(ctx: CanvasRenderingContext2D, cx: number, cy: number) 
   ctx.restore();
 }
 
+function drawTrustLogoCrest(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  logoImg: HTMLImageElement | null
+) {
+  if (!logoImg) {
+    drawTrophyCrest(ctx, cx, cy);
+    return;
+  }
+  const radius = 30;
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fill();
+  ctx.strokeStyle = '#FDE68A';
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius - 2, 0, Math.PI * 2);
+  ctx.clip();
+  drawContainImage(ctx, logoImg, cx - (radius - 5), cy - (radius - 5), (radius - 5) * 2);
+  ctx.restore();
+}
+
 export async function shareSingleWinnerCard(options: {
   prizeNo: string;
   prizeItem: string;
   displaySponsor: string;
   couponNumber: string;
-  buyerName?: string;
-  buyerArea?: string;
+  logoUrl?: string;
 }) {
-  await ensureFontsLoaded();
+  const { prizeNo, prizeItem, displaySponsor, couponNumber, logoUrl } = options;
+  const [, logoImg] = await Promise.all([
+    ensureFontsLoaded(),
+    loadLogoImageForCanvas(logoUrl),
+  ]);
 
-  const { prizeNo, prizeItem, displaySponsor, couponNumber, buyerName, buyerArea } = options;
   const cleanCoupon = (couponNumber || '').trim();
-  const sellerLabel = buyerName ? `${buyerName}${buyerArea ? ` (${buyerArea})` : ''}` : '';
 
   // 760px logical x 2x DPR = 1520px crisp HD PNG (keeps WhatsApp/mobile share free of downscale blur)
   const CARD_W = 760;
@@ -524,14 +661,10 @@ export async function shareSingleWinnerCard(options: {
   const sponsorBlockH = sponsorLines.length * 32;
 
   mCtx.font = `700 21px ${FONT_STACK}`;
-  const sellerLines = sellerLabel ? wrapTextLines(mCtx, sellerLabel, WHITE_CARD_INNER_W - 12) : [];
-  const sellerBlockH = sellerLines.length > 0 ? 22 + 22 + sellerLines.length * 28 : 0;
-
-  mCtx.font = `700 21px ${FONT_STACK}`;
   const noticeLines = wrapTextLines(mCtx, WINNER_CLAIM_NOTICE, CONTENT_BOX_W - 44);
   const noticeBoxH = Math.max(74, noticeLines.length * 30 + 30);
 
-  const headerH = 78;
+  const headerH = 82;
   const congratsBannerH = 112;
   const prizeMetaH = 40 + 14 + prizeItemBlockH;
   const couponSpotH = 110;
@@ -542,7 +675,6 @@ export async function shareSingleWinnerCard(options: {
     20 +
     10 +
     sponsorBlockH +
-    sellerBlockH +
     WHITE_CARD_PAD;
   const footerH = 28;
 
@@ -622,24 +754,24 @@ export async function shareSingleWinnerCard(options: {
 
     let y = 38;
 
-    // 2. Top Institution Header Row
-    drawTrophyCrest(ctx, INNER_PAD + 28, y + 29);
+    // 2. Top Institution Header Row with Trust Logo
+    drawTrustLogoCrest(ctx, INNER_PAD + 30, y + 31, logoImg);
 
     ctx.textAlign = 'left';
     ctx.font = `800 13.5px ${FONT_STACK}`;
     ctx.fillStyle = '#FDE68A';
-    ctx.fillText('ST. CASIMIR CHARITABLE TRUST, KADAVOOR', INNER_PAD + 66, y + 7);
+    ctx.fillText('ST. CASIMIR CHARITABLE TRUST, KADAVOOR', INNER_PAD + 74, y + 9);
 
     ctx.font = `800 18.5px ${FONT_STACK}`;
     ctx.fillStyle = '#FFFFFF';
-    ctx.fillText('LUCKY DRAW 2026 • OFFICIAL WINNER', INNER_PAD + 66, y + 31);
+    ctx.fillText('LUCKY DRAW 2026 • OFFICIAL WINNER', INNER_PAD + 74, y + 33);
 
     // Crisp status pill
     const statusText = cleanCoupon ? 'WINNER DECLARED' : 'PENDING DRAW';
     ctx.font = `900 13px ${FONT_STACK}`;
     const statusW = Math.ceil(ctx.measureText(statusText).width) + 28;
     const statusX = CARD_W - INNER_PAD - statusW;
-    drawRoundedRectPath(ctx, statusX, y + 12, statusW, 34, 17);
+    drawRoundedRectPath(ctx, statusX, y + 14, statusW, 34, 17);
     ctx.fillStyle = cleanCoupon ? '#059669' : '#D97706';
     ctx.fill();
     ctx.strokeStyle = '#FFFFFF';
@@ -648,7 +780,7 @@ export async function shareSingleWinnerCard(options: {
 
     ctx.textAlign = 'center';
     ctx.fillStyle = '#FFFFFF';
-    ctx.fillText(statusText, statusX + statusW / 2, y + 22);
+    ctx.fillText(statusText, statusX + statusW / 2, y + 24);
 
     y += headerH;
 
@@ -712,7 +844,7 @@ export async function shareSingleWinnerCard(options: {
 
     y += 24;
 
-    // 5. White Certificate Detail Card
+    // 5. White Certificate Detail Card (without Coupon Seller details)
     drawRoundedRectPath(ctx, INNER_PAD, y, CONTENT_BOX_W, whiteCardH, 22);
     ctx.fillStyle = '#FFFFFF';
     ctx.fill();
@@ -756,30 +888,6 @@ export async function shareSingleWinnerCard(options: {
       cardY += 32;
     }
 
-    // Coupon Seller
-    if (sellerLines.length > 0) {
-      cardY += 10;
-      ctx.strokeStyle = '#CBD5E1';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(whiteLeft + 20, cardY);
-      ctx.lineTo(whiteLeft + WHITE_CARD_INNER_W - 20, cardY);
-      ctx.stroke();
-      cardY += 14;
-
-      ctx.font = `800 13px ${FONT_STACK}`;
-      ctx.fillStyle = '#475569';
-      ctx.fillText('COUPON SELLER', CARD_W / 2, cardY);
-      cardY += 20;
-
-      ctx.font = `700 21px ${FONT_STACK}`;
-      ctx.fillStyle = '#0A3C6E';
-      for (const bLine of sellerLines) {
-        ctx.fillText(bLine, CARD_W / 2, cardY);
-        cardY += 28;
-      }
-    }
-
     y += whiteCardH + 22;
 
     // 6. Malayalam Claim Contact Notice Box
@@ -820,7 +928,6 @@ export async function shareSingleWinnerCard(options: {
       `${prizeNo} - ${prizeItem}`,
       `Sponsor: ${displaySponsor}`,
       `Winner Coupon No: ${cleanCoupon || 'Pending'}`,
-      ...(sellerLabel ? [`Coupon Seller: ${sellerLabel}`] : []),
       '',
       WINNER_CLAIM_NOTICE,
     ].join('\n');

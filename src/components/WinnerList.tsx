@@ -14,6 +14,7 @@ import {
   Copy,
   CheckCircle2,
   Clock,
+  ArrowUpDown,
 } from 'lucide-react';
 import { INITIAL_PRIZES_DATA, PrizeItem, PrizeWinnerMap } from '@/data/prizesData';
 import { Transaction } from '@/types';
@@ -40,15 +41,18 @@ interface WinnerListProps {
     canShareReport?: boolean;
   };
   userEmail?: string;
+  logoUrl?: string;
 }
 
 type WinnerFilter = 'ALL' | 'DECLARED' | 'PENDING';
+type SortOrder = 'ASC' | 'DESC';
 type ViewMode = 'table' | 'grid';
 
 const WinnerList: React.FC<WinnerListProps> = ({
   transactions = [],
   permissions,
   userEmail,
+  logoUrl,
 }) => {
   const [prizes] = useState<PrizeItem[]>(INITIAL_PRIZES_DATA);
   const [winners, setWinners] = useState<PrizeWinnerMap>(() => readLocalWinnersMap());
@@ -63,6 +67,7 @@ const WinnerList: React.FC<WinnerListProps> = ({
 
   const [searchTerm, setSearchTerm] = useState('');
   const [filterMode, setFilterMode] = useState<WinnerFilter>('ALL');
+  const [sortOrder, setSortOrder] = useState<SortOrder>('ASC');
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
   const [isMobileScreen, setIsMobileScreen] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth < 768 : false
@@ -202,9 +207,13 @@ const WinnerList: React.FC<WinnerListProps> = ({
     };
   }, [prizes, winners]);
 
+  const orderedPrizes = useMemo(() => {
+    return sortOrder === 'DESC' ? [...prizes].reverse() : prizes;
+  }, [prizes, sortOrder]);
+
   const filteredPrizes = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
-    return prizes.filter((p) => {
+    return orderedPrizes.filter((p) => {
       const savedCoupon = (winners[p.prize_no]?.couponNumber || '').trim();
       const draftCoupon = couponDrafts[p.prize_no];
       const activeCoupon = (draftCoupon !== undefined ? draftCoupon : savedCoupon).trim();
@@ -220,7 +229,7 @@ const WinnerList: React.FC<WinnerListProps> = ({
         activeCoupon.toLowerCase().includes(q)
       );
     });
-  }, [prizes, winners, couponDrafts, filterMode, searchTerm]);
+  }, [orderedPrizes, winners, couponDrafts, filterMode, searchTerm]);
 
   const buyerMatchesByPrize = useMemo(() => {
     const map: Record<string, Transaction | null> = {};
@@ -238,13 +247,14 @@ const WinnerList: React.FC<WinnerListProps> = ({
   }, [filteredPrizes, couponDrafts, winners, transactions]);
 
   const getExportSubset = (): { list: PrizeItem[]; label: string } => {
-    const label =
+    const baseLabel =
       filterMode === 'DECLARED'
         ? 'Declared Winners'
         : filterMode === 'PENDING'
           ? 'Pending Draw'
           : 'All Prizes';
-    return { list: filteredPrizes, label };
+    const orderSuffix = sortOrder === 'DESC' ? ' · 111 - 1' : '';
+    return { list: filteredPrizes, label: `${baseLabel}${orderSuffix}` };
   };
 
   const handleExportPdf = async () => {
@@ -258,6 +268,7 @@ const WinnerList: React.FC<WinnerListProps> = ({
         transactions,
         filterLabel: label,
         mode: 'download',
+        logoUrl,
       });
       setStatusMessage({ type: 'success', text: 'Winner List PDF downloaded.' });
     } catch (err) {
@@ -279,6 +290,7 @@ const WinnerList: React.FC<WinnerListProps> = ({
         transactions,
         filterLabel: label,
         mode: 'share',
+        logoUrl,
       });
     } catch (err) {
       console.error(err);
@@ -289,7 +301,7 @@ const WinnerList: React.FC<WinnerListProps> = ({
   };
 
   const handleCopyShareText = async () => {
-    const declaredRows = prizes
+    const declaredRows = orderedPrizes
       .map((p) => ({
         prize: p,
         coupon: (winners[p.prize_no]?.couponNumber || '').trim(),
@@ -346,7 +358,6 @@ const WinnerList: React.FC<WinnerListProps> = ({
       couponDrafts[p.prize_no] !== undefined
         ? couponDrafts[p.prize_no]
         : (winners[p.prize_no]?.couponNumber || '');
-    const buyer = buyerMatchesByPrize[p.prize_no];
 
     setSharingPrizeNo(p.prize_no);
     try {
@@ -355,8 +366,7 @@ const WinnerList: React.FC<WinnerListProps> = ({
         prizeItem: p.prize_item,
         displaySponsor: p.display_sponsor,
         couponNumber: rawCoupon,
-        buyerName: buyer?.name,
-        buyerArea: buyer?.area,
+        logoUrl,
       });
     } finally {
       setSharingPrizeNo(null);
@@ -507,6 +517,20 @@ const WinnerList: React.FC<WinnerListProps> = ({
                   {tab.label}
                 </button>
               ))}
+            </div>
+
+            {/* Order Dropdown (1-111 / 111-1) */}
+            <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl">
+              <ArrowUpDown size={13} className="text-[#0A3C6E] ml-2 shrink-0" />
+              <select
+                value={sortOrder}
+                onChange={(e) => setSortOrder(e.target.value as SortOrder)}
+                aria-label="Prize order filter"
+                className="min-h-[32px] bg-white text-[#0A3C6E] text-xs font-black rounded-lg px-2.5 py-1 border border-slate-200/80 shadow-2xs focus:outline-none focus:border-[#1783C1] cursor-pointer tabular-nums"
+              >
+                <option value="ASC">1 - 111</option>
+                <option value="DESC">111 - 1</option>
+              </select>
             </div>
 
             {/* Table / Card View Toggle */}

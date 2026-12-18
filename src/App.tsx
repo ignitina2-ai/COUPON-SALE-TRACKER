@@ -2379,6 +2379,7 @@ export default function App() {
             transactions={appData.transactions}
             permissions={effectivePermissions}
             userEmail={user?.email || undefined}
+            logoUrl={resolvedLogo || appData.logo || appData.logoDesktop || appData.logoMobile || undefined}
           />
         );
       case 'prize-settings':
