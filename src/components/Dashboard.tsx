@@ -580,7 +580,7 @@ const Dashboard: React.FC<DashboardProps> = ({
         {!permissions?.hiddenPages?.includes('credit') && (
           <button 
             onClick={() => (window as any).setActiveTab?.('credit')}
-            className="flex flex-col items-center justify-center p-3 md:p-4 bg-[#0A3C6E] text-white rounded-xl md:rounded-2xl shadow-md hover:bg-[#083059] transition-all active:scale-95 cursor-pointer text-center"
+            className="flex flex-col items-center justify-center p-3 md:p-4 bg-[#841717] text-white rounded-xl md:rounded-2xl shadow-md hover:bg-[#083059] transition-all active:scale-95 cursor-pointer text-center"
           >
             <CreditCard className="mb-1.5 w-5 h-5" />
             <span className="text-[10px] md:text-xs font-bold uppercase tracking-wider">Credit</span>
