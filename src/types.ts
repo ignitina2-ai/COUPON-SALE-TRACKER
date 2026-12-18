@@ -81,6 +81,7 @@ export interface AppData {
 
 export const APP_HIDEABLE_PAGES = [
   { id: 'dashboard', label: 'Dashboard', shortLabel: 'Dashboard' },
+  { id: 'add-sale', label: 'Add Sale Card', shortLabel: 'Add Sale' },
   { id: 'transactions', label: 'Transaction History', shortLabel: 'History' },
   { id: 'book-wise', label: 'Book Wise', shortLabel: 'Book Wise' },
   { id: 'credit', label: 'Credit Management', shortLabel: 'Credit' },

@@ -534,7 +534,7 @@ const Sidebar: React.FC<SidebarProps> = ({
 
               {/* Middle Quick Actions */}
               <div className="flex flex-col items-center gap-2">
-                {(isPrimaryAdmin || !permissions?.hiddenPages?.includes('dashboard')) && (
+                {(isPrimaryAdmin || (!permissions?.hiddenPages?.includes('dashboard') && !permissions?.hiddenPages?.includes('add-sale'))) && (
                   <button
                     type="button"
                     onClick={handleQuickAddSale}

@@ -558,16 +558,18 @@ const Dashboard: React.FC<DashboardProps> = ({
 
       {/* Quick Actions Grid */}
       <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 md:gap-3">
-        <button 
-          onClick={() => {
-            const el = document.getElementById('dashboard-add-sale-form-container');
-            if (el) el.scrollIntoView({ behavior: 'smooth' });
-          }}
-          className="flex flex-col items-center justify-center p-3 md:p-4 bg-[#1783C1] text-white rounded-xl md:rounded-2xl shadow-md hover:bg-[#136fa5] transition-all active:scale-95 cursor-pointer text-center"
-        >
-          <PlusCircle className="mb-1.5 w-5 h-5" />
-          <span className="text-[10px] md:text-xs font-bold uppercase tracking-wider">Add Sale</span>
-        </button>
+        {!permissions?.hiddenPages?.includes('add-sale') && (
+          <button 
+            onClick={() => {
+              const el = document.getElementById('dashboard-add-sale-form-container');
+              if (el) el.scrollIntoView({ behavior: 'smooth' });
+            }}
+            className="flex flex-col items-center justify-center p-3 md:p-4 bg-[#1783C1] text-white rounded-xl md:rounded-2xl shadow-md hover:bg-[#136fa5] transition-all active:scale-95 cursor-pointer text-center"
+          >
+            <PlusCircle className="mb-1.5 w-5 h-5" />
+            <span className="text-[10px] md:text-xs font-bold uppercase tracking-wider">Add Sale</span>
+          </button>
+        )}
         {!permissions?.hiddenPages?.includes('transactions') && (
           <button 
             onClick={() => (window as any).setActiveTab?.('transactions')}
@@ -784,24 +786,26 @@ const Dashboard: React.FC<DashboardProps> = ({
       </div>
 
       {/* Add New Sale / Edit Sale Section */}
-      <div id="dashboard-add-sale-form-container" className="scroll-mt-6 border-y border-slate-900/10 py-6 md:py-8">
-        <div className="max-w-2xl mx-auto">
-          <TransactionForm 
-            onAddTransaction={onAddTransaction}
-            editingTransaction={editingTransaction}
-            onUpdateTransaction={onUpdateTransaction}
-            onCancelEdit={onCancelEdit}
-            transactions={transactions}
-            onDelete={onDeleteTransaction}
-            onToggleTreasurer={onToggleTreasurer}
-            onEdit={onEditTransaction || (() => {})}
-            customPaymentLabels={customPaymentLabels}
-            paymentMethodsList={paymentMethodsList}
-            permissions={permissions}
-            hideList={true}
-          />
+      {(!permissions?.hiddenPages?.includes('add-sale') || !!editingTransaction) && (
+        <div id="dashboard-add-sale-form-container" className="scroll-mt-6 border-y border-slate-900/10 py-6 md:py-8">
+          <div className="max-w-2xl mx-auto">
+            <TransactionForm 
+              onAddTransaction={onAddTransaction}
+              editingTransaction={editingTransaction}
+              onUpdateTransaction={onUpdateTransaction}
+              onCancelEdit={onCancelEdit}
+              transactions={transactions}
+              onDelete={onDeleteTransaction}
+              onToggleTreasurer={onToggleTreasurer}
+              onEdit={onEditTransaction || (() => {})}
+              customPaymentLabels={customPaymentLabels}
+              paymentMethodsList={paymentMethodsList}
+              permissions={permissions}
+              hideList={true}
+            />
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Transaction History Section */}
       <div id="transaction-history-section" className="scroll-mt-6 border-t border-slate-900/10 pt-6">

@@ -245,13 +245,13 @@ export default function App() {
 
   const homePageId = useMemo(() => {
     if (isPrimaryAdmin) return 'dashboard';
-    return APP_HIDEABLE_PAGES.find((p) => !effectiveHiddenPages.includes(p.id))?.id || 'dashboard';
+    return APP_HIDEABLE_PAGES.find((p) => p.id !== 'add-sale' && !effectiveHiddenPages.includes(p.id))?.id || 'dashboard';
   }, [isPrimaryAdmin, effectiveHiddenPages]);
 
   useEffect(() => {
     if (isPrimaryAdmin || activeTab === 'settings') return;
     if (effectiveHiddenPages.includes(activeTab)) {
-      const firstVisible = APP_HIDEABLE_PAGES.find((p) => !effectiveHiddenPages.includes(p.id));
+      const firstVisible = APP_HIDEABLE_PAGES.find((p) => p.id !== 'add-sale' && !effectiveHiddenPages.includes(p.id));
       if (firstVisible && firstVisible.id !== activeTab) {
         setActiveTab(firstVisible.id);
       }
@@ -529,7 +529,7 @@ export default function App() {
           const combinedHidden = new Set<string>([...globalHiddenPages, ...schemaHiddenPages]);
           if (schema.hideIncomeExpense) combinedHidden.add('income-expense');
           if (schema.hideSecretaryHandover) combinedHidden.add('secretary-handover');
-          const accessibleHomePage = APP_HIDEABLE_PAGES.find((p) => !combinedHidden.has(p.id))?.id;
+          const accessibleHomePage = APP_HIDEABLE_PAGES.find((p) => p.id !== 'add-sale' && !combinedHidden.has(p.id))?.id;
 
           const dName = firebaseUser.displayName || schema.role || 'Authorized Helper';
           setUser({
