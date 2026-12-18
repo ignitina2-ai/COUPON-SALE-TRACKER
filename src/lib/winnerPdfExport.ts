@@ -1,7 +1,6 @@
 import { jsPDF } from 'jspdf';
 import { PrizeItem, PrizeWinnerMap } from '@/data/prizesData';
 import { Transaction } from '@/types';
-import { findCouponBuyerMatch } from './winnerSync';
 
 const FONT_STACK =
   '"Inter", "Anek Malayalam Only", "Anek Malayalam", "Noto Sans Malayalam", system-ui, -apple-system, sans-serif';
@@ -9,27 +8,31 @@ const FONT_STACK =
 const WINNER_CLAIM_NOTICE =
   'വിജയികൾ കൂപ്പൺ സഹിതം ഈ നമ്പറീൽ കോണ്ടാക്ട് ചെയ്യുക 9497351377';
 
-const PAGE_W = 1360;
-const PAGE_H = 1924;
-const MARGIN_X = 56;
-const MARGIN_TOP = 56;
-const MARGIN_BOTTOM = 94;
+// Logical A4 portrait geometry scaled 3x (~312 DPI) for crisp, print-grade PDF clarity
+const PAGE_W = 860;
+const PAGE_H = 1216;
+const PDF_DPR = 3;
+const MARGIN_X = 36;
+const MARGIN_TOP = 36;
+const MARGIN_BOTTOM = 64;
 const CONTENT_W = PAGE_W - MARGIN_X * 2;
 
 async function ensureFontsLoaded(): Promise<void> {
   if (typeof document === 'undefined' || !('fonts' in document)) return;
   try {
     await Promise.allSettled([
-      document.fonts.load('400 18px "Inter"'),
-      document.fonts.load('600 18px "Inter"'),
-      document.fonts.load('700 18px "Inter"'),
+      document.fonts.load('400 12px "Inter"'),
+      document.fonts.load('500 12px "Inter"'),
+      document.fonts.load('600 14px "Inter"'),
+      document.fonts.load('700 16px "Inter"'),
       document.fonts.load('800 22px "Inter"'),
       document.fonts.load('900 28px "Inter"'),
-      document.fonts.load('500 18px "Anek Malayalam Only"'),
-      document.fonts.load('600 18px "Anek Malayalam Only"'),
+      document.fonts.load('500 12px "Anek Malayalam Only"'),
+      document.fonts.load('600 14px "Anek Malayalam Only"'),
       document.fonts.load('700 22px "Anek Malayalam Only"'),
       document.fonts.load('800 26px "Anek Malayalam Only"'),
-      document.fonts.load('600 18px "Anek Malayalam"'),
+      document.fonts.load('500 12px "Anek Malayalam"'),
+      document.fonts.load('600 14px "Anek Malayalam"'),
       document.fonts.load('700 22px "Anek Malayalam"'),
       document.fonts.load('800 26px "Anek Malayalam"'),
     ]);
@@ -41,12 +44,15 @@ async function ensureFontsLoaded(): Promise<void> {
 
 function createA4Canvas(): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } {
   const canvas = document.createElement('canvas');
-  canvas.width = PAGE_W;
-  canvas.height = PAGE_H;
+  canvas.width = PAGE_W * PDF_DPR;
+  canvas.height = PAGE_H * PDF_DPR;
   const ctx = canvas.getContext('2d');
   if (!ctx) {
     throw new Error('Could not initialize canvas 2D context for PDF rendering');
   }
+  ctx.scale(PDF_DPR, PDF_DPR);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, PAGE_W, PAGE_H);
   ctx.textBaseline = 'top';
@@ -121,25 +127,25 @@ interface PreparedRow {
 
 function drawPageFooter(ctx: CanvasRenderingContext2D, pageNum: number, totalPages: number) {
   ctx.save();
-  ctx.strokeStyle = '#e2e8f0';
-  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.moveTo(MARGIN_X, PAGE_H - 76);
-  ctx.lineTo(PAGE_W - MARGIN_X, PAGE_H - 76);
+  ctx.moveTo(MARGIN_X, PAGE_H - 52);
+  ctx.lineTo(PAGE_W - MARGIN_X, PAGE_H - 52);
   ctx.stroke();
 
-  ctx.font = `700 17px ${FONT_STACK}`;
+  ctx.font = `700 11.5px ${FONT_STACK}`;
   ctx.fillStyle = '#92400e';
   ctx.textAlign = 'center';
-  ctx.fillText(WINNER_CLAIM_NOTICE, PAGE_W / 2, PAGE_H - 64);
+  ctx.fillText(WINNER_CLAIM_NOTICE, PAGE_W / 2, PAGE_H - 44);
 
-  ctx.font = `600 14px ${FONT_STACK}`;
+  ctx.font = `600 10px ${FONT_STACK}`;
   ctx.fillStyle = '#64748b';
   ctx.textAlign = 'left';
-  ctx.fillText('St. Casimir Charitable Trust, Kadavoor • Lucky Draw 2026 Winner List', MARGIN_X, PAGE_H - 34);
+  ctx.fillText('St. Casimir Charitable Trust, Kadavoor • Lucky Draw 2026 Winner List', MARGIN_X, PAGE_H - 24);
 
   ctx.textAlign = 'right';
-  ctx.fillText(`Page ${pageNum} of ${totalPages}`, PAGE_W - MARGIN_X, PAGE_H - 34);
+  ctx.fillText(`Page ${pageNum} of ${totalPages}`, PAGE_W - MARGIN_X, PAGE_H - 24);
   ctx.restore();
 }
 
@@ -153,68 +159,68 @@ function drawDocumentHeader(
   ctx.save();
   ctx.textAlign = 'left';
 
-  ctx.font = `800 30px ${FONT_STACK}`;
+  ctx.font = `800 20px ${FONT_STACK}`;
   ctx.fillStyle = '#0A3C6E';
   ctx.fillText('ST. CASIMIR CHARITABLE TRUST, KADAVOOR', MARGIN_X, y);
-  y += 38;
+  y += 26;
 
-  ctx.font = `600 18px ${FONT_STACK}`;
+  ctx.font = `600 12px ${FONT_STACK}`;
   ctx.fillStyle = '#475569';
   ctx.fillText('Kollam, Kerala • Lucky Draw 2026 Official Winner Registry', MARGIN_X, y);
-  y += 30;
+  y += 20;
 
-  ctx.font = `800 24px ${FONT_STACK}`;
+  ctx.font = `800 16px ${FONT_STACK}`;
   ctx.fillStyle = '#0f172a';
   ctx.fillText(title, MARGIN_X, y);
-  y += 32;
+  y += 22;
 
-  ctx.font = `500 16px ${FONT_STACK}`;
+  ctx.font = `500 11px ${FONT_STACK}`;
   ctx.fillStyle = '#64748b';
   const metaLines = wrapTextLines(ctx, metaLine, CONTENT_W);
   for (const ml of metaLines) {
     ctx.fillText(ml, MARGIN_X, y);
-    y += 22;
+    y += 15;
   }
 
-  y += 8;
+  y += 6;
   // Highlighted Malayalam claim contact banner at the top of PDF
-  const noticeH = 42;
+  const noticeH = 30;
   ctx.fillStyle = '#FEF3C7';
   ctx.fillRect(MARGIN_X, y, CONTENT_W, noticeH);
   ctx.strokeStyle = '#F59E0B';
-  ctx.lineWidth = 1.5;
+  ctx.lineWidth = 1.2;
   ctx.strokeRect(MARGIN_X, y, CONTENT_W, noticeH);
-  ctx.font = `700 18px ${FONT_STACK}`;
+  ctx.font = `700 12px ${FONT_STACK}`;
   ctx.fillStyle = '#92400E';
   ctx.textAlign = 'center';
-  ctx.fillText(WINNER_CLAIM_NOTICE, PAGE_W / 2, y + 11);
-  y += noticeH + 14;
+  ctx.fillText(WINNER_CLAIM_NOTICE, PAGE_W / 2, y + 8);
+  y += noticeH + 10;
 
   ctx.restore();
   return y;
 }
 
 function drawTableHeaderRow(ctx: CanvasRenderingContext2D, columns: TableColumn[], y: number): number {
-  const headerH = 44;
+  const headerH = 30;
   ctx.save();
   ctx.fillStyle = '#0A3C6E';
   ctx.fillRect(MARGIN_X, y, CONTENT_W, headerH);
 
   let x = MARGIN_X;
-  ctx.font = `700 16px ${FONT_STACK}`;
+  ctx.font = `700 12px ${FONT_STACK}`;
   ctx.fillStyle = '#ffffff';
 
   for (const col of columns) {
-    const padX = 12;
+    const padX = 8;
     if (col.align === 'center') {
       ctx.textAlign = 'center';
-      ctx.fillText(col.header, x + col.width / 2, y + 14);
+      ctx.fillText(col.header, x + col.width / 2, y + 9);
     } else if (col.align === 'right') {
       ctx.textAlign = 'right';
-      ctx.fillText(col.header, x + col.width - padX, y + 14);
+      ctx.fillText(col.header, x + col.width - padX, y + 9);
     } else {
       ctx.textAlign = 'left';
-      ctx.fillText(col.header, x + padX, y + 14);
+      ctx.fillText(col.header, x + padX, y + 9);
     }
     x += col.width;
   }
@@ -238,7 +244,6 @@ export async function exportWinnerListPDF(options: ExportWinnerListPdfOptions): 
   const {
     prizes,
     winners,
-    transactions = [],
     filterLabel = 'All Prizes',
     mode = 'download',
     filename,
@@ -261,29 +266,24 @@ export async function exportWinnerListPDF(options: ExportWinnerListPdfOptions): 
     `Generated: ${dateStr} | Listed: ${prizes.length} Prizes | Winners Declared: ${declaredCount}`
   );
 
-  // Total width = 1248 (= CONTENT_W = 1360 - 112)
+  // Total width = 788 (= CONTENT_W = 860 - 72)
   const columns: TableColumn[] = [
-    { header: '#', width: 56, align: 'center' },
-    { header: 'Prize No.', width: 130, bold: true, color: '#0A3C6E' },
-    { header: 'Prize Item', width: 250, bold: true, color: '#0f172a' },
-    { header: 'Sponsor Name (Display Sponsor)', width: 532, color: '#065f46' },
-    { header: 'Winner Coupon No.', width: 280, align: 'center', bold: true },
+    { header: '#', width: 38, align: 'center' },
+    { header: 'Prize No.', width: 88, bold: true, color: '#0A3C6E' },
+    { header: 'Prize Item', width: 164, bold: true, color: '#0f172a' },
+    { header: 'Sponsor Name', width: 368, color: '#065f46' },
+    { header: 'Winner Coupon No.', width: 130, align: 'center', bold: true },
   ];
 
-  const fontSize = 15;
-  const lineHeight = 21;
-  const padY = 10;
+  const fontSize = 12;
+  const lineHeight = 16;
+  const padY = 6;
 
   const preparedRows: PreparedRow[] =
     prizes.length > 0
       ? prizes.map((p, idx) => {
           const coupon = (winners[p.prize_no]?.couponNumber || '').trim();
-          const matchedTx = coupon ? findCouponBuyerMatch(coupon, transactions) : null;
-          const couponCell = coupon
-            ? matchedTx
-              ? `${coupon}\n(${matchedTx.name}${matchedTx.area ? ` • ${matchedTx.area}` : ''})`
-              : coupon
-            : 'Pending';
+          const couponCell = coupon || 'Pending';
 
           const rowVals = [
             String(idx + 1),
@@ -296,21 +296,21 @@ export async function exportWinnerListPDF(options: ExportWinnerListPdfOptions): 
           let maxLines = 1;
           const cells = columns.map((col, cIdx) => {
             page.ctx.font = `${col.bold ? '700' : '500'} ${fontSize}px ${FONT_STACK}`;
-            const wrapped = wrapTextLines(page.ctx, rowVals[cIdx], col.width - 24);
+            const wrapped = wrapTextLines(page.ctx, rowVals[cIdx], col.width - 16);
             if (wrapped.length > maxLines) maxLines = wrapped.length;
             return wrapped;
           });
 
           return {
             cells,
-            height: Math.max(40, maxLines * lineHeight + padY * 2),
+            height: Math.max(26, maxLines * lineHeight + padY * 2),
             couponPresent: Boolean(coupon),
           };
         })
       : [
           {
             cells: [['-'], ['-'], ['No prizes'], ['No matching records found'], ['-']],
-            height: 44,
+            height: 28,
             couponPresent: false,
           },
         ];
@@ -328,8 +328,8 @@ export async function exportWinnerListPDF(options: ExportWinnerListPdfOptions): 
     ctx.fillStyle = row.couponPresent ? '#ecfdf5' : idx % 2 === 1 ? '#f8fafc' : '#ffffff';
     ctx.fillRect(MARGIN_X, y, CONTENT_W, row.height);
 
-    ctx.strokeStyle = '#e2e8f0';
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 0.75;
     ctx.strokeRect(MARGIN_X, y, CONTENT_W, row.height);
 
     let x = MARGIN_X;
@@ -356,20 +356,16 @@ export async function exportWinnerListPDF(options: ExportWinnerListPdfOptions): 
       const startY = y + Math.max(padY, Math.floor((row.height - totalTextH) / 2));
 
       for (let lIdx = 0; lIdx < lines.length; lIdx++) {
-        if (isCouponCol && lIdx > 0) {
-          ctx.font = `500 13px ${FONT_STACK}`;
-          ctx.fillStyle = '#475569';
-        }
         const lineY = startY + lIdx * lineHeight;
         if (col.align === 'center') {
           ctx.textAlign = 'center';
           ctx.fillText(lines[lIdx], x + col.width / 2, lineY);
         } else if (col.align === 'right') {
           ctx.textAlign = 'right';
-          ctx.fillText(lines[lIdx], x + col.width - 12, lineY);
+          ctx.fillText(lines[lIdx], x + col.width - 8, lineY);
         } else {
           ctx.textAlign = 'left';
-          ctx.fillText(lines[lIdx], x + 12, lineY);
+          ctx.fillText(lines[lIdx], x + 8, lineY);
         }
       }
 
@@ -387,7 +383,7 @@ export async function exportWinnerListPDF(options: ExportWinnerListPdfOptions): 
   pages.forEach((p, idx) => {
     if (idx > 0) pdf.addPage();
     const imgData = p.canvas.toDataURL('image/png');
-    pdf.addImage(imgData, 'PNG', 0, 0, 210, 297, undefined, 'FAST');
+    pdf.addImage(imgData, 'PNG', 0, 0, 210, 297, undefined, 'NONE');
   });
 
   const safeName =
@@ -508,62 +504,62 @@ export async function shareSingleWinnerCard(options: {
   const cleanCoupon = (couponNumber || '').trim();
   const sellerLabel = buyerName ? `${buyerName}${buyerArea ? ` (${buyerArea})` : ''}` : '';
 
-  const CARD_W = 920;
-  const INNER_PAD = 48;
+  // 760px logical x 2x DPR = 1520px crisp HD PNG (keeps WhatsApp/mobile share free of downscale blur)
+  const CARD_W = 760;
+  const INNER_PAD = 40;
   const CONTENT_BOX_W = CARD_W - INNER_PAD * 2;
-  const WHITE_CARD_PAD = 36;
+  const WHITE_CARD_PAD = 30;
   const WHITE_CARD_INNER_W = CONTENT_BOX_W - WHITE_CARD_PAD * 2;
 
-  // Measure dynamic text height first using an offscreen measurement canvas
   const measureCanvas = document.createElement('canvas');
   const mCtx = measureCanvas.getContext('2d');
   if (!mCtx) return;
 
-  mCtx.font = `900 38px ${FONT_STACK}`;
-  const prizeItemLines = wrapTextLines(mCtx, prizeItem, CONTENT_BOX_W - 24);
-  const prizeItemBlockH = prizeItemLines.length * 46;
-
-  mCtx.font = `700 26px ${FONT_STACK}`;
-  const sponsorLines = wrapTextLines(mCtx, displaySponsor || '-', WHITE_CARD_INNER_W - 12);
-  const sponsorBlockH = sponsorLines.length * 36;
+  mCtx.font = `900 32px ${FONT_STACK}`;
+  const prizeItemLines = wrapTextLines(mCtx, prizeItem, CONTENT_BOX_W - 16);
+  const prizeItemBlockH = prizeItemLines.length * 40;
 
   mCtx.font = `700 23px ${FONT_STACK}`;
+  const sponsorLines = wrapTextLines(mCtx, displaySponsor || '-', WHITE_CARD_INNER_W - 12);
+  const sponsorBlockH = sponsorLines.length * 32;
+
+  mCtx.font = `700 21px ${FONT_STACK}`;
   const sellerLines = sellerLabel ? wrapTextLines(mCtx, sellerLabel, WHITE_CARD_INNER_W - 12) : [];
-  const sellerBlockH = sellerLines.length > 0 ? 22 + 24 + sellerLines.length * 31 : 0;
+  const sellerBlockH = sellerLines.length > 0 ? 22 + 22 + sellerLines.length * 28 : 0;
 
-  mCtx.font = `700 24px ${FONT_STACK}`;
-  const noticeLines = wrapTextLines(mCtx, WINNER_CLAIM_NOTICE, CONTENT_BOX_W - 56);
-  const noticeBoxH = Math.max(82, noticeLines.length * 34 + 34);
+  mCtx.font = `700 21px ${FONT_STACK}`;
+  const noticeLines = wrapTextLines(mCtx, WINNER_CLAIM_NOTICE, CONTENT_BOX_W - 44);
+  const noticeBoxH = Math.max(74, noticeLines.length * 30 + 30);
 
-  const headerH = 88;
-  const congratsBannerH = 128;
-  const prizeMetaH = 44 + 14 + prizeItemBlockH;
-  const couponSpotH = 122;
+  const headerH = 78;
+  const congratsBannerH = 112;
+  const prizeMetaH = 40 + 14 + prizeItemBlockH;
+  const couponSpotH = 110;
   const whiteCardH =
     WHITE_CARD_PAD +
     couponSpotH +
-    28 +
-    22 +
+    24 +
+    20 +
     10 +
     sponsorBlockH +
     sellerBlockH +
     WHITE_CARD_PAD;
-  const footerH = 34;
+  const footerH = 28;
 
   const CARD_H =
-    44 +
+    38 +
     headerH +
-    28 +
+    22 +
     congratsBannerH +
-    28 +
+    24 +
     prizeMetaH +
-    30 +
+    24 +
     whiteCardH +
-    26 +
+    22 +
     noticeBoxH +
-    26 +
+    22 +
     footerH +
-    36;
+    32;
 
   const DPR = 2;
   const canvas = document.createElement('canvas');
@@ -573,130 +569,130 @@ export async function shareSingleWinnerCard(options: {
   if (!ctx) return;
 
   ctx.scale(DPR, DPR);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
   ctx.textBaseline = 'top';
 
   try {
     // 1. Deep Royal Navy & Sapphire celebratory background
     const bgGrad = ctx.createLinearGradient(0, 0, CARD_W, CARD_H);
-    bgGrad.addColorStop(0, '#051E3E');
-    bgGrad.addColorStop(0.45, '#0A3C6E');
-    bgGrad.addColorStop(1, '#06264D');
+    bgGrad.addColorStop(0, '#041B38');
+    bgGrad.addColorStop(0.5, '#093869');
+    bgGrad.addColorStop(1, '#052247');
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, CARD_W, CARD_H);
 
     // Top radial golden celebration glow
-    const glowGrad = ctx.createRadialGradient(CARD_W / 2, 220, 20, CARD_W / 2, 220, 460);
+    const glowGrad = ctx.createRadialGradient(CARD_W / 2, 195, 16, CARD_W / 2, 195, 390);
     glowGrad.addColorStop(0, 'rgba(251, 191, 36, 0.22)');
-    glowGrad.addColorStop(0.6, 'rgba(23, 131, 193, 0.10)');
-    glowGrad.addColorStop(1, 'rgba(5, 30, 62, 0)');
+    glowGrad.addColorStop(0.65, 'rgba(23, 131, 193, 0.10)');
+    glowGrad.addColorStop(1, 'rgba(4, 27, 56, 0)');
     ctx.fillStyle = glowGrad;
     ctx.fillRect(0, 0, CARD_W, CARD_H);
 
-    // Decorative confetti stars & golden sparkles
+    // Crisp vector golden stars
     const sparkles: Array<[number, number, number, number]> = [
-      [88, 175, 11, 0.55],
-      [152, 240, 7, 0.45],
-      [115, 320, 9, 0.35],
-      [828, 180, 11, 0.55],
-      [768, 250, 7, 0.45],
-      [805, 325, 9, 0.35],
-      [250, 150, 6, 0.35],
-      [670, 150, 6, 0.35],
+      [74, 152, 10, 0.6],
+      [126, 212, 6.5, 0.45],
+      [96, 282, 8, 0.38],
+      [684, 156, 10, 0.6],
+      [634, 216, 6.5, 0.45],
+      [664, 286, 8, 0.38],
     ];
     for (const [sx, sy, sr, alpha] of sparkles) {
       ctx.fillStyle = `rgba(253, 224, 71, ${alpha})`;
       drawFourPointStar(ctx, sx, sy, sr, sr * 0.38);
     }
 
-    // Outer & inner golden borders
+    // Crisp outer & inner golden borders
     const outerGrad = ctx.createLinearGradient(0, 0, CARD_W, CARD_H);
     outerGrad.addColorStop(0, '#FDE68A');
     outerGrad.addColorStop(0.5, '#F59E0B');
     outerGrad.addColorStop(1, '#FDE68A');
 
-    drawRoundedRectPath(ctx, 16, 16, CARD_W - 32, CARD_H - 32, 32);
+    drawRoundedRectPath(ctx, 14, 14, CARD_W - 28, CARD_H - 28, 28);
     ctx.strokeStyle = outerGrad;
-    ctx.lineWidth = 3.5;
+    ctx.lineWidth = 3;
     ctx.stroke();
 
-    drawRoundedRectPath(ctx, 26, 26, CARD_W - 52, CARD_H - 52, 24);
-    ctx.strokeStyle = 'rgba(253, 230, 138, 0.25)';
-    ctx.lineWidth = 1.5;
+    drawRoundedRectPath(ctx, 23, 23, CARD_W - 46, CARD_H - 46, 21);
+    ctx.strokeStyle = 'rgba(253, 230, 138, 0.3)';
+    ctx.lineWidth = 1.25;
     ctx.stroke();
 
-    let y = 44;
+    let y = 38;
 
     // 2. Top Institution Header Row
-    drawTrophyCrest(ctx, INNER_PAD + 28, y + 32);
+    drawTrophyCrest(ctx, INNER_PAD + 28, y + 29);
 
     ctx.textAlign = 'left';
-    ctx.font = `800 16px ${FONT_STACK}`;
+    ctx.font = `800 13.5px ${FONT_STACK}`;
     ctx.fillStyle = '#FDE68A';
-    ctx.fillText('ST. CASIMIR CHARITABLE TRUST, KADAVOOR', INNER_PAD + 72, y + 8);
+    ctx.fillText('ST. CASIMIR CHARITABLE TRUST, KADAVOOR', INNER_PAD + 66, y + 7);
 
-    ctx.font = `800 22px ${FONT_STACK}`;
+    ctx.font = `800 18.5px ${FONT_STACK}`;
     ctx.fillStyle = '#FFFFFF';
-    ctx.fillText('LUCKY DRAW 2026 • OFFICIAL WINNER', INNER_PAD + 72, y + 34);
+    ctx.fillText('LUCKY DRAW 2026 • OFFICIAL WINNER', INNER_PAD + 66, y + 31);
 
-    // Status pill on top-right
+    // Crisp status pill
     const statusText = cleanCoupon ? 'WINNER DECLARED' : 'PENDING DRAW';
-    ctx.font = `900 15px ${FONT_STACK}`;
-    const statusW = Math.ceil(ctx.measureText(statusText).width) + 34;
+    ctx.font = `900 13px ${FONT_STACK}`;
+    const statusW = Math.ceil(ctx.measureText(statusText).width) + 28;
     const statusX = CARD_W - INNER_PAD - statusW;
-    drawRoundedRectPath(ctx, statusX, y + 14, statusW, 38, 19);
+    drawRoundedRectPath(ctx, statusX, y + 12, statusW, 34, 17);
     ctx.fillStyle = cleanCoupon ? '#059669' : '#D97706';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+    ctx.strokeStyle = '#FFFFFF';
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
     ctx.textAlign = 'center';
     ctx.fillStyle = '#FFFFFF';
-    ctx.fillText(statusText, statusX + statusW / 2, y + 25);
+    ctx.fillText(statusText, statusX + statusW / 2, y + 22);
 
     y += headerH;
 
     // Divider line
-    ctx.strokeStyle = 'rgba(253, 230, 138, 0.24)';
+    ctx.strokeStyle = 'rgba(253, 230, 138, 0.28)';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.moveTo(INNER_PAD, y - 10);
-    ctx.lineTo(CARD_W - INNER_PAD, y - 10);
+    ctx.moveTo(INNER_PAD, y - 8);
+    ctx.lineTo(CARD_W - INNER_PAD, y - 8);
     ctx.stroke();
 
-    y += 18;
+    y += 14;
 
     // 3. Celebratory CONGRATULATIONS + അഭിനന്ദനങ്ങൾ! Banner
-    drawRoundedRectPath(ctx, INNER_PAD, y, CONTENT_BOX_W, congratsBannerH, 24);
+    drawRoundedRectPath(ctx, INNER_PAD, y, CONTENT_BOX_W, congratsBannerH, 20);
     const congratsBg = ctx.createLinearGradient(INNER_PAD, y, INNER_PAD + CONTENT_BOX_W, y + congratsBannerH);
-    congratsBg.addColorStop(0, 'rgba(245, 158, 11, 0.22)');
-    congratsBg.addColorStop(0.5, 'rgba(253, 224, 71, 0.16)');
-    congratsBg.addColorStop(1, 'rgba(245, 158, 11, 0.22)');
+    congratsBg.addColorStop(0, 'rgba(245, 158, 11, 0.28)');
+    congratsBg.addColorStop(0.5, 'rgba(253, 224, 71, 0.20)');
+    congratsBg.addColorStop(1, 'rgba(245, 158, 11, 0.28)');
     ctx.fillStyle = congratsBg;
     ctx.fill();
-    ctx.strokeStyle = 'rgba(252, 211, 77, 0.55)';
+    ctx.strokeStyle = '#FCD34D';
     ctx.lineWidth = 2;
     ctx.stroke();
 
     ctx.textAlign = 'center';
-    ctx.font = `900 32px ${FONT_STACK}`;
-    ctx.fillStyle = '#FDE047';
-    ctx.fillText('★  CONGRATULATIONS!  ★', CARD_W / 2, y + 22);
+    ctx.font = `900 28px ${FONT_STACK}`;
+    ctx.fillStyle = '#FEF08A';
+    ctx.fillText('★  CONGRATULATIONS!  ★', CARD_W / 2, y + 18);
 
-    ctx.font = `800 34px ${FONT_STACK}`;
+    ctx.font = `800 30px ${FONT_STACK}`;
     ctx.fillStyle = '#FFFFFF';
-    ctx.fillText('അഭിനന്ദനങ്ങൾ!', CARD_W / 2, y + 70);
+    ctx.fillText('അഭിനന്ദനങ്ങൾ!', CARD_W / 2, y + 60);
 
-    y += congratsBannerH + 28;
+    y += congratsBannerH + 24;
 
     // 4. Prize Number Pill + Prize Title
-    ctx.font = `900 20px ${FONT_STACK}`;
+    ctx.font = `900 18px ${FONT_STACK}`;
     const prizeNoText = prizeNo.toUpperCase();
-    const prizePillW = Math.max(150, Math.ceil(ctx.measureText(prizeNoText).width) + 48);
+    const prizePillW = Math.max(136, Math.ceil(ctx.measureText(prizeNoText).width) + 42);
     const prizePillX = (CARD_W - prizePillW) / 2;
-    drawRoundedRectPath(ctx, prizePillX, y, prizePillW, 44, 22);
-    const pillGrad = ctx.createLinearGradient(prizePillX, y, prizePillX + prizePillW, y + 44);
-    pillGrad.addColorStop(0, '#FDE047');
+    drawRoundedRectPath(ctx, prizePillX, y, prizePillW, 40, 20);
+    const pillGrad = ctx.createLinearGradient(prizePillX, y, prizePillX + prizePillW, y + 40);
+    pillGrad.addColorStop(0, '#FEF08A');
     pillGrad.addColorStop(1, '#F59E0B');
     ctx.fillStyle = pillGrad;
     ctx.fill();
@@ -705,22 +701,22 @@ export async function shareSingleWinnerCard(options: {
     ctx.fillStyle = '#062344';
     ctx.fillText(prizeNoText, CARD_W / 2, y + 11);
 
-    y += 58;
+    y += 54;
 
-    ctx.font = `900 38px ${FONT_STACK}`;
+    ctx.font = `900 32px ${FONT_STACK}`;
     ctx.fillStyle = '#FFFFFF';
     for (const line of prizeItemLines) {
       ctx.fillText(line, CARD_W / 2, y);
-      y += 46;
+      y += 40;
     }
 
-    y += 30;
+    y += 24;
 
     // 5. White Certificate Detail Card
-    drawRoundedRectPath(ctx, INNER_PAD, y, CONTENT_BOX_W, whiteCardH, 26);
+    drawRoundedRectPath(ctx, INNER_PAD, y, CONTENT_BOX_W, whiteCardH, 22);
     ctx.fillStyle = '#FFFFFF';
     ctx.fill();
-    ctx.strokeStyle = '#FCD34D';
+    ctx.strokeStyle = '#F59E0B';
     ctx.lineWidth = 2.5;
     ctx.stroke();
 
@@ -728,66 +724,66 @@ export async function shareSingleWinnerCard(options: {
     const whiteLeft = INNER_PAD + WHITE_CARD_PAD;
 
     // Winner Coupon Spotlight Box
-    drawRoundedRectPath(ctx, whiteLeft, cardY, WHITE_CARD_INNER_W, couponSpotH, 18);
+    drawRoundedRectPath(ctx, whiteLeft, cardY, WHITE_CARD_INNER_W, couponSpotH, 16);
     ctx.fillStyle = cleanCoupon ? '#ECFDF5' : '#FFFBEB';
     ctx.fill();
-    ctx.strokeStyle = cleanCoupon ? '#34D399' : '#FBBF24';
+    ctx.strokeStyle = cleanCoupon ? '#10B981' : '#F59E0B';
     ctx.lineWidth = 2;
     ctx.stroke();
 
     ctx.textAlign = 'center';
-    ctx.font = `800 15px ${FONT_STACK}`;
+    ctx.font = `800 13.5px ${FONT_STACK}`;
     ctx.fillStyle = cleanCoupon ? '#047857' : '#B45309';
-    ctx.fillText('WINNER COUPON NO.', CARD_W / 2, cardY + 18);
+    ctx.fillText('WINNER COUPON NO.', CARD_W / 2, cardY + 16);
 
-    ctx.font = `900 50px ${FONT_STACK}`;
-    ctx.fillStyle = cleanCoupon ? '#065F46' : '#B45309';
-    ctx.fillText(cleanCoupon || 'Pending', CARD_W / 2, cardY + 50);
+    ctx.font = `900 44px ${FONT_STACK}`;
+    ctx.fillStyle = cleanCoupon ? '#064E3B' : '#B45309';
+    ctx.fillText(cleanCoupon || 'Pending', CARD_W / 2, cardY + 44);
 
-    cardY += couponSpotH + 28;
+    cardY += couponSpotH + 24;
 
-    // Sponsor Name (Display Sponsor)
+    // Sponsor Name
     ctx.textAlign = 'center';
-    ctx.font = `800 14px ${FONT_STACK}`;
-    ctx.fillStyle = '#64748B';
-    ctx.fillText('SPONSOR NAME (DISPLAY SPONSOR)', CARD_W / 2, cardY);
-    cardY += 24;
+    ctx.font = `800 13px ${FONT_STACK}`;
+    ctx.fillStyle = '#475569';
+    ctx.fillText('SPONSOR NAME', CARD_W / 2, cardY);
+    cardY += 20;
 
-    ctx.font = `700 26px ${FONT_STACK}`;
+    ctx.font = `700 23px ${FONT_STACK}`;
     ctx.fillStyle = '#0F172A';
     for (const sLine of sponsorLines) {
       ctx.fillText(sLine, CARD_W / 2, cardY);
-      cardY += 36;
+      cardY += 32;
     }
 
-    // Coupon Seller (renamed from Coupon Holder)
+    // Coupon Seller
     if (sellerLines.length > 0) {
       cardY += 10;
-      ctx.strokeStyle = '#E2E8F0';
+      ctx.strokeStyle = '#CBD5E1';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.moveTo(whiteLeft + 24, cardY);
-      ctx.lineTo(whiteLeft + WHITE_CARD_INNER_W - 24, cardY);
+      ctx.moveTo(whiteLeft + 20, cardY);
+      ctx.lineTo(whiteLeft + WHITE_CARD_INNER_W - 20, cardY);
       ctx.stroke();
-      cardY += 16;
+      cardY += 14;
 
-      ctx.font = `800 14px ${FONT_STACK}`;
-      ctx.fillStyle = '#64748B';
+      ctx.font = `800 13px ${FONT_STACK}`;
+      ctx.fillStyle = '#475569';
       ctx.fillText('COUPON SELLER', CARD_W / 2, cardY);
-      cardY += 22;
+      cardY += 20;
 
-      ctx.font = `700 23px ${FONT_STACK}`;
+      ctx.font = `700 21px ${FONT_STACK}`;
       ctx.fillStyle = '#0A3C6E';
       for (const bLine of sellerLines) {
         ctx.fillText(bLine, CARD_W / 2, cardY);
-        cardY += 31;
+        cardY += 28;
       }
     }
 
-    y += whiteCardH + 26;
+    y += whiteCardH + 22;
 
     // 6. Malayalam Claim Contact Notice Box
-    drawRoundedRectPath(ctx, INNER_PAD, y, CONTENT_BOX_W, noticeBoxH, 18);
+    drawRoundedRectPath(ctx, INNER_PAD, y, CONTENT_BOX_W, noticeBoxH, 16);
     ctx.fillStyle = '#FEF3C7';
     ctx.fill();
     ctx.strokeStyle = '#F59E0B';
@@ -795,23 +791,23 @@ export async function shareSingleWinnerCard(options: {
     ctx.stroke();
 
     ctx.textAlign = 'center';
-    ctx.font = `700 24px ${FONT_STACK}`;
-    ctx.fillStyle = '#92400E';
-    let nY = y + Math.max(18, Math.floor((noticeBoxH - noticeLines.length * 34) / 2));
+    ctx.font = `700 21px ${FONT_STACK}`;
+    ctx.fillStyle = '#78350F';
+    let nY = y + Math.max(15, Math.floor((noticeBoxH - noticeLines.length * 30) / 2));
     for (const nLine of noticeLines) {
       ctx.fillText(nLine, CARD_W / 2, nY);
-      nY += 34;
+      nY += 30;
     }
 
-    y += noticeBoxH + 26;
+    y += noticeBoxH + 22;
 
     // 7. Bottom Footer
-    ctx.font = `800 14px ${FONT_STACK}`;
-    ctx.fillStyle = 'rgba(255,255,255,0.72)';
+    ctx.font = `800 12.5px ${FONT_STACK}`;
+    ctx.fillStyle = '#E2E8F0';
     ctx.textAlign = 'left';
-    ctx.fillText('OFFICIAL WINNER CARD', INNER_PAD, y + 6);
+    ctx.fillText('OFFICIAL WINNER CARD', INNER_PAD, y + 4);
     ctx.textAlign = 'right';
-    ctx.fillText('ST. CASIMIR CHARITABLE TRUST • 2026', CARD_W - INNER_PAD, y + 6);
+    ctx.fillText('ST. CASIMIR CHARITABLE TRUST • 2026', CARD_W - INNER_PAD, y + 4);
 
     const dataUrl = canvas.toDataURL('image/png');
     const res = await fetch(dataUrl);

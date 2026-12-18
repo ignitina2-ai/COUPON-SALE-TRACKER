@@ -550,7 +550,7 @@ const WinnerList: React.FC<WinnerListProps> = ({
               <th className="py-2 px-2.5 text-left border border-slate-400 font-black">#</th>
               <th className="py-2 px-2.5 text-left border border-slate-400 font-black">Prize Number</th>
               <th className="py-2 px-2.5 text-left border border-slate-400 font-black">Prize Item</th>
-              <th className="py-2 px-2.5 text-left border border-slate-400 font-black">Sponsor Name (Display Sponsor)</th>
+              <th className="py-2 px-2.5 text-left border border-slate-400 font-black">Sponsor Name</th>
               <th className="py-2 px-2.5 text-center border border-slate-400 font-black">Winner Coupon No.</th>
             </tr>
           </thead>
@@ -596,7 +596,7 @@ const WinnerList: React.FC<WinnerListProps> = ({
                 <thead>
                   <tr className="bg-[#0A3C6E] text-white text-[11px] font-black uppercase tracking-wider">
                     <th className="py-3 px-3.5 whitespace-nowrap">Prize Number</th>
-                    <th className="py-3 px-3.5 min-w-[240px]">Sponsor Name (Display Sponsor)</th>
+                    <th className="py-3 px-3.5 min-w-[240px]">Sponsor Name</th>
                     <th className="py-3 px-3.5 min-w-[210px]">Winner Coupon No.</th>
                     {canShare && <th className="py-3 px-3 text-center whitespace-nowrap">Share</th>}
                   </tr>
@@ -776,7 +776,7 @@ const WinnerList: React.FC<WinnerListProps> = ({
                   <div className="p-3.5 space-y-3 flex-1 flex flex-col justify-between">
                     <div>
                       <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                        Sponsor Name (Display Sponsor)
+                        Sponsor Name
                       </span>
                       <p className="font-malayalam text-xs sm:text-[13px] font-bold text-slate-900 leading-snug mt-1">
                         {p.display_sponsor || '-'}
