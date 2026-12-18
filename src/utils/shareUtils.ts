@@ -494,8 +494,8 @@ export async function sharePrizeDetailCard(options: {
   const statusMeta: Record<'PENDING' | 'SPONSOR' | 'TRUST' | 'CASH', { label: string; bg: string }> = {
     PENDING: { label: 'PENDING', bg: '#E11D48' },
     SPONSOR: { label: 'OWN / SPONSOR RECEIVED', bg: '#1783C1' },
-    CASH: { label: 'CASH COLLECTED', bg: '#D97706' },
-    TRUST: { label: 'TRUST PURCHASE', bg: '#059669' },
+    CASH: { label: 'CASH COLLECTED', bg: '#059669' },
+    TRUST: { label: 'TRUST PURCHASE', bg: '#EA580C' },
   };
   const activeStatus = statusMeta[status] || statusMeta.PENDING;
 

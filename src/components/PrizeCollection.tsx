@@ -295,17 +295,17 @@ const PRIZE_STATUS_THEMES: Record<
     label: 'Own / Sponsor Received',
   },
   CASH: {
-    headerBg: 'bg-amber-600 border-b border-amber-200/45',
-    controlBg: 'bg-amber-700 hover:bg-amber-800 border-white/40 text-white',
-    badgeBg: 'bg-amber-800/80 text-white ring-1 ring-white/30',
-    modalCardBorder: 'border-amber-200',
-    label: 'Cash Collected',
-  },
-  TRUST: {
     headerBg: 'bg-emerald-600 border-b border-emerald-200/45',
     controlBg: 'bg-emerald-700 hover:bg-emerald-800 border-white/40 text-white',
     badgeBg: 'bg-emerald-800/80 text-white ring-1 ring-white/30',
     modalCardBorder: 'border-emerald-200',
+    label: 'Cash Collected',
+  },
+  TRUST: {
+    headerBg: 'bg-orange-600 border-b border-orange-200/45',
+    controlBg: 'bg-orange-700 hover:bg-orange-800 border-white/40 text-white',
+    badgeBg: 'bg-orange-800/80 text-white ring-1 ring-white/30',
+    modalCardBorder: 'border-orange-200',
     label: 'Trust Purchase',
   },
 };
@@ -2367,10 +2367,10 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                   {cashCollectedEntries.map((entry, idx) => (
                     <div
                       key={`${entry.id}-${isClone ? 'clone' : 'main'}`}
-                      className="flex items-center justify-between gap-2.5 bg-amber-50/45 px-3 py-2.5 border-b border-slate-100"
+                      className="flex items-center justify-between gap-2.5 bg-emerald-50/45 px-3 py-2.5 border-b border-slate-100"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="w-6 h-6 bg-amber-100 text-amber-800 rounded-lg flex items-center justify-center text-[10px] font-black shrink-0 tabular-nums">
+                        <span className="w-6 h-6 bg-emerald-100 text-emerald-800 rounded-lg flex items-center justify-center text-[10px] font-black shrink-0 tabular-nums">
                           {idx + 1}
                         </span>
                         <div className="min-w-0">
@@ -2378,7 +2378,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                             <span className="text-xs font-black text-slate-900 truncate">
                               {entry.prizeNo} &middot; {entry.prizeItem}
                             </span>
-                            <span className="text-[9px] font-black uppercase tracking-wider text-amber-800 bg-amber-100/90 px-1.5 py-0.5 rounded shrink-0">
+                            <span className="text-[9px] font-black uppercase tracking-wider text-emerald-800 bg-emerald-100/90 px-1.5 py-0.5 rounded shrink-0">
                               Cash
                             </span>
                           </div>
@@ -2386,15 +2386,15 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                             <div className="mt-0.5 space-y-0.5">
                               {entry.originalSponsorName ? (
                                 <p className="font-malayalam text-[11px] font-bold text-slate-800 leading-snug break-words">
-                                  <span className="font-sans text-[9.5px] font-extrabold uppercase tracking-wider text-amber-800/85 mr-1">
+                                  <span className="font-sans text-[9.5px] font-extrabold uppercase tracking-wider text-emerald-800/85 mr-1">
                                     Original Sponsor:
                                   </span>
                                   {entry.originalSponsorName}
                                 </p>
                               ) : null}
                               {entry.sponsorName && entry.sponsorName !== entry.originalSponsorName && (
-                                <p className="font-malayalam text-[10.5px] font-medium text-amber-900/75 leading-snug break-words">
-                                  <span className="font-sans text-[9.5px] font-bold uppercase tracking-wider text-amber-800/65 mr-1">
+                                <p className="font-malayalam text-[10.5px] font-medium text-emerald-900/75 leading-snug break-words">
+                                  <span className="font-sans text-[9.5px] font-bold uppercase tracking-wider text-emerald-800/65 mr-1">
                                     Display:
                                   </span>
                                   {entry.sponsorName}
@@ -2405,7 +2405,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                         </div>
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
-                        <span className={cn("text-xs font-black tabular-nums", entry.amount > 0 ? "text-amber-900" : "text-amber-600/80")}>
+                        <span className={cn("text-xs font-black tabular-nums", entry.amount > 0 ? "text-emerald-900" : "text-emerald-600/80")}>
                           {entry.amount > 0 ? `₹${entry.amount.toLocaleString('en-IN')}` : '₹0'}
                         </span>
                         <button
@@ -2416,7 +2416,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                             setStatusFilter('CASH');
                             setSearchTerm(entry.prizeNo);
                           }}
-                          className="min-h-[34px] sm:min-h-[28px] px-2.5 py-1 text-[10px] font-black text-amber-800 bg-amber-100 hover:bg-amber-200 rounded-lg transition cursor-pointer"
+                          className="min-h-[34px] sm:min-h-[28px] px-2.5 py-1 text-[10px] font-black text-emerald-800 bg-emerald-100 hover:bg-emerald-200 rounded-lg transition cursor-pointer"
                           title="Locate Prize"
                         >
                           View
@@ -2520,8 +2520,8 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
             { id: 'PENDING', label: 'Pending', count: stats.pendingCount, activeClass: 'bg-rose-600 text-white border-rose-600 shadow-2xs' },
             { id: 'COLLECTED', label: 'Collected', count: stats.collectedCount, activeClass: 'bg-[#005813] text-white border-[#005813] shadow-2xs' },
             { id: 'SPONSOR', label: 'Sponsor', count: stats.sponsorCount, activeClass: 'bg-[#1783C1] text-white border-[#1783C1] shadow-2xs' },
-            { id: 'CASH', label: 'Cash', count: stats.cashCount, activeClass: 'bg-amber-600 text-white border-amber-600 shadow-2xs' },
-            { id: 'TRUST', label: 'Trust', count: stats.trustCount, activeClass: 'bg-emerald-600 text-white border-emerald-600 shadow-2xs' },
+            { id: 'CASH', label: 'Cash', count: stats.cashCount, activeClass: 'bg-emerald-600 text-white border-emerald-600 shadow-2xs' },
+            { id: 'TRUST', label: 'Trust', count: stats.trustCount, activeClass: 'bg-orange-600 text-white border-orange-600 shadow-2xs' },
           ].map((tab) => {
             const isActive = statusFilter === tab.id;
             return (
@@ -2708,8 +2708,8 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                       >
                         <option value="PENDING" className="bg-rose-600 text-white font-bold">⏳ Pending</option>
                         <option value="SPONSOR" className="bg-[#1783C1] text-white font-bold">🎁 Own / Sponsor Received</option>
-                        <option value="CASH" className="bg-amber-600 text-white font-bold">💵 Cash Collected</option>
-                        <option value="TRUST" className="bg-emerald-600 text-white font-bold">🛒 Trust Purchase</option>
+                        <option value="CASH" className="bg-emerald-600 text-white font-bold">💵 Cash Collected</option>
+                        <option value="TRUST" className="bg-orange-600 text-white font-bold">🛒 Trust Purchase</option>
                       </select>
                       <ChevronDown size={13} className="absolute right-2 top-1/2 -translate-y-1/2 text-white pointer-events-none" />
                     </div>
@@ -2727,7 +2727,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                         className={cn(
                           "font-black uppercase tracking-[0.14em] text-[28px] sm:text-[32px] leading-none -rotate-12 whitespace-nowrap px-3.5 py-1 rounded-xl border-[3px]",
                           status === 'CASH'
-                            ? "text-amber-700/25 border-amber-700/25"
+                            ? "text-emerald-700/25 border-emerald-700/25"
                             : "text-[#1783C1]/20 border-[#1783C1]/20"
                         )}
                       >
@@ -2799,13 +2799,13 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
 
                   {/* Cash Collected Amount Field */}
                   {status === 'CASH' && (
-                    <div className="relative z-10 bg-amber-50/85 border-[1.5px] border-amber-200 rounded-xl px-2.5 py-2 flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5 text-amber-900 font-black text-[11px] shrink-0">
-                        <Banknote size={14} className="text-amber-700" />
+                    <div className="relative z-10 bg-emerald-50/85 border-[1.5px] border-emerald-200 rounded-xl px-2.5 py-2 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 text-emerald-900 font-black text-[11px] shrink-0">
+                        <Banknote size={14} className="text-emerald-700" />
                         <span>Cash Collected:</span>
                       </div>
                       <div className="flex items-center gap-1.5 flex-1 max-w-[140px]">
-                        <span className="text-xs font-bold text-amber-800">₹</span>
+                        <span className="text-xs font-bold text-emerald-800">₹</span>
                         <input
                           key={`${p.prize_no}-amount`}
                           type="number"
@@ -2822,7 +2822,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                               (e.target as HTMLInputElement).blur();
                             }
                           }}
-                          className="w-full min-h-[38px] sm:min-h-[30px] text-xs font-black px-2.5 py-1 border-[1.5px] border-amber-300 bg-white rounded-lg text-slate-900 placeholder:text-slate-400 tabular-nums focus:outline-none focus:border-amber-600 focus:ring-2 focus:ring-amber-500/20"
+                          className="w-full min-h-[38px] sm:min-h-[30px] text-xs font-black px-2.5 py-1 border-[1.5px] border-emerald-300 bg-white rounded-lg text-slate-900 placeholder:text-slate-400 tabular-nums focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20"
                         />
                       </div>
                     </div>
@@ -2830,13 +2830,13 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
 
                   {/* Trust Purchase Cost Field */}
                   {status === 'TRUST' && (
-                    <div className="relative z-10 bg-emerald-50/80 border-[1.5px] border-emerald-200 rounded-xl px-2.5 py-2 flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5 text-emerald-900 font-black text-[11px] shrink-0">
-                        <Receipt size={14} className="text-emerald-700" />
+                    <div className="relative z-10 bg-orange-50/80 border-[1.5px] border-orange-200 rounded-xl px-2.5 py-2 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 text-orange-900 font-black text-[11px] shrink-0">
+                        <Receipt size={14} className="text-orange-700" />
                         <span>Trust Cost:</span>
                       </div>
                       <div className="flex items-center gap-1.5 flex-1 max-w-[140px]">
-                        <span className="text-xs font-bold text-emerald-800">₹</span>
+                        <span className="text-xs font-bold text-orange-800">₹</span>
                         <input
                           key={`${p.prize_no}-amount`}
                           type="number"
@@ -2853,7 +2853,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                               (e.target as HTMLInputElement).blur();
                             }
                           }}
-                          className="w-full min-h-[38px] sm:min-h-[30px] text-xs font-black px-2.5 py-1 border-[1.5px] border-emerald-300 bg-white rounded-lg text-slate-900 placeholder:text-slate-400 tabular-nums focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20"
+                          className="w-full min-h-[38px] sm:min-h-[30px] text-xs font-black px-2.5 py-1 border-[1.5px] border-orange-300 bg-white rounded-lg text-slate-900 placeholder:text-slate-400 tabular-nums focus:outline-none focus:border-orange-600 focus:ring-2 focus:ring-orange-500/20"
                         />
                       </div>
                     </div>
@@ -2890,11 +2890,11 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                     rowBg = 'bg-blue-50/30 hover:bg-blue-50/60';
                     selectBorder = 'border-blue-300 text-blue-800 bg-blue-50';
                   } else if (status === 'CASH') {
-                    rowBg = 'bg-amber-50/40 hover:bg-amber-50/70';
-                    selectBorder = 'border-amber-300 text-amber-900 bg-amber-50';
-                  } else if (status === 'TRUST') {
                     rowBg = 'bg-emerald-50/40 hover:bg-emerald-50/70';
-                    selectBorder = 'border-emerald-300 text-emerald-800 bg-emerald-50';
+                    selectBorder = 'border-emerald-300 text-emerald-900 bg-emerald-50';
+                  } else if (status === 'TRUST') {
+                    rowBg = 'bg-orange-50/40 hover:bg-orange-50/70';
+                    selectBorder = 'border-orange-300 text-orange-800 bg-orange-50';
                   }
 
                   const savedPhone = track.contactNumber || p.contact_number;
@@ -2987,7 +2987,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
 
                           {(status === 'TRUST' || status === 'CASH') && (
                             <div className="flex items-center gap-1">
-                              <span className={cn("text-[10px] font-bold", status === 'CASH' ? "text-amber-800" : "text-teal-800")}>₹</span>
+                              <span className={cn("text-[10px] font-bold", status === 'CASH' ? "text-emerald-800" : "text-orange-800")}>₹</span>
                               <input
                                 key={`${p.prize_no}-amount`}
                                 type="number"
@@ -3007,8 +3007,8 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                                 className={cn(
                                   "w-24 min-h-[34px] sm:min-h-[28px] text-[11px] font-black px-2 py-0.5 border-[1.5px] rounded-lg bg-white tabular-nums focus:outline-none focus:ring-2",
                                   status === 'CASH'
-                                    ? "border-amber-300 text-amber-950 focus:ring-amber-500/20"
-                                    : "border-teal-300 text-teal-950 focus:ring-teal-500/20"
+                                    ? "border-emerald-300 text-emerald-950 focus:ring-emerald-500/20"
+                                    : "border-orange-300 text-orange-950 focus:ring-orange-500/20"
                                 )}
                               />
                             </div>
@@ -3431,8 +3431,8 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                         >
                           <option value="PENDING" className="bg-rose-600 text-white font-bold">⏳ Pending</option>
                           <option value="SPONSOR" className="bg-[#1783C1] text-white font-bold">🎁 Own / Sponsor Received</option>
-                          <option value="CASH" className="bg-amber-600 text-white font-bold">💵 Cash Collected</option>
-                          <option value="TRUST" className="bg-emerald-600 text-white font-bold">🛒 Trust Purchase</option>
+                          <option value="CASH" className="bg-emerald-600 text-white font-bold">💵 Cash Collected</option>
+                          <option value="TRUST" className="bg-orange-600 text-white font-bold">🛒 Trust Purchase</option>
                         </select>
                         <ChevronDown size={13} className="absolute right-2 top-1/2 -translate-y-1/2 text-white pointer-events-none" />
                       </div>
@@ -3449,7 +3449,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                         className={cn(
                           "font-black uppercase tracking-[0.14em] text-[26px] sm:text-[32px] leading-none -rotate-12 whitespace-nowrap px-3.5 py-1 rounded-xl border-[3px]",
                           status === 'CASH'
-                            ? "text-amber-700/25 border-amber-700/25"
+                            ? "text-emerald-700/25 border-emerald-700/25"
                             : "text-[#1783C1]/20 border-[#1783C1]/20"
                         )}
                       >
@@ -3805,9 +3805,9 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                     {activeDetailCard === 'RECEIVED' && (
                       <div className="space-y-3">
                         <div className="grid grid-cols-3 gap-2">
-                          <div className="bg-amber-50 border border-amber-200 rounded-xl p-2.5 text-center">
-                            <span className="text-[9.5px] font-black uppercase text-amber-800 block">Cash Prizes</span>
-                            <span className="text-sm font-black text-amber-950 tabular-nums">
+                          <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 text-center">
+                            <span className="text-[9.5px] font-black uppercase text-emerald-800 block">Cash Prizes</span>
+                            <span className="text-sm font-black text-emerald-950 tabular-nums">
                               ₹{stats.cashTotalAmount.toLocaleString('en-IN')}
                             </span>
                           </div>
@@ -3953,11 +3953,11 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                             ) : (
                               <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
                                 {cashCollectedEntries.map((c) => (
-                                  <div key={c.id} className="flex items-center justify-between text-xs bg-amber-50/70 px-2.5 py-1.5 rounded-lg border border-amber-100">
+                                  <div key={c.id} className="flex items-center justify-between text-xs bg-emerald-50/70 px-2.5 py-1.5 rounded-lg border border-emerald-100">
                                     <span className="font-bold text-slate-800 truncate pr-2">
                                       {c.prizeNo} · {c.prizeItem}
                                     </span>
-                                    <span className="font-black text-amber-900 tabular-nums shrink-0">
+                                    <span className="font-black text-emerald-900 tabular-nums shrink-0">
                                       ₹{c.amount.toLocaleString('en-IN')}
                                     </span>
                                   </div>
@@ -3994,11 +3994,11 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                                 {trustPrizes.map((p) => {
                                   const amt = Number(prizeTracking[p.prize_no]?.amount) || 0;
                                   return (
-                                    <div key={p.prize_no} className="flex items-center justify-between text-xs bg-emerald-50/60 px-2.5 py-1.5 rounded-lg border border-emerald-100">
+                                    <div key={p.prize_no} className="flex items-center justify-between text-xs bg-orange-50/60 px-2.5 py-1.5 rounded-lg border border-orange-100">
                                       <span className="font-bold text-slate-800 truncate pr-2">
                                         {p.prize_no} · {p.prize_item}
                                       </span>
-                                      <span className="font-black text-rose-700 tabular-nums shrink-0">
+                                      <span className="font-black text-orange-700 tabular-nums shrink-0">
                                         ₹{amt.toLocaleString('en-IN')}
                                       </span>
                                     </div>
