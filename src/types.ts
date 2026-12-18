@@ -88,6 +88,7 @@ export const APP_HIDEABLE_PAGES = [
   { id: 'secretary-handover', label: 'Treasury Handover', shortLabel: 'Treasury' },
   { id: 'prize-collection', label: 'Prize Collection', shortLabel: 'Prizes' },
   { id: 'prize-settings', label: 'Prize Settings', shortLabel: 'Prize Set.' },
+  { id: 'winner-list', label: 'Winner List', shortLabel: 'Winners' },
   { id: 'income-expense', label: 'Income & Expense', shortLabel: 'Inc & Exp' },
   { id: 'checklist', label: 'Checklist', shortLabel: 'Checklist' },
 ] as const;

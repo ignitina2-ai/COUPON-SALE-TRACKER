@@ -14,6 +14,7 @@ import CreditManagement from './components/CreditManagement';
 import SponsorsList from './components/SponsorsList';
 import PrizeCollection from './components/PrizeCollection';
 import PrizeCollectionSettings from './components/PrizeCollectionSettings';
+import WinnerList from './components/WinnerList';
 import IncomeExpenseManagement from './components/IncomeExpenseManagement';
 import TreasuryHandoverManagement from './components/TreasuryHandoverManagement';
 import ChecklistManagement from './components/ChecklistManagement';
@@ -2372,6 +2373,14 @@ export default function App() {
         );
       case 'prize-collection':
         return <PrizeCollection setActiveTab={setActiveTab} />;
+      case 'winner-list':
+        return (
+          <WinnerList
+            transactions={appData.transactions}
+            permissions={effectivePermissions}
+            userEmail={user?.email || undefined}
+          />
+        );
       case 'prize-settings':
         return <PrizeCollectionSettings setActiveTab={setActiveTab} />;
       case 'sponsors':

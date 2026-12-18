@@ -142,6 +142,7 @@
       "type": "object",
       "properties": {
         "tracking": { "type": "object", "description": "Map of prize numbers to status, contact, and trust/cash amount" },
+        "winners": { "type": "object", "description": "Map of prize numbers to winning coupon numbers and update metadata" },
         "receivedAmounts": { "type": "array", "description": "Cash donations received for prizes" },
         "tickerSpeed": { "type": "number", "description": "Live category ticker scroll duration in seconds" },
         "lastSheetSyncTime": { "type": "string", "description": "Latest Google Sheet sync display timestamp" },

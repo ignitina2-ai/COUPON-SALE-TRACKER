@@ -18,6 +18,7 @@ import {
   PanelLeftOpen,
   Plus,
   Printer,
+  Trophy,
   X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -120,6 +121,13 @@ const Sidebar: React.FC<SidebarProps> = ({
           id: 'prize-settings',
           label: 'Prize Settings',
           icon: SlidersHorizontal,
+          group: 'management' as const,
+          dotColor: 'bg-amber-400',
+        },
+        {
+          id: 'winner-list',
+          label: 'Winner List',
+          icon: Trophy,
           group: 'management' as const,
           dotColor: 'bg-amber-400',
         },

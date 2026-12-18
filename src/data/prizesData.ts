@@ -24,6 +24,14 @@ export interface ReceivedAmountEntry {
   date?: string;
 }
 
+export interface PrizeWinnerEntry {
+  couponNumber: string;
+  updatedAt?: string;
+  updatedBy?: string;
+}
+
+export type PrizeWinnerMap = Record<string, PrizeWinnerEntry>;
+
 export const INITIAL_PRIZES_DATA: PrizeItem[] = [
   {"prize_no": "1st Prize", "prize_item": "SCOOTER (HONDA ACTIVA)", "display_sponsor": "പരേതനായ കമ്പട്ടിക്കൽ വിൻസെന്റിന്റെയും ജനോവ വിൻസെന്റിന്റെയും സ്മരണയ്ക്കായി മക്കളും ചെറുമക്കളും", "origin_sponsor": "പരേതനായ കമ്പട്ടിക്കൽ വിൻസെന്റിന്റെ ജനോവ വിൻസെന്റിന്റെയും സ്മരണയ്ക്കായി മക്കളും ചെറുമക്കളും"},
   {"prize_no": "2nd Prize", "prize_item": "1 TON SPLIT A/C", "display_sponsor": "VASFA SEA FOODS, ശക്തികുളങ്ങര", "origin_sponsor": "VASFA SEA FOODS, ശക്തികുളങ്ങര"},
