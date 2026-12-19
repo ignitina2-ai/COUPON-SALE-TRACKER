@@ -23,6 +23,7 @@ import { auth } from '@/lib/firebase';
 import {
   clearDirtyWinnerEntry,
   findCouponBuyerMatch,
+  isWinnerListAdmin,
   readLocalWinnersMap,
   saveSinglePrizeWinnerToFirestore,
   setDirtyWinnerEntry,
@@ -81,8 +82,14 @@ const WinnerList: React.FC<WinnerListProps> = ({
   const pendingEditsRef = useRef<Record<string, { prizeNo: string; couponNumber: string }>>({});
   const debounceTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 
-  const canModify = permissions?.canEdit !== false || permissions?.canAdd !== false;
+  const effectiveEmail = (auth.currentUser?.email || userEmail || '').toLowerCase().trim();
+  const canModify = isWinnerListAdmin(effectiveEmail);
   const canShare = permissions?.canShareReport !== false;
+
+  const canModifyRef = useRef(canModify);
+  useEffect(() => {
+    canModifyRef.current = canModify;
+  }, [canModify]);
 
   useEffect(() => {
     const handleResize = () => setIsMobileScreen(window.innerWidth < 768);
@@ -103,6 +110,9 @@ const WinnerList: React.FC<WinnerListProps> = ({
   }, []);
 
   const persistWinnerCoupon = async (prizeNo: string, rawValue: string, showSavedBadge = true) => {
+    if (!canModifyRef.current || !isWinnerListAdmin(auth.currentUser?.email || userEmail)) {
+      return;
+    }
     const trimmed = rawValue.trim();
     const existing = (winnersRef.current[prizeNo]?.couponNumber || '').trim();
     if (trimmed === existing && !pendingEditsRef.current[prizeNo]) {
@@ -110,7 +120,7 @@ const WinnerList: React.FC<WinnerListProps> = ({
     }
 
     const updatedAt = new Date().toISOString();
-    const email = userEmail || auth.currentUser?.email || 'admin@stcasimir.com';
+    const email = auth.currentUser?.email || userEmail || '';
     const nextEntry = {
       couponNumber: trimmed,
       updatedAt,
@@ -130,14 +140,18 @@ const WinnerList: React.FC<WinnerListProps> = ({
     setSavingPrizeNo(prizeNo);
     try {
       const res = await saveSinglePrizeWinnerToFirestore(prizeNo, trimmed, email);
-      if (res.success && !res.pending) {
-        clearDirtyWinnerEntry(prizeNo, trimmed);
-      }
-      if (showSavedBadge) {
-        setSavedPrizeNo(prizeNo);
-        setTimeout(() => {
-          setSavedPrizeNo((prev) => (prev === prizeNo ? null : prev));
-        }, 1600);
+      if (res.success) {
+        if (!res.pending) {
+          clearDirtyWinnerEntry(prizeNo, trimmed);
+        }
+        if (showSavedBadge) {
+          setSavedPrizeNo(prizeNo);
+          setTimeout(() => {
+            setSavedPrizeNo((prev) => (prev === prizeNo ? null : prev));
+          }, 1600);
+        }
+      } else {
+        setStatusMessage({ type: 'error', text: res.error || 'Only ignitina2@gmail.com can modify Winner List.' });
       }
     } catch {
       setStatusMessage({ type: 'error', text: 'Saved locally. Cloud sync will retry automatically.' });
@@ -806,8 +820,19 @@ const WinnerList: React.FC<WinnerListProps> = ({
                     </div>
                   </div>
 
-                  <div className="p-3 sm:p-3.5 space-y-2 sm:space-y-3 flex-1 flex flex-col justify-between">
-                    <div>
+                  <div className="relative overflow-hidden p-3 sm:p-3.5 space-y-2 sm:space-y-3 flex-1 flex flex-col justify-between">
+                    {hasWinner && (
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none select-none absolute inset-0 flex items-center justify-center overflow-hidden z-0"
+                      >
+                        <span className="-rotate-[18deg] text-3xl sm:text-4xl font-black uppercase tracking-[0.2em] text-emerald-600/[0.12] border-2 border-emerald-600/[0.12] px-3 py-0.5 rounded-lg whitespace-nowrap">
+                          WINNER
+                        </span>
+                      </div>
+                    )}
+
+                    <div className="relative z-10">
                       <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
                         Sponsor Name
                       </span>
@@ -816,7 +841,7 @@ const WinnerList: React.FC<WinnerListProps> = ({
                       </p>
                     </div>
 
-                    <div className="pt-2 sm:pt-2.5 border-t border-slate-100 space-y-1 sm:space-y-1.5">
+                    <div className="relative z-10 pt-2 sm:pt-2.5 border-t border-slate-100 space-y-1 sm:space-y-1.5">
                       <div className="flex items-center justify-between gap-2">
                         <label
                           htmlFor={`winner-input-${p.prize_no}`}

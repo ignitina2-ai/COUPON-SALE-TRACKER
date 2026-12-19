@@ -72,9 +72,16 @@ service cloud.firestore {
       allow read, write: if canUseApp();
     }
 
+    // Winner List (Viewable by allowed users; Add/Edit/Delete strictly restricted to ignitina2@gmail.com)
+    match /prizeCollection/winners {
+      allow read: if canUseApp();
+      allow write: if isSuperAdmin() && request.auth.token.email_verified == true;
+    }
+
     // Prize Collection (Tracking & Received Amounts - shared trust registry)
     match /prizeCollection/{docId} {
-      allow read, write: if canUseApp();
+      allow read: if canUseApp();
+      allow write: if canUseApp() && docId != 'winners';
     }
 
     // Push Subscriptions (Registered Web Push devices for closed-app notifications)

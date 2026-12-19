@@ -6,8 +6,13 @@ import { parseNumberSpecs } from './duplicateCheck';
 import { calculateCouponRangeFromBookString } from './utils';
 
 export const FIRESTORE_WINNERS_DOC = 'winners';
+export const WINNER_LIST_ADMIN_EMAIL = 'ignitina2@gmail.com';
 export const LOCAL_STORAGE_WINNERS_KEY = 'stCasimirLuckyDraw2026_winners';
 export const LOCAL_STORAGE_DIRTY_WINNERS_KEY = 'stCasimirLuckyDraw2026_dirtyWinners';
+
+export function isWinnerListAdmin(email?: string | null): boolean {
+  return (email || '').trim().toLowerCase() === WINNER_LIST_ADMIN_EMAIL;
+}
 
 function stripUndefined<T>(value: T): T {
   if (Array.isArray(value)) {
@@ -95,8 +100,11 @@ export async function saveSinglePrizeWinnerToFirestore(
     if (!auth.currentUser) {
       return { success: false, error: 'Google sign-in required for Firebase Cloud sync.' };
     }
+    if (!isWinnerListAdmin(auth.currentUser.email)) {
+      return { success: false, error: `Only ${WINNER_LIST_ADMIN_EMAIL} can modify the Winner List.` };
+    }
     const docRef = doc(db, 'prizeCollection', FIRESTORE_WINNERS_DOC);
-    const email = userEmail || auth.currentUser?.email || 'admin@stcasimir.com';
+    const email = auth.currentUser.email || userEmail || WINNER_LIST_ADMIN_EMAIL;
     let writeError: any = null;
     let acked = false;
 
