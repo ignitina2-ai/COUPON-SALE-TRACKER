@@ -105,6 +105,7 @@ export default function App() {
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
   const [showNotificationPrompt, setShowNotificationPrompt] = useState(false);
   const [dashboardResetKey, setDashboardResetKey] = useState(0);
+  const [showExitHint, setShowExitHint] = useState(false);
 
   const handleGoHomeOverview = () => {
     setActiveTab(homePageId);
@@ -254,6 +255,7 @@ export default function App() {
     if (effectiveHiddenPages.includes(activeTab)) {
       const firstVisible = APP_HIDEABLE_PAGES.find((p) => p.id !== 'add-sale' && !effectiveHiddenPages.includes(p.id));
       if (firstVisible && firstVisible.id !== activeTab) {
+        replaceNextHistoryRef.current = true;
         setActiveTab(firstVisible.id);
       }
     }
@@ -309,6 +311,205 @@ export default function App() {
 
   const [showSplash, setShowSplash] = useState(true);
   const { resolvedLogo } = useActiveResponsiveLogo(appData);
+
+  // Mobile / WebView / Browser Back Button history management
+  const isAppReady = Boolean(user && !loading && !showSplash);
+  const isAppReadyRef = React.useRef(isAppReady);
+  const activeTabRef = React.useRef(activeTab);
+  const isSidebarOpenRef = React.useRef(isSidebarOpen);
+  const editingTransactionRef = React.useRef(editingTransaction);
+  const homePageIdRef = React.useRef(homePageId);
+  const isPrimaryAdminRef = React.useRef(isPrimaryAdmin);
+  const effectiveHiddenPagesRef = React.useRef(effectiveHiddenPages);
+
+  const historyInitializedRef = React.useRef(false);
+  const lastHistoryTabRef = React.useRef('');
+  const prevSidebarOpenRef = React.useRef(false);
+  const sidebarHistoryPushedRef = React.useRef(false);
+  const ignoreNextPopStateRef = React.useRef(false);
+  const replaceNextHistoryRef = React.useRef(false);
+  const allowExitRef = React.useRef(false);
+  const lastBackPressRef = React.useRef(0);
+  const exitHintTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => { isAppReadyRef.current = isAppReady; }, [isAppReady]);
+  useEffect(() => { activeTabRef.current = activeTab; }, [activeTab]);
+  useEffect(() => { isSidebarOpenRef.current = isSidebarOpen; }, [isSidebarOpen]);
+  useEffect(() => { editingTransactionRef.current = editingTransaction; }, [editingTransaction]);
+  useEffect(() => { homePageIdRef.current = homePageId; }, [homePageId]);
+  useEffect(() => { isPrimaryAdminRef.current = isPrimaryAdmin; }, [isPrimaryAdmin]);
+  useEffect(() => { effectiveHiddenPagesRef.current = effectiveHiddenPages; }, [effectiveHiddenPages]);
+
+  const triggerExitHint = () => {
+    lastBackPressRef.current = Date.now();
+    setShowExitHint(true);
+    if (exitHintTimerRef.current) {
+      clearTimeout(exitHintTimerRef.current);
+    }
+    exitHintTimerRef.current = setTimeout(() => {
+      setShowExitHint(false);
+      lastBackPressRef.current = 0;
+    }, 2200);
+  };
+
+  const clearExitHint = () => {
+    lastBackPressRef.current = 0;
+    setShowExitHint(false);
+    if (exitHintTimerRef.current) {
+      clearTimeout(exitHintTimerRef.current);
+      exitHintTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (exitHintTimerRef.current) {
+        clearTimeout(exitHintTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Initialize base exit guard + root history entry once app is ready; sync tab & mobile sidebar changes
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    if (!isAppReady) {
+      historyInitializedRef.current = false;
+      sidebarHistoryPushedRef.current = false;
+      prevSidebarOpenRef.current = false;
+      lastHistoryTabRef.current = '';
+      clearExitHint();
+      return;
+    }
+
+    if (!historyInitializedRef.current) {
+      historyInitializedRef.current = true;
+      lastHistoryTabRef.current = activeTab;
+      prevSidebarOpenRef.current = isSidebarOpen;
+      allowExitRef.current = false;
+      window.history.replaceState({ appNav: true, guard: 'exit', tab: activeTab }, '');
+      window.history.pushState({ appNav: true, root: true, tab: activeTab }, '');
+      return;
+    }
+
+    const tabChanged = activeTab !== lastHistoryTabRef.current;
+    const sidebarOpened = isSidebarOpen && !prevSidebarOpenRef.current;
+    const sidebarClosed = !isSidebarOpen && prevSidebarOpenRef.current;
+    const isMobile = window.innerWidth < 768;
+
+    prevSidebarOpenRef.current = isSidebarOpen;
+
+    if (tabChanged) {
+      clearExitHint();
+      if (replaceNextHistoryRef.current) {
+        replaceNextHistoryRef.current = false;
+        sidebarHistoryPushedRef.current = false;
+        window.history.replaceState({ appNav: true, tab: activeTab }, '');
+      } else if (sidebarHistoryPushedRef.current) {
+        // Replace the mobile sidebar history entry cleanly with the chosen page
+        sidebarHistoryPushedRef.current = false;
+        window.history.replaceState({ appNav: true, tab: activeTab }, '');
+      } else {
+        window.history.pushState({ appNav: true, tab: activeTab }, '');
+      }
+      lastHistoryTabRef.current = activeTab;
+      return;
+    }
+
+    if (sidebarOpened && isMobile && !sidebarHistoryPushedRef.current) {
+      sidebarHistoryPushedRef.current = true;
+      window.history.pushState({ appNav: true, sidebar: true, tab: activeTab }, '');
+    } else if (sidebarClosed && sidebarHistoryPushedRef.current) {
+      sidebarHistoryPushedRef.current = false;
+      ignoreNextPopStateRef.current = true;
+      window.history.back();
+    }
+  }, [isAppReady, activeTab, isSidebarOpen]);
+
+  // Intercept mobile hardware / gesture back button (popstate)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const handlePopState = (event: PopStateEvent) => {
+      if (ignoreNextPopStateRef.current) {
+        ignoreNextPopStateRef.current = false;
+        return;
+      }
+      if (allowExitRef.current || !isAppReadyRef.current) {
+        return;
+      }
+
+      const state = event.state as { appNav?: boolean; guard?: string; root?: boolean; sidebar?: boolean; tab?: string } | null;
+      const currentTab = activeTabRef.current;
+      const homeTab = homePageIdRef.current;
+
+      // 1. Close mobile sidebar drawer first without closing app or leaving the current page
+      if (sidebarHistoryPushedRef.current || isSidebarOpenRef.current) {
+        sidebarHistoryPushedRef.current = false;
+        prevSidebarOpenRef.current = false;
+        setIsSidebarOpen(false);
+        if (state?.guard === 'exit') {
+          window.history.pushState({ appNav: true, root: true, tab: currentTab }, '');
+        }
+        return;
+      }
+
+      // 2. If user reached the exit guard boundary (root of app)
+      if (!state?.appNav || state.guard === 'exit') {
+        if (editingTransactionRef.current) {
+          setEditingTransaction(null);
+          window.history.pushState({ appNav: true, root: true, tab: currentTab }, '');
+          return;
+        }
+
+        if (currentTab !== homeTab) {
+          clearExitHint();
+          lastHistoryTabRef.current = homeTab;
+          window.history.pushState({ appNav: true, root: true, tab: homeTab }, '');
+          setActiveTab(homeTab);
+          window.scrollTo({ top: 0, behavior: 'auto' });
+          return;
+        }
+
+        // Double back press within 2.2s exits cleanly; single press stays open with a hint
+        if (Date.now() - lastBackPressRef.current < 2200) {
+          allowExitRef.current = true;
+          clearExitHint();
+          window.history.back();
+        } else {
+          window.history.pushState({ appNav: true, root: true, tab: homeTab }, '');
+          triggerExitHint();
+        }
+        return;
+      }
+
+      // 3. Normal in-app back navigation between visited tabs
+      clearExitHint();
+      if (editingTransactionRef.current) {
+        setEditingTransaction(null);
+      }
+
+      if (typeof state.tab === 'string') {
+        let targetTab = state.tab;
+        if (
+          !isPrimaryAdminRef.current &&
+          (targetTab === 'settings' || effectiveHiddenPagesRef.current.includes(targetTab))
+        ) {
+          targetTab = homeTab;
+        }
+        if (targetTab !== currentTab) {
+          lastHistoryTabRef.current = targetTab;
+          setActiveTab(targetTab);
+          window.scrollTo({ top: 0, behavior: 'auto' });
+        }
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+    };
+  }, []);
 
   const notificationsEnabledRef = React.useRef(appData.notificationsEnabled);
   useEffect(() => {
@@ -2882,6 +3083,17 @@ export default function App() {
           >
             <X size={14} />
           </button>
+        </div>
+      )}
+
+      {/* Double-Back-to-Exit Hint (Mobile) */}
+      {showExitHint && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[120] pointer-events-none px-4 py-2.5 rounded-full bg-slate-900/95 text-white text-xs font-bold shadow-2xl border border-white/15 whitespace-nowrap backdrop-blur-md animate-in fade-in slide-in-from-bottom-2 duration-200"
+        >
+          പുറത്തുകടക്കാൻ വീണ്ടും Back അമർത്തുക
         </div>
       )}
     </div>
