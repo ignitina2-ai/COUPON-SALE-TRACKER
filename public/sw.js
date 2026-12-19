@@ -1,4 +1,4 @@
-const CACHE_NAME = 'coupon-sale-assets-v8';
+const CACHE_NAME = 'coupon-sale-assets-v9';
 const PRECACHE_ASSETS = [
   '/icon-192.png',
   '/notification-badge-72.png',
@@ -43,33 +43,67 @@ self.addEventListener('fetch', (event) => {
     requestUrl.origin !== self.location.origin ||
     requestUrl.pathname.startsWith('/api/') ||
     requestUrl.pathname === '/sw.js' ||
+    requestUrl.pathname.startsWith('/@vite') ||
+    requestUrl.pathname.startsWith('/src/') ||
     event.request.url.includes('firestore.googleapis.com') ||
     event.request.url.includes('googleapis.com')
   ) {
     return;
   }
 
-  // Network-First with cache fallback for offline resilience
+  const isNavigate = event.request.mode === 'navigate' || requestUrl.pathname === '/' || requestUrl.pathname === '/index.html';
+  const isCodeAsset = /\.(js|mjs|css)$/i.test(requestUrl.pathname);
+
+  // Never serve stale HTML for navigation requests — always try fresh network first
+  if (isNavigate) {
+    event.respondWith(
+      fetch(requestUrl.href, { cache: 'no-store' })
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.ok) {
+            const contentType = (networkResponse.headers.get('content-type') || '').toLowerCase();
+            if (contentType.includes('text/html')) {
+              const responseToCache = networkResponse.clone();
+              caches.open(CACHE_NAME).then((cache) => {
+                cache.put('/index.html', responseToCache).catch(() => {});
+              });
+            }
+          }
+          return networkResponse;
+        })
+        .catch(async () => {
+          const cached = (await caches.match('/index.html')) || (await caches.match(event.request));
+          if (cached) return cached;
+          return new Response(
+            '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SCC Trust</title></head><body style="margin:0;background:#0A3C6E;color:#fff;font-family:sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;text-align:center;padding:24px;"><div><h2 style="margin:0 0 8px">No Internet Connection</h2><p style="opacity:.85;font-size:14px">Please check your connection and tap Reload.</p><button onclick="location.reload()" style="margin-top:16px;padding:10px 22px;border:0;border-radius:10px;background:#1783C1;color:#fff;font-weight:700;font-size:14px;">Reload</button></div></body></html>',
+            { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
+          );
+        })
+    );
+    return;
+  }
+
+  // Network-First for assets, strictly blocking HTML fallback responses from poisoning JS/CSS cache
   event.respondWith(
     fetch(event.request)
       .then((networkResponse) => {
         if (networkResponse && networkResponse.status === 200) {
-          const responseToCache = networkResponse.clone();
-          caches.open(CACHE_NAME).then((cache) => {
-            cache.put(event.request, responseToCache);
-          });
+          const contentType = (networkResponse.headers.get('content-type') || '').toLowerCase();
+          const isPoisonedHtml = isCodeAsset && contentType.includes('text/html');
+          if (!isPoisonedHtml) {
+            const responseToCache = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => {
+              cache.put(event.request, responseToCache).catch(() => {});
+            });
+          }
         }
         return networkResponse;
       })
-      .catch(() => {
-        return caches.match(event.request).then((cachedResponse) => {
-          if (cachedResponse) {
-            return cachedResponse;
-          }
-          if (event.request.mode === 'navigate') {
-            return caches.match('/');
-          }
-        });
+      .catch(async () => {
+        const cachedResponse = await caches.match(event.request);
+        if (cachedResponse) {
+          return cachedResponse;
+        }
+        return Response.error();
       })
   );
 });

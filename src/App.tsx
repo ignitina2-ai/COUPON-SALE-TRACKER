@@ -369,6 +369,30 @@ export default function App() {
     };
   }, []);
 
+  const safeReplaceState = (state: Record<string, unknown>) => {
+    try {
+      window.history.replaceState(state, '');
+    } catch {
+      // Ignore SecurityError in restricted WebViews / iframes
+    }
+  };
+
+  const safePushState = (state: Record<string, unknown>) => {
+    try {
+      window.history.pushState(state, '');
+    } catch {
+      // Ignore SecurityError in restricted WebViews / iframes
+    }
+  };
+
+  const safeHistoryBack = () => {
+    try {
+      window.history.back();
+    } catch {
+      // Ignore SecurityError in restricted WebViews / iframes
+    }
+  };
+
   // Initialize base exit guard + root history entry once app is ready; sync tab & mobile sidebar changes
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -387,8 +411,8 @@ export default function App() {
       lastHistoryTabRef.current = activeTab;
       prevSidebarOpenRef.current = isSidebarOpen;
       allowExitRef.current = false;
-      window.history.replaceState({ appNav: true, guard: 'exit', tab: activeTab }, '');
-      window.history.pushState({ appNav: true, root: true, tab: activeTab }, '');
+      safeReplaceState({ appNav: true, guard: 'exit', tab: activeTab });
+      safePushState({ appNav: true, root: true, tab: activeTab });
       return;
     }
 
@@ -404,13 +428,13 @@ export default function App() {
       if (replaceNextHistoryRef.current) {
         replaceNextHistoryRef.current = false;
         sidebarHistoryPushedRef.current = false;
-        window.history.replaceState({ appNav: true, tab: activeTab }, '');
+        safeReplaceState({ appNav: true, tab: activeTab });
       } else if (sidebarHistoryPushedRef.current) {
         // Replace the mobile sidebar history entry cleanly with the chosen page
         sidebarHistoryPushedRef.current = false;
-        window.history.replaceState({ appNav: true, tab: activeTab }, '');
+        safeReplaceState({ appNav: true, tab: activeTab });
       } else {
-        window.history.pushState({ appNav: true, tab: activeTab }, '');
+        safePushState({ appNav: true, tab: activeTab });
       }
       lastHistoryTabRef.current = activeTab;
       return;
@@ -418,11 +442,11 @@ export default function App() {
 
     if (sidebarOpened && isMobile && !sidebarHistoryPushedRef.current) {
       sidebarHistoryPushedRef.current = true;
-      window.history.pushState({ appNav: true, sidebar: true, tab: activeTab }, '');
+      safePushState({ appNav: true, sidebar: true, tab: activeTab });
     } else if (sidebarClosed && sidebarHistoryPushedRef.current) {
       sidebarHistoryPushedRef.current = false;
       ignoreNextPopStateRef.current = true;
-      window.history.back();
+      safeHistoryBack();
     }
   }, [isAppReady, activeTab, isSidebarOpen]);
 
@@ -449,7 +473,7 @@ export default function App() {
         prevSidebarOpenRef.current = false;
         setIsSidebarOpen(false);
         if (state?.guard === 'exit') {
-          window.history.pushState({ appNav: true, root: true, tab: currentTab }, '');
+          safePushState({ appNav: true, root: true, tab: currentTab });
         }
         return;
       }
@@ -458,14 +482,14 @@ export default function App() {
       if (!state?.appNav || state.guard === 'exit') {
         if (editingTransactionRef.current) {
           setEditingTransaction(null);
-          window.history.pushState({ appNav: true, root: true, tab: currentTab }, '');
+          safePushState({ appNav: true, root: true, tab: currentTab });
           return;
         }
 
         if (currentTab !== homeTab) {
           clearExitHint();
           lastHistoryTabRef.current = homeTab;
-          window.history.pushState({ appNav: true, root: true, tab: homeTab }, '');
+          safePushState({ appNav: true, root: true, tab: homeTab });
           setActiveTab(homeTab);
           window.scrollTo({ top: 0, behavior: 'auto' });
           return;
@@ -475,9 +499,9 @@ export default function App() {
         if (Date.now() - lastBackPressRef.current < 2200) {
           allowExitRef.current = true;
           clearExitHint();
-          window.history.back();
+          safeHistoryBack();
         } else {
-          window.history.pushState({ appNav: true, root: true, tab: homeTab }, '');
+          safePushState({ appNav: true, root: true, tab: homeTab });
           triggerExitHint();
         }
         return;

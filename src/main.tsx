@@ -1,7 +1,51 @@
 import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
+import ErrorBoundary from './components/ErrorBoundary.tsx';
 import './index.css';
+
+// Recover once automatically if a stale cached HTML references an old/missing JS or CSS chunk
+const STALE_RECOVERY_KEY = 'scc_stale_chunk_reload_ts';
+const recoverFromStaleBundle = async () => {
+  try {
+    const last = Number(sessionStorage.getItem(STALE_RECOVERY_KEY) || '0');
+    if (Date.now() - last < 15000) return;
+    sessionStorage.setItem(STALE_RECOVERY_KEY, String(Date.now()));
+    if ('caches' in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map((k) => caches.delete(k)));
+    }
+    if ('serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map((r) => r.unregister()));
+    }
+  } catch {
+    // Ignore cleanup errors
+  }
+  window.location.reload();
+};
+
+window.addEventListener('vite:preloadError', (event) => {
+  event.preventDefault();
+  void recoverFromStaleBundle();
+});
+
+window.addEventListener(
+  'error',
+  (event) => {
+    const target = event.target as HTMLElement | null;
+    if (
+      target &&
+      (target.tagName === 'SCRIPT' || target.tagName === 'LINK') &&
+      /(assets\/index-|\/src\/main\.tsx)/i.test(
+        (target as HTMLScriptElement).src || (target as HTMLLinkElement).href || ''
+      )
+    ) {
+      void recoverFromStaleBundle();
+    }
+  },
+  true
+);
 
 // Register Service Worker for PWA and Push Notifications
 if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
@@ -21,7 +65,9 @@ if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
             });
           }
         });
-        return registration.update();
+        setTimeout(() => {
+          registration.update().catch(() => {});
+        }, 3000);
       })
       .catch(registrationError => {
         console.log('SW registration failed: ', registrationError);
@@ -59,6 +105,7 @@ if (typeof window !== 'undefined') {
       if (referenceNode.parentNode) {
         return referenceNode.parentNode.insertBefore(newNode, referenceNode);
       }
+      return this.appendChild(newNode) as T;
     }
     return originalInsertBefore.call(this, newNode, referenceNode);
   };
@@ -66,6 +113,8 @@ if (typeof window !== 'undefined') {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
   </StrictMode>,
 );
