@@ -10,7 +10,7 @@ import {
   Smartphone,
   QrCode,
   PlusCircle,
-  History,
+  Trophy,
   Users,
   Share2,
   Ticket,
@@ -570,13 +570,13 @@ const Dashboard: React.FC<DashboardProps> = ({
             <span className="text-[10px] md:text-xs font-bold uppercase tracking-wider">Add Sale</span>
           </button>
         )}
-        {!permissions?.hiddenPages?.includes('transactions') && (
+        {!permissions?.hiddenPages?.includes('winner-list') && (
           <button 
-            onClick={() => (window as any).setActiveTab?.('transactions')}
-            className="flex flex-col items-center justify-center p-3 md:p-4 bg-[#333333] text-white rounded-xl md:rounded-2xl shadow-md hover:bg-[#222222] transition-all active:scale-95 cursor-pointer text-center"
+            onClick={() => (window as any).setActiveTab?.('winner-list')}
+            className="flex flex-col items-center justify-center p-3 md:p-4 bg-amber-600 text-white rounded-xl md:rounded-2xl shadow-md hover:bg-amber-700 transition-all active:scale-95 cursor-pointer text-center"
           >
-            <History className="mb-1.5 w-5 h-5" />
-            <span className="text-[10px] md:text-xs font-bold uppercase tracking-wider">Sales History</span>
+            <Trophy className="mb-1.5 w-5 h-5" />
+            <span className="text-[10px] md:text-xs font-bold uppercase tracking-wider">Winner List</span>
           </button>
         )}
         {!permissions?.hiddenPages?.includes('credit') && (
