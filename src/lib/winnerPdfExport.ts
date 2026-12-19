@@ -8,38 +8,41 @@ const FONT_STACK =
 const WINNER_CLAIM_NOTICE =
   'വിജയികൾ കൂപ്പൺ സഹിതം ഈ നമ്പറീൽ കോണ്ടാക്ട് ചെയ്യുക 9497351377';
 
-// Logical A4 portrait geometry scaled 3x (~312 DPI) for crisp, print-grade PDF clarity
+// Logical A4 portrait geometry scaled 2x (~208 DPI) for sharp text and fast PDF generation
 const PAGE_W = 860;
 const PAGE_H = 1216;
-const PDF_DPR = 3;
+const PDF_DPR = 2;
 const MARGIN_X = 36;
 const MARGIN_TOP = 36;
 const MARGIN_BOTTOM = 64;
 const CONTENT_W = PAGE_W - MARGIN_X * 2;
 
-async function ensureFontsLoaded(): Promise<void> {
-  if (typeof document === 'undefined' || !('fonts' in document)) return;
-  try {
-    await Promise.allSettled([
-      document.fonts.load('400 12px "Inter"'),
-      document.fonts.load('500 12px "Inter"'),
-      document.fonts.load('600 14px "Inter"'),
-      document.fonts.load('700 16px "Inter"'),
-      document.fonts.load('800 22px "Inter"'),
-      document.fonts.load('900 28px "Inter"'),
-      document.fonts.load('500 12px "Anek Malayalam Only"'),
-      document.fonts.load('600 14px "Anek Malayalam Only"'),
-      document.fonts.load('700 22px "Anek Malayalam Only"'),
-      document.fonts.load('800 26px "Anek Malayalam Only"'),
-      document.fonts.load('500 12px "Anek Malayalam"'),
-      document.fonts.load('600 14px "Anek Malayalam"'),
-      document.fonts.load('700 22px "Anek Malayalam"'),
-      document.fonts.load('800 26px "Anek Malayalam"'),
-    ]);
-    await document.fonts.ready;
-  } catch {
-    // Fallback cleanly
+let fontsLoadedPromise: Promise<void> | null = null;
+const logoImageCache = new Map<string, HTMLImageElement | null>();
+
+function ensureFontsLoaded(): Promise<void> {
+  if (typeof document === 'undefined' || !('fonts' in document)) {
+    return Promise.resolve();
   }
+  if (!fontsLoadedPromise) {
+    fontsLoadedPromise = (async () => {
+      try {
+        await Promise.allSettled([
+          document.fonts.load('500 12px "Inter"'),
+          document.fonts.load('700 12px "Inter"'),
+          document.fonts.load('800 20px "Inter"'),
+          document.fonts.load('600 12px "Anek Malayalam Only"'),
+          document.fonts.load('700 22px "Anek Malayalam Only"'),
+          document.fonts.load('600 12px "Anek Malayalam"'),
+          document.fonts.load('700 22px "Anek Malayalam"'),
+        ]);
+        await document.fonts.ready;
+      } catch {
+        // Fallback cleanly
+      }
+    })();
+  }
+  return fontsLoadedPromise;
 }
 
 function createA4Canvas(): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } {
@@ -86,8 +89,14 @@ function loadImageElement(src: string, useCors = false): Promise<HTMLImageElemen
 }
 
 async function fetchUrlAsDataUrl(url: string): Promise<string | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 3500);
   try {
-    const response = await fetch(url, { mode: 'cors', credentials: 'omit' });
+    const response = await fetch(url, {
+      mode: 'cors',
+      credentials: 'omit',
+      signal: controller.signal,
+    });
     if (!response.ok) return null;
     const blob = await response.blob();
     return await new Promise<string | null>((resolve) => {
@@ -98,26 +107,41 @@ async function fetchUrlAsDataUrl(url: string): Promise<string | null> {
     });
   } catch {
     return null;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
 async function loadLogoImageForCanvas(logoUrl?: string): Promise<HTMLImageElement | null> {
   const cleanUrl = (logoUrl || '').trim();
+  const cacheKey = cleanUrl || '__DEFAULT__';
+  if (logoImageCache.has(cacheKey)) {
+    return logoImageCache.get(cacheKey) || null;
+  }
+
+  let resolved: HTMLImageElement | null = null;
   if (cleanUrl) {
     if (cleanUrl.startsWith('data:') || cleanUrl.startsWith('/')) {
-      const direct = await loadImageElement(cleanUrl, false);
-      if (direct) return direct;
+      resolved = await loadImageElement(cleanUrl, false);
     } else if (cleanUrl.startsWith('http://') || cleanUrl.startsWith('https://')) {
       const dataUrl = await fetchUrlAsDataUrl(cleanUrl);
       if (dataUrl) {
-        const fromBlob = await loadImageElement(dataUrl, false);
-        if (fromBlob) return fromBlob;
+        resolved = await loadImageElement(dataUrl, false);
       }
-      const corsImg = await loadImageElement(cleanUrl, true);
-      if (corsImg) return corsImg;
+      if (!resolved) {
+        resolved = await loadImageElement(cleanUrl, true);
+      }
     }
   }
-  return await loadImageElement(DEFAULT_TRUST_LOGO_SVG, false);
+  if (!resolved) {
+    resolved = await loadImageElement(DEFAULT_TRUST_LOGO_SVG, false);
+  }
+
+  if (logoImageCache.size > 8) {
+    logoImageCache.clear();
+  }
+  logoImageCache.set(cacheKey, resolved);
+  return resolved;
 }
 
 function drawContainImage(
@@ -357,6 +381,9 @@ export async function exportWinnerListPDF(options: ExportWinnerListPdfOptions): 
     loadLogoImageForCanvas(logoUrl),
   ]);
 
+  // Allow loading spinner to paint before synchronous canvas rendering
+  await new Promise<void>((resolve) => setTimeout(resolve, 0));
+
   const declaredCount = prizes.filter((p) => (winners[p.prize_no]?.couponNumber || '').trim() !== '').length;
   const dateStr = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
 
@@ -488,11 +515,15 @@ export async function exportWinnerListPDF(options: ExportWinnerListPdfOptions): 
   const totalPages = pages.length;
   pages.forEach((p, idx) => drawPageFooter(p.ctx, idx + 1, totalPages));
 
-  const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
   pages.forEach((p, idx) => {
     if (idx > 0) pdf.addPage();
-    const imgData = p.canvas.toDataURL('image/png');
-    pdf.addImage(imgData, 'PNG', 0, 0, 210, 297, undefined, 'NONE');
+    // JPEG 0.92 embeds natively via DCTDecode without JS PNG re-encoding (10x+ faster & smaller)
+    const imgData = p.canvas.toDataURL('image/jpeg', 0.92);
+    pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
+    // Free canvas backing store immediately to keep mobile memory low
+    p.canvas.width = 0;
+    p.canvas.height = 0;
   });
 
   const safeName =
@@ -1325,9 +1356,13 @@ export async function shareSingleWinnerCard(options: {
     ctx.textAlign = 'right';
     ctx.fillText('ST. CASIMIR CHARITABLE TRUST • 2026', CARD_W - INNER_PAD, y + 4);
 
-    const dataUrl = canvas.toDataURL('image/png');
-    const res = await fetch(dataUrl);
-    const blob = await res.blob();
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob((b) => resolve(b), 'image/png')
+    );
+    canvas.width = 0;
+    canvas.height = 0;
+    if (!blob) return;
+
     const safeFileName = `winner_${prizeNo.replace(/[^a-zA-Z0-9_-]/g, '_')}.png`;
     const file = new File([blob], safeFileName, { type: 'image/png' });
     const shareTitle = `Merry Christmas! ${prizeNo} Winner • ${prizeItem}`;
@@ -1353,12 +1388,14 @@ export async function shareSingleWinnerCard(options: {
       }
     }
 
+    const blobUrl = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.download = safeFileName;
-    link.href = dataUrl;
+    link.href = blobUrl;
     document.body.appendChild(link);
     link.click();
     if (link.parentNode) link.parentNode.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
   } catch (err) {
     console.error('Failed creating winner card:', err);
   }

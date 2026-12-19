@@ -39,19 +39,28 @@ const MARGIN_TOP = 56;
 const MARGIN_BOTTOM = 70;
 const CONTENT_W = PAGE_W - MARGIN_X * 2;
 
-async function ensureFontsLoaded(): Promise<void> {
-  if (typeof document === 'undefined' || !('fonts' in document)) return;
-  try {
-    await Promise.allSettled([
-      document.fonts.load('400 18px "Inter"'),
-      document.fonts.load('700 18px "Inter"'),
-      document.fonts.load('600 18px "Anek Malayalam Only"'),
-      document.fonts.load('600 18px "Anek Malayalam"'),
-    ]);
-    await document.fonts.ready;
-  } catch {
-    // Proceed cleanly with system fallback fonts
+let fontsLoadedPromise: Promise<void> | null = null;
+
+function ensureFontsLoaded(): Promise<void> {
+  if (typeof document === 'undefined' || !('fonts' in document)) {
+    return Promise.resolve();
   }
+  if (!fontsLoadedPromise) {
+    fontsLoadedPromise = (async () => {
+      try {
+        await Promise.allSettled([
+          document.fonts.load('400 18px "Inter"'),
+          document.fonts.load('700 18px "Inter"'),
+          document.fonts.load('600 18px "Anek Malayalam Only"'),
+          document.fonts.load('600 18px "Anek Malayalam"'),
+        ]);
+        await document.fonts.ready;
+      } catch {
+        // Proceed cleanly with system fallback fonts
+      }
+    })();
+  }
+  return fontsLoadedPromise;
 }
 
 function createA4Canvas(): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } {
@@ -645,11 +654,13 @@ export async function exportPrizeCollectionPDF(options: PrizeReportExportOptions
     drawPageFooter(p.ctx, idx + 1, totalPages);
   });
 
-  const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
   pages.forEach((p, idx) => {
     if (idx > 0) pdf.addPage();
-    const imgData = p.canvas.toDataURL('image/png');
-    pdf.addImage(imgData, 'PNG', 0, 0, 210, 297, undefined, 'FAST');
+    const imgData = p.canvas.toDataURL('image/jpeg', 0.88);
+    pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
+    p.canvas.width = 0;
+    p.canvas.height = 0;
   });
 
   const outName =
@@ -881,11 +892,13 @@ export async function sharePrizeSummaryPdf(options: SharePrizeSummaryPdfOptions)
     drawPageFooter(p.ctx, idx + 1, totalPages);
   });
 
-  const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
   pages.forEach((p, idx) => {
     if (idx > 0) pdf.addPage();
-    const imgData = p.canvas.toDataURL('image/png');
-    pdf.addImage(imgData, 'PNG', 0, 0, 210, 297, undefined, 'FAST');
+    const imgData = p.canvas.toDataURL('image/jpeg', 0.88);
+    pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
+    p.canvas.width = 0;
+    p.canvas.height = 0;
   });
 
   const safeFileName = `${fileName.replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`;
