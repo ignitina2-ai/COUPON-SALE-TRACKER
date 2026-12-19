@@ -212,14 +212,19 @@ function drawDocumentHeader(
   return y + 16;
 }
 
+// Matches Winner List PDF physical font size on A4: 14px on 860px canvas ≈ 22px on 1360px canvas
+const PRIZE_TABLE_FONT_SIZE = 22;
+const PRIZE_TABLE_LINE_HEIGHT = 30;
+const PRIZE_TABLE_PAD_Y = 10;
+
 function drawTableHeaderRow(
   ctx: CanvasRenderingContext2D,
   columns: TableColumn[],
   y: number,
   headerBg = '#1b5e20',
-  fontSize = 16
+  fontSize = PRIZE_TABLE_FONT_SIZE
 ): number {
-  const headerH = 44;
+  const headerH = 54;
   ctx.save();
   ctx.fillStyle = headerBg;
   ctx.fillRect(MARGIN_X, y, CONTENT_W, headerH);
@@ -229,16 +234,17 @@ function drawTableHeaderRow(
   ctx.fillStyle = '#ffffff';
 
   for (const col of columns) {
-    const padX = 10;
+    const padX = 8;
+    const textY = y + Math.floor((headerH - fontSize) / 2);
     if (col.align === 'center') {
       ctx.textAlign = 'center';
-      ctx.fillText(col.header, x + col.width / 2, y + 14);
+      ctx.fillText(col.header, x + col.width / 2, textY);
     } else if (col.align === 'right') {
       ctx.textAlign = 'right';
-      ctx.fillText(col.header, x + col.width - padX, y + 14);
+      ctx.fillText(col.header, x + col.width - padX, textY);
     } else {
       ctx.textAlign = 'left';
-      ctx.fillText(col.header, x + padX, y + 14);
+      ctx.fillText(col.header, x + padX, textY);
     }
     x += col.width;
   }
@@ -258,19 +264,19 @@ function measureAndPrepareRows(
   columns: TableColumn[],
   rows: string[][],
   rowStyles?: TableRowStyle[],
-  fontSize = 17,
-  lineHeight = 23,
-  padY = 10
+  fontSize = PRIZE_TABLE_FONT_SIZE,
+  lineHeight = PRIZE_TABLE_LINE_HEIGHT,
+  padY = PRIZE_TABLE_PAD_Y
 ): PreparedRow[] {
   return rows.map((row, rIdx) => {
     let maxLines = 1;
     const cells = columns.map((col, cIdx) => {
       measureCtx.font = `${col.bold ? '700' : '500'} ${fontSize}px ${FONT_STACK}`;
-      const wrapped = wrapTextLines(measureCtx, row[cIdx] ?? '', col.width - 24);
+      const wrapped = wrapTextLines(measureCtx, row[cIdx] ?? '', col.width - 16);
       if (wrapped.length > maxLines) maxLines = wrapped.length;
       return wrapped;
     });
-    const height = Math.max(38, maxLines * lineHeight + padY * 2);
+    const height = Math.max(48, maxLines * lineHeight + padY * 2);
     return {
       cells,
       height,
@@ -285,9 +291,9 @@ function drawPreparedRow(
   prepared: PreparedRow,
   y: number,
   isAltRow: boolean,
-  fontSize = 17,
-  lineHeight = 23,
-  padY = 10
+  fontSize = PRIZE_TABLE_FONT_SIZE,
+  lineHeight = PRIZE_TABLE_LINE_HEIGHT,
+  padY = PRIZE_TABLE_PAD_Y
 ): number {
   ctx.save();
   ctx.fillStyle = prepared.style?.fillBg || (isAltRow ? '#f8fafc' : '#ffffff');
@@ -324,10 +330,10 @@ function drawPreparedRow(
         ctx.fillText(lines[lIdx], x + col.width / 2, lineY);
       } else if (col.align === 'right') {
         ctx.textAlign = 'right';
-        ctx.fillText(lines[lIdx], x + col.width - 12, lineY);
+        ctx.fillText(lines[lIdx], x + col.width - 8, lineY);
       } else {
         ctx.textAlign = 'left';
-        ctx.fillText(lines[lIdx], x + 12, lineY);
+        ctx.fillText(lines[lIdx], x + 8, lineY);
       }
     }
 
@@ -370,15 +376,15 @@ export async function exportPrizeCollectionPDF(options: PrizeReportExportOptions
     );
 
     const columns: TableColumn[] = [
-      { header: '#', width: 60, align: 'center' },
-      { header: 'Category Name', width: 368, bold: true },
+      { header: '#', width: 56, align: 'center' },
+      { header: 'Category Name', width: 324, bold: true },
       { header: 'Total', width: 100, align: 'center' },
-      { header: 'Collected', width: 120, align: 'center', bold: true },
-      { header: 'Progress', width: 120, align: 'center' },
-      { header: 'Sponsor', width: 115, align: 'center' },
-      { header: 'Cash', width: 115, align: 'center' },
-      { header: 'Trust', width: 125, align: 'center' },
-      { header: 'Pending', width: 125, align: 'center' },
+      { header: 'Collected', width: 130, align: 'center', bold: true },
+      { header: 'Progress', width: 128, align: 'center' },
+      { header: 'Sponsor', width: 124, align: 'center' },
+      { header: 'Cash', width: 114, align: 'center' },
+      { header: 'Trust', width: 134, align: 'center' },
+      { header: 'Pending', width: 138, align: 'center' },
     ];
 
     const rawRows = categoriesBreakdown.map((cat, idx) => [
@@ -420,13 +426,13 @@ export async function exportPrizeCollectionPDF(options: PrizeReportExportOptions
     y += 30;
 
     const trustCols: TableColumn[] = [
-      { header: '#', width: 50, align: 'center' },
-      { header: 'Prize No', width: 115, bold: true, color: '#065f46' },
-      { header: 'Prize Item', width: 195, bold: true },
-      { header: 'Display Sponsor', width: 285, color: '#065f46' },
-      { header: 'Original Sponsor Details', width: 285, color: '#334155' },
-      { header: 'Contact No.', width: 163, bold: true },
-      { header: 'Cost Amount', width: 155, align: 'right', bold: true },
+      { header: '#', width: 48, align: 'center' },
+      { header: 'Prize No', width: 126, bold: true, color: '#065f46' },
+      { header: 'Prize Item', width: 194, bold: true },
+      { header: 'Display Sponsor', width: 268, color: '#065f46' },
+      { header: 'Original Sponsor', width: 268, color: '#334155' },
+      { header: 'Contact No.', width: 172, bold: true },
+      { header: 'Cost Amt', width: 172, align: 'right', bold: true },
     ];
 
     const trustItems = prizes.filter((p) => prizeTracking[p.prize_no]?.status === 'TRUST');
@@ -446,15 +452,15 @@ export async function exportPrizeCollectionPDF(options: PrizeReportExportOptions
           })
         : [['-', 'None', 'No items', 'No trust purchases recorded', '-', '-', 'Rs. 0']];
 
-    const preparedTrust = measureAndPrepareRows(page.ctx, trustCols, trustRows, undefined, 15, 20, 9);
-    y = drawTableHeaderRow(page.ctx, trustCols, y, '#b45309', 15);
+    const preparedTrust = measureAndPrepareRows(page.ctx, trustCols, trustRows);
+    y = drawTableHeaderRow(page.ctx, trustCols, y, '#b45309');
 
     preparedTrust.forEach((row, idx) => {
       if (y + row.height > PAGE_H - MARGIN_BOTTOM) {
         page = startNewPage();
-        y = drawTableHeaderRow(page.ctx, trustCols, MARGIN_TOP, '#b45309', 15);
+        y = drawTableHeaderRow(page.ctx, trustCols, MARGIN_TOP, '#b45309');
       }
-      y = drawPreparedRow(page.ctx, trustCols, row, y, idx % 2 === 1, 15, 20, 9);
+      y = drawPreparedRow(page.ctx, trustCols, row, y, idx % 2 === 1);
     });
 
     y += 34;
@@ -471,13 +477,13 @@ export async function exportPrizeCollectionPDF(options: PrizeReportExportOptions
     y += 30;
 
     const cashCols: TableColumn[] = [
-      { header: '#', width: 50, align: 'center' },
-      { header: 'Prize No', width: 115, bold: true, color: '#b45309' },
-      { header: 'Prize Item', width: 195, bold: true },
-      { header: 'Display Sponsor', width: 285, color: '#065f46' },
-      { header: 'Original Sponsor Details', width: 285, color: '#334155' },
-      { header: 'Contact No.', width: 163, bold: true },
-      { header: 'Cash Amount', width: 155, align: 'right', bold: true, color: '#b45309' },
+      { header: '#', width: 48, align: 'center' },
+      { header: 'Prize No', width: 126, bold: true, color: '#b45309' },
+      { header: 'Prize Item', width: 194, bold: true },
+      { header: 'Display Sponsor', width: 268, color: '#065f46' },
+      { header: 'Original Sponsor', width: 268, color: '#334155' },
+      { header: 'Contact No.', width: 172, bold: true },
+      { header: 'Cash Amt', width: 172, align: 'right', bold: true, color: '#b45309' },
     ];
 
     const cashItems = prizes.filter((p) => prizeTracking[p.prize_no]?.status === 'CASH');
@@ -497,15 +503,15 @@ export async function exportPrizeCollectionPDF(options: PrizeReportExportOptions
           })
         : [['-', 'None', 'No items', 'No cash collected prizes recorded', '-', '-', 'Rs. 0']];
 
-    const preparedCash = measureAndPrepareRows(page.ctx, cashCols, cashRows, undefined, 15, 20, 9);
-    y = drawTableHeaderRow(page.ctx, cashCols, y, '#d97706', 15);
+    const preparedCash = measureAndPrepareRows(page.ctx, cashCols, cashRows);
+    y = drawTableHeaderRow(page.ctx, cashCols, y, '#d97706');
 
     preparedCash.forEach((row, idx) => {
       if (y + row.height > PAGE_H - MARGIN_BOTTOM) {
         page = startNewPage();
-        y = drawTableHeaderRow(page.ctx, cashCols, MARGIN_TOP, '#d97706', 15);
+        y = drawTableHeaderRow(page.ctx, cashCols, MARGIN_TOP, '#d97706');
       }
-      y = drawPreparedRow(page.ctx, cashCols, row, y, idx % 2 === 1, 15, 20, 9);
+      y = drawPreparedRow(page.ctx, cashCols, row, y, idx % 2 === 1);
     });
 
     y += 34;
@@ -586,12 +592,12 @@ export async function exportPrizeCollectionPDF(options: PrizeReportExportOptions
 
     // Total width = 1248 (= CONTENT_W = 1360 - 112)
     const columns: TableColumn[] = [
-      { header: 'Prize No.', width: 108, bold: true, color: '#065f46' },
-      { header: 'Prize Item', width: 195, bold: true, color: '#0f172a' },
-      { header: 'Display Sponsor', width: 315, color: '#065f46' },
-      { header: 'Original Sponsor Details', width: 315, color: '#334155' },
-      { header: 'Contact Number', width: 165, bold: true, color: '#1e293b' },
-      { header: 'Status', width: 150, bold: true },
+      { header: 'Prize No.', width: 126, bold: true, color: '#065f46' },
+      { header: 'Prize Item', width: 208, bold: true, color: '#0f172a' },
+      { header: 'Display Sponsor', width: 280, color: '#065f46' },
+      { header: 'Original Sponsor', width: 274, color: '#334155' },
+      { header: 'Contact No.', width: 170, bold: true, color: '#1e293b' },
+      { header: 'Status', width: 190, bold: true },
     ];
 
     const rowStyles: TableRowStyle[] = [];
@@ -637,15 +643,15 @@ export async function exportPrizeCollectionPDF(options: PrizeReportExportOptions
           })
         : [['-', 'No items', 'No prizes recorded under this report filter', '-', '-', '-']];
 
-    const prepared = measureAndPrepareRows(page.ctx, columns, rawRows, rowStyles, 15, 20, 9);
-    y = drawTableHeaderRow(page.ctx, columns, y, '#1b5e20', 15);
+    const prepared = measureAndPrepareRows(page.ctx, columns, rawRows, rowStyles);
+    y = drawTableHeaderRow(page.ctx, columns, y, '#1b5e20');
 
     prepared.forEach((row, idx) => {
       if (y + row.height > PAGE_H - MARGIN_BOTTOM) {
         page = startNewPage();
-        y = drawTableHeaderRow(page.ctx, columns, MARGIN_TOP, '#1b5e20', 15);
+        y = drawTableHeaderRow(page.ctx, columns, MARGIN_TOP, '#1b5e20');
       }
-      y = drawPreparedRow(page.ctx, columns, row, y, idx % 2 === 1, 15, 20, 9);
+      y = drawPreparedRow(page.ctx, columns, row, y, idx % 2 === 1);
     });
   }
 
@@ -779,19 +785,19 @@ export async function sharePrizeSummaryPdf(options: SharePrizeSummaryPdfOptions)
 
   // 3. Column Header Bar
   const drawSummaryColumnBar = (ctx: CanvasRenderingContext2D, topY: number, continuation = false): number => {
-    const barH = 42;
+    const barH = 52;
     ctx.save();
     ctx.fillStyle = '#0f172a';
     drawRoundedRectPath(ctx, MARGIN_X, topY, CONTENT_W, barH, 10);
     ctx.fill();
 
     ctx.fillStyle = '#ffffff';
-    ctx.font = `700 15px ${FONT_STACK}`;
+    ctx.font = `700 ${PRIZE_TABLE_FONT_SIZE}px ${FONT_STACK}`;
     ctx.textAlign = 'left';
-    ctx.fillText(continuation ? `${title} (Continued)` : 'ITEM / DETAILS', MARGIN_X + 18, topY + 13);
+    ctx.fillText(continuation ? `${title} (Continued)` : 'ITEM / DETAILS', MARGIN_X + 18, topY + 15);
 
     ctx.textAlign = 'right';
-    ctx.fillText('STATUS / AMOUNT', PAGE_W - MARGIN_X - 18, topY + 13);
+    ctx.fillText('STATUS / AMOUNT', PAGE_W - MARGIN_X - 18, topY + 15);
     ctx.restore();
     return topY + barH + 10;
   };
@@ -803,28 +809,28 @@ export async function sharePrizeSummaryPdf(options: SharePrizeSummaryPdfOptions)
     page.ctx.fillStyle = '#f8fafc';
     page.ctx.strokeStyle = '#cbd5e1';
     page.ctx.lineWidth = 1.5;
-    drawRoundedRectPath(page.ctx, MARGIN_X, y, CONTENT_W, 84, 14);
+    drawRoundedRectPath(page.ctx, MARGIN_X, y, CONTENT_W, 88, 14);
     page.ctx.fill();
     page.ctx.stroke();
     page.ctx.fillStyle = '#64748b';
-    page.ctx.font = `600 18px ${FONT_STACK}`;
+    page.ctx.font = `600 ${PRIZE_TABLE_FONT_SIZE}px ${FONT_STACK}`;
     page.ctx.textAlign = 'center';
-    page.ctx.fillText('No matching items in this section.', PAGE_W / 2, y + 32);
+    page.ctx.fillText('No matching items in this section.', PAGE_W / 2, y + 33);
     page.ctx.restore();
   } else {
-    const badgeColW = 128;
-    const rightColW = 190;
-    const textColW = CONTENT_W - badgeColW - rightColW - 56;
+    const badgeColW = 156;
+    const rightColW = 216;
+    const textColW = CONTENT_W - badgeColW - rightColW - 52;
 
     rows.forEach((row, idx) => {
-      page.ctx.font = `700 18px ${FONT_STACK}`;
+      page.ctx.font = `700 ${PRIZE_TABLE_FONT_SIZE}px ${FONT_STACK}`;
       const titleLines = wrapTextLines(page.ctx, row.title, textColW);
-      page.ctx.font = `500 15px ${FONT_STACK}`;
+      page.ctx.font = `500 ${PRIZE_TABLE_FONT_SIZE}px ${FONT_STACK}`;
       const detailLines = row.detail ? wrapTextLines(page.ctx, row.detail, textColW) : [];
 
-      const titleH = titleLines.length * 24;
-      const detailH = detailLines.length > 0 ? detailLines.length * 21 + 4 : 0;
-      const rowH = Math.max(58, titleH + detailH + 22);
+      const titleH = titleLines.length * PRIZE_TABLE_LINE_HEIGHT;
+      const detailH = detailLines.length > 0 ? detailLines.length * PRIZE_TABLE_LINE_HEIGHT + 6 : 0;
+      const rowH = Math.max(66, titleH + detailH + 26);
 
       if (y + rowH > PAGE_H - MARGIN_BOTTOM) {
         page = startNewPage();
@@ -844,33 +850,33 @@ export async function sharePrizeSummaryPdf(options: SharePrizeSummaryPdfOptions)
       const badgeX = MARGIN_X + 14;
       const badgeY = y + 14;
       ctx.fillStyle = headerBgHex || '#0A3C6E';
-      drawRoundedRectPath(ctx, badgeX, badgeY, badgeColW - 12, 32, 8);
+      drawRoundedRectPath(ctx, badgeX, badgeY, badgeColW - 12, 38, 8);
       ctx.fill();
 
       ctx.fillStyle = '#ffffff';
-      ctx.font = `800 14px ${FONT_STACK}`;
+      ctx.font = `800 20px ${FONT_STACK}`;
       ctx.textAlign = 'center';
-      const badgeText = row.badge.length > 12 ? `${row.badge.slice(0, 11)}…` : row.badge;
+      const badgeText = row.badge.length > 11 ? `${row.badge.slice(0, 10)}…` : row.badge;
       ctx.fillText(badgeText, badgeX + (badgeColW - 12) / 2, badgeY + 9);
 
       // Middle title + detail
       const textX = MARGIN_X + badgeColW + 16;
-      let textY = y + 12;
+      let textY = y + 13;
       ctx.textAlign = 'left';
       ctx.fillStyle = '#0f172a';
-      ctx.font = `700 18px ${FONT_STACK}`;
+      ctx.font = `700 ${PRIZE_TABLE_FONT_SIZE}px ${FONT_STACK}`;
       titleLines.forEach((line) => {
         ctx.fillText(line, textX, textY);
-        textY += 24;
+        textY += PRIZE_TABLE_LINE_HEIGHT;
       });
 
       if (detailLines.length > 0) {
-        textY += 2;
+        textY += 4;
         ctx.fillStyle = '#475569';
-        ctx.font = `500 15px ${FONT_STACK}`;
+        ctx.font = `500 ${PRIZE_TABLE_FONT_SIZE}px ${FONT_STACK}`;
         detailLines.forEach((line) => {
           ctx.fillText(line, textX, textY);
-          textY += 21;
+          textY += PRIZE_TABLE_LINE_HEIGHT;
         });
       }
 
@@ -878,8 +884,8 @@ export async function sharePrizeSummaryPdf(options: SharePrizeSummaryPdfOptions)
       if (row.rightValue) {
         ctx.textAlign = 'right';
         ctx.fillStyle = headerBgHex || '#0A3C6E';
-        ctx.font = `800 17px ${FONT_STACK}`;
-        ctx.fillText(row.rightValue, PAGE_W - MARGIN_X - 18, y + 18);
+        ctx.font = `800 ${PRIZE_TABLE_FONT_SIZE}px ${FONT_STACK}`;
+        ctx.fillText(row.rightValue, PAGE_W - MARGIN_X - 18, y + 20);
       }
 
       ctx.restore();

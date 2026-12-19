@@ -328,26 +328,26 @@ function drawDocumentHeader(
 }
 
 function drawTableHeaderRow(ctx: CanvasRenderingContext2D, columns: TableColumn[], y: number): number {
-  const headerH = 30;
+  const headerH = 34;
   ctx.save();
   ctx.fillStyle = '#0A3C6E';
   ctx.fillRect(MARGIN_X, y, CONTENT_W, headerH);
 
   let x = MARGIN_X;
-  ctx.font = `700 12px ${FONT_STACK}`;
+  ctx.font = `700 14px ${FONT_STACK}`;
   ctx.fillStyle = '#ffffff';
 
   for (const col of columns) {
     const padX = 8;
     if (col.align === 'center') {
       ctx.textAlign = 'center';
-      ctx.fillText(col.header, x + col.width / 2, y + 9);
+      ctx.fillText(col.header, x + col.width / 2, y + 10);
     } else if (col.align === 'right') {
       ctx.textAlign = 'right';
-      ctx.fillText(col.header, x + col.width - padX, y + 9);
+      ctx.fillText(col.header, x + col.width - padX, y + 10);
     } else {
       ctx.textAlign = 'left';
-      ctx.fillText(col.header, x + padX, y + 9);
+      ctx.fillText(col.header, x + padX, y + 10);
     }
     x += col.width;
   }
@@ -404,15 +404,15 @@ export async function exportWinnerListPDF(options: ExportWinnerListPdfOptions): 
 
   // Total width = 788 (= CONTENT_W = 860 - 72)
   const columns: TableColumn[] = [
-    { header: '#', width: 38, align: 'center' },
-    { header: 'Prize No.', width: 88, bold: true, color: '#0A3C6E' },
-    { header: 'Prize Item', width: 164, bold: true, color: '#0f172a' },
-    { header: 'Sponsor Name', width: 368, color: '#065f46' },
-    { header: 'Winner Coupon No.', width: 130, align: 'center', bold: true },
+    { header: '#', width: 40, align: 'center' },
+    { header: 'Prize No.', width: 96, bold: true, color: '#0A3C6E' },
+    { header: 'Prize Item', width: 168, bold: true, color: '#0f172a' },
+    { header: 'Sponsor Name', width: 332, color: '#065f46' },
+    { header: 'Winner Coupon No.', width: 152, align: 'center', bold: true },
   ];
 
-  const fontSize = 12;
-  const lineHeight = 16;
+  const fontSize = 14;
+  const lineHeight = 19;
   const padY = 6;
 
   const preparedRows: PreparedRow[] =
@@ -439,14 +439,14 @@ export async function exportWinnerListPDF(options: ExportWinnerListPdfOptions): 
 
           return {
             cells,
-            height: Math.max(26, maxLines * lineHeight + padY * 2),
+            height: Math.max(30, maxLines * lineHeight + padY * 2),
             couponPresent: Boolean(coupon),
           };
         })
       : [
           {
             cells: [['-'], ['-'], ['No prizes'], ['No matching records found'], ['-']],
-            height: 28,
+            height: 32,
             couponPresent: false,
           },
         ];
