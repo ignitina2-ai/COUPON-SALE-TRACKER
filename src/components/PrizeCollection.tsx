@@ -1847,18 +1847,35 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
   // Filtered prizes list
   const filteredPrizes = useMemo(() => {
     const q = searchTerm.toLowerCase().trim();
+    const prizeNumMatch = q.match(/^(?:#|prize\s*)?(\d+)(?:st|nd|rd|th)?(?:\s*prize)?$/i);
+    const queriedPrizeNo = prizeNumMatch ? parseInt(prizeNumMatch[1], 10) : null;
+    const hasExactPrizeMatch =
+      queriedPrizeNo !== null &&
+      prizes.some((p) => {
+        const m = p.prize_no.match(/^(\d+)/);
+        return m ? parseInt(m[1], 10) === queriedPrizeNo : false;
+      });
+
     return prizes.filter(p => {
       const track = prizeTracking[p.prize_no] || { status: 'PENDING', amount: 0 };
       const contactNum = (track.contactNumber || p.contact_number || '').toLowerCase();
       const contactName = (track.contactName || p.contact_name || '').toLowerCase();
 
-      const matchSearch = !q || 
-        p.prize_no.toLowerCase().includes(q) ||
-        p.prize_item.toLowerCase().includes(q) ||
-        p.display_sponsor.toLowerCase().includes(q) ||
-        p.origin_sponsor.toLowerCase().includes(q) ||
-        contactNum.includes(q) ||
-        contactName.includes(q);
+      let matchSearch = true;
+      if (!q) {
+        matchSearch = true;
+      } else if (hasExactPrizeMatch && queriedPrizeNo !== null) {
+        const m = p.prize_no.match(/^(\d+)/);
+        matchSearch = m ? parseInt(m[1], 10) === queriedPrizeNo : false;
+      } else {
+        matchSearch =
+          p.prize_no.toLowerCase().includes(q) ||
+          p.prize_item.toLowerCase().includes(q) ||
+          p.display_sponsor.toLowerCase().includes(q) ||
+          p.origin_sponsor.toLowerCase().includes(q) ||
+          contactNum.includes(q) ||
+          contactName.includes(q);
+      }
 
       const catNormalized = p.prize_item.trim().toUpperCase();
       const matchCategory = selectedCategory === 'ALL' || catNormalized === selectedCategory;
