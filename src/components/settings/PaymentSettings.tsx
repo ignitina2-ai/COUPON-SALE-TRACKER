@@ -203,23 +203,33 @@ export const PaymentSettings: React.FC<PaymentSettingsProps> = ({
                               <label className="text-[8px] font-black uppercase tracking-wider text-slate-400 block mb-0.5">UPI ID or Mobile (for QR code)</label>
                               <input
                                 type="text"
-                                value={method.upiId || (method.id === 'TRUST GPAY' ? TRUST_UPI_ID : '')}
-                                onChange={(e) => handleUpdateUpiId(method.id, e.target.value)}
-                                className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-xs font-bold text-slate-700"
+                                value={method.id === 'TRUST GPAY' ? TRUST_UPI_ID : (method.upiId || '')}
+                                readOnly={method.id === 'TRUST GPAY'}
+                                onChange={(e) => {
+                                  if (method.id !== 'TRUST GPAY') {
+                                    handleUpdateUpiId(method.id, e.target.value);
+                                  }
+                                }}
+                                className={cn(
+                                  "w-full px-3 py-1.5 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-xs font-bold text-slate-700",
+                                  method.id === 'TRUST GPAY' ? "bg-slate-50 cursor-default" : "bg-white"
+                                )}
                                 placeholder={method.id === 'TRUST GPAY' ? TRUST_UPI_ID : 'e.g. name@upi or 9876543215@paytm'}
                               />
                             </div>
                             {method.id === 'TRUST GPAY' && (
-                              <div className="flex items-center gap-2.5 p-2 rounded-xl bg-blue-50/50 border border-blue-100">
-                                <img
-                                  src={TRUST_UPI_QR_IMAGE}
-                                  alt="SCC Trust UPI QR Code"
-                                  className="w-14 h-auto rounded-md border border-slate-200 bg-white shrink-0"
-                                />
-                                <div className="min-w-0 text-left">
-                                  <div className="text-[10px] font-black text-[#0A3C6E] truncate">Official SCC Trust QR Attached</div>
-                                  <div className="text-[9px] font-semibold text-slate-600 truncate">{TRUST_UPI_NAME}</div>
-                                  <div className="text-[9px] font-mono text-slate-500 truncate">{TRUST_UPI_ID} · {TRUST_UPI_PHONE}</div>
+                              <div className="flex items-center justify-between gap-2.5 p-2 rounded-xl bg-blue-50/50 border border-blue-100">
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  <img
+                                    src={TRUST_UPI_QR_IMAGE}
+                                    alt="SCC Trust UPI QR Code"
+                                    className="w-14 h-auto rounded-md border border-slate-200 bg-white shrink-0"
+                                  />
+                                  <div className="min-w-0 text-left">
+                                    <div className="text-[10px] font-black text-[#0A3C6E] truncate">Official SCC Trust QR Attached</div>
+                                    <div className="text-[9px] font-semibold text-slate-600 truncate">{TRUST_UPI_NAME}</div>
+                                    <div className="text-[9px] font-mono text-slate-500 truncate">{TRUST_UPI_ID} · {TRUST_UPI_PHONE}</div>
+                                  </div>
                                 </div>
                               </div>
                             )}

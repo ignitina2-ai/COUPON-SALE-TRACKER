@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { Transaction, CreditSettings, PaymentMethod, DEFAULT_PAYMENT_LABELS, CustomPaymentMethod, TRUST_UPI_ID, TRUST_UPI_NAME, TRUST_UPI_PHONE, TRUST_UPI_QR_IMAGE } from '@/types';
 import { cn, calculateCouponRangeFromBookString } from '@/lib/utils';
+import UpiQrCode from './UpiQrCode';
 import { format, differenceInDays } from 'date-fns';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -745,7 +746,7 @@ const CreditManagement: React.FC<CreditManagementProps> = ({
               {paymentModal.paymentMethod !== 'CASH' && (() => {
                 const matchedMethod = (paymentMethodsList || []).find(m => m.id === paymentModal.paymentMethod);
                 const isTrustUpi = paymentModal.paymentMethod === 'TRUST GPAY';
-                const currentUpiId = matchedMethod?.upiId?.trim() || (isTrustUpi ? TRUST_UPI_ID : '');
+                const currentUpiId = isTrustUpi ? TRUST_UPI_ID : (matchedMethod?.upiId?.trim() || '');
                 const currentLabel = matchedMethod?.label || paymentModal.paymentMethod;
 
                 return (
@@ -794,20 +795,14 @@ const CreditManagement: React.FC<CreditManagementProps> = ({
                         </div>
                         
                         <div className="p-2 bg-white border border-slate-100 rounded-xl shadow-inner flex items-center justify-center">
-                          {isTrustUpi ? (
-                            <img
-                              src={TRUST_UPI_QR_IMAGE}
-                              alt="SCC Trust UPI Payment QR Code"
-                              className="w-48 max-w-full h-auto rounded-lg object-contain"
-                            />
-                          ) : paymentModal.amount > 0 ? (
-                            <img
-                              src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(
-                                `upi://pay?pa=${currentUpiId}&pn=${encodeURIComponent(currentLabel)}&am=${paymentModal.amount}&cu=INR`
-                              )}`}
-                              alt="Credit Payment QR Code"
-                              className="w-36 h-36 object-contain"
-                              referrerPolicy="no-referrer"
+                          {isTrustUpi || paymentModal.amount > 0 ? (
+                            <UpiQrCode
+                              upiId={currentUpiId}
+                              payeeName={currentLabel}
+                              amount={paymentModal.amount}
+                              fallbackImage={isTrustUpi ? TRUST_UPI_QR_IMAGE : undefined}
+                              alt={isTrustUpi ? 'SCC Trust UPI Payment QR Code' : 'Credit Payment QR Code'}
+                              className={isTrustUpi && paymentModal.amount <= 0 ? 'w-48 max-w-full h-auto rounded-lg object-contain' : 'w-36 h-36 object-contain rounded-lg'}
                             />
                           ) : (
                             <div className="w-36 h-36 flex flex-col items-center justify-center text-slate-400 gap-1">
@@ -819,8 +814,13 @@ const CreditManagement: React.FC<CreditManagementProps> = ({
 
                         <div className="space-y-1 w-full max-w-xs">
                           {paymentModal.amount > 0 && (
-                            <div className="text-xs font-black text-slate-800">
-                              ₹{paymentModal.amount.toLocaleString('en-IN')}
+                            <div className="flex flex-col items-center">
+                              <div className="text-xs font-black text-slate-800">
+                                ₹{paymentModal.amount.toLocaleString('en-IN')}
+                              </div>
+                              <div className="text-[9px] font-semibold text-emerald-700">
+                                Amount included in QR
+                              </div>
                             </div>
                           )}
                           {isTrustUpi && (
