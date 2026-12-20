@@ -8,8 +8,6 @@ import {
   ShoppingCart, 
   HandCoins, 
   Scale, 
-  LayoutGrid, 
-  Table as TableIcon, 
   Download, 
   Upload, 
   RotateCcw, 
@@ -2581,38 +2579,6 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
               ))}
             </select>
             <ChevronDown size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-          </div>
-
-          {/* View Mode Segmented Control (Desktop only — hidden on mobile) */}
-          <div className="hidden md:flex items-center bg-[#EFF3F7] p-1 rounded-xl border-[1.5px] border-[#0A3C6E]/15 shrink-0">
-            <button
-              type="button"
-              onClick={() => setViewMode('grid')}
-              aria-label="Grid view"
-              className={cn(
-                "min-h-[36px] sm:min-h-[30px] flex items-center justify-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer",
-                viewMode === 'grid' 
-                  ? "bg-[#0A3C6E] text-white shadow-2xs border border-[#0A3C6E]" 
-                  : "text-[#333333]/75 hover:text-[#0A3C6E] border border-transparent"
-              )}
-            >
-              <LayoutGrid size={15} />
-              <span>Cards</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('table')}
-              aria-label="Table view"
-              className={cn(
-                "min-h-[36px] sm:min-h-[30px] flex items-center justify-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer",
-                viewMode === 'table' 
-                  ? "bg-[#0A3C6E] text-white shadow-2xs border border-[#0A3C6E]" 
-                  : "text-[#333333]/75 hover:text-[#0A3C6E] border border-transparent"
-              )}
-            >
-              <TableIcon size={15} />
-              <span>Table</span>
-            </button>
           </div>
         </div>
 
