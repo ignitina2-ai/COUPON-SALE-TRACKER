@@ -32,6 +32,27 @@ service cloud.firestore {
       return isSuperAdmin() || isAllowedUser();
     }
 
+    function canManageWinnersDoc(emailStr) {
+      return exists(/databases/$(database)/documents/allowedUsers/$(emailStr))
+        && (
+          get(/databases/$(database)/documents/allowedUsers/$(emailStr)).data.status == 'ACTIVE'
+          || get(/databases/$(database)/documents/allowedUsers/$(emailStr)).data.status == 'active'
+          || !('status' in get(/databases/$(database)/documents/allowedUsers/$(emailStr)).data)
+        )
+        && get(/databases/$(database)/documents/allowedUsers/$(emailStr)).data.canManageWinners == true;
+    }
+
+    function canManageWinners() {
+      return request.auth != null
+        && request.auth.token.email != null
+        && request.auth.token.email_verified == true
+        && (
+          isSuperAdmin()
+          || canManageWinnersDoc(request.auth.token.email.lower())
+          || canManageWinnersDoc(request.auth.token.email)
+        );
+    }
+
     // Transactions
     match /transactions/{transactionId} {
       allow read: if canUseApp();
@@ -72,10 +93,10 @@ service cloud.firestore {
       allow read, write: if canUseApp();
     }
 
-    // Winner List (Viewable by allowed users; Add/Edit/Delete strictly restricted to ignitina2@gmail.com)
+    // Winner List (Viewable by allowed users; Add/Edit/Collected restricted to ignitina2@gmail.com or users granted canManageWinners in Settings)
     match /prizeCollection/winners {
       allow read: if canUseApp();
-      allow write: if isSuperAdmin() && request.auth.token.email_verified == true;
+      allow write: if canManageWinners();
     }
 
     // Prize Collection (Tracking & Received Amounts - shared trust registry)

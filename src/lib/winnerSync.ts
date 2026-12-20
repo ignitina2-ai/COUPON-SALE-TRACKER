@@ -100,15 +100,16 @@ export function clearDirtyWinnerEntry(
 export async function savePrizeWinnerEntryToFirestore(
   prizeNo: string,
   entry: PrizeWinnerEntry,
-  userEmail?: string
+  userEmail?: string,
+  allowWrite?: boolean
 ): Promise<{ success: boolean; pending?: boolean; error?: string }> {
   const path = `prizeCollection/${FIRESTORE_WINNERS_DOC}`;
   try {
     if (!auth.currentUser) {
       return { success: false, error: 'Google sign-in required for Firebase Cloud sync.' };
     }
-    if (!isWinnerListAdmin(auth.currentUser.email)) {
-      return { success: false, error: `Only ${WINNER_LIST_ADMIN_EMAIL} can modify the Winner List.` };
+    if (!isWinnerListAdmin(auth.currentUser.email) && allowWrite !== true) {
+      return { success: false, error: `Winner List editing requires permission from ${WINNER_LIST_ADMIN_EMAIL} in Settings.` };
     }
     const docRef = doc(db, 'prizeCollection', FIRESTORE_WINNERS_DOC);
     const email = auth.currentUser.email || userEmail || WINNER_LIST_ADMIN_EMAIL;

@@ -40,10 +40,10 @@ interface SettingsProps {
   onUpdatePaymentMethodsList?: (list: CustomPaymentMethod[]) => void;
   user: any; // User | null
   allowedUsers?: AllowedUser[];
-  onAddAllowedUser?: (email: string, role: AllowedUser['role'], perms: { canAdd: boolean; canEdit: boolean; canDelete: boolean }) => Promise<void>;
+  onAddAllowedUser?: (email: string, role: AllowedUser['role'], perms: { canAdd: boolean; canEdit: boolean; canDelete: boolean; canManageWinners?: boolean }) => Promise<void>;
   onDeleteAllowedUser?: (email: string) => Promise<void>;
   onToggleAllowedUserDisabled?: (email: string, currentStatus: AllowedUser['status']) => Promise<void>;
-  onUpdateAllowedUserPermission?: (email: string, field: 'canAdd' | 'canEdit' | 'canDelete' | 'canShareReport' | 'hideIncomeExpense' | 'hideSecretaryHandover', value: boolean) => Promise<void>;
+  onUpdateAllowedUserPermission?: (email: string, field: 'canAdd' | 'canEdit' | 'canDelete' | 'canShareReport' | 'canManageWinners' | 'hideIncomeExpense' | 'hideSecretaryHandover', value: boolean) => Promise<void>;
   onUpdateAllowedUserHiddenPages?: (email: string, hiddenPages: string[]) => Promise<void>;
   onUpdateHiddenPagesForOthers?: (pages: string[]) => Promise<void>;
   activeSessions?: any[];

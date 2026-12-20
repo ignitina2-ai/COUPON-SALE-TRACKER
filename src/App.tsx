@@ -161,6 +161,7 @@ export default function App() {
     canEdit: true,
     canDelete: true,
     canShareReport: true,
+    canManageWinners: true,
     hideIncomeExpense: false,
     hideSecretaryHandover: false,
     hiddenPages: [] as string[],
@@ -680,6 +681,7 @@ export default function App() {
           canEdit: true,
           canDelete: true,
           canShareReport: true,
+          canManageWinners: true,
           hideIncomeExpense: false,
           hideSecretaryHandover: false,
           hiddenPages: [],
@@ -771,6 +773,7 @@ export default function App() {
             canEdit: schema.canEdit !== false,
             canDelete: schema.canDelete === true,
             canShareReport: schema.canShareReport !== false,
+            canManageWinners: schema.canManageWinners === true,
             hideIncomeExpense: !!schema.hideIncomeExpense,
             hideSecretaryHandover: !!schema.hideSecretaryHandover,
             hiddenPages: schemaHiddenPages,
@@ -1051,6 +1054,7 @@ export default function App() {
             canEdit: currentUserDoc.canEdit !== false,
             canDelete: currentUserDoc.canDelete === true,
             canShareReport: currentUserDoc.canShareReport !== false,
+            canManageWinners: currentUserDoc.canManageWinners === true,
             hideIncomeExpense: !!currentUserDoc.hideIncomeExpense,
             hideSecretaryHandover: !!currentUserDoc.hideSecretaryHandover,
             hiddenPages: Array.isArray(currentUserDoc.hiddenPages) ? currentUserDoc.hiddenPages : [],
@@ -1394,6 +1398,7 @@ export default function App() {
         canEdit: true,
         canDelete: true,
         canShareReport: true,
+        canManageWinners: true,
         hideIncomeExpense: false,
         hideSecretaryHandover: false,
         hiddenPages: [],
@@ -1424,7 +1429,7 @@ export default function App() {
   };
 
   // Administration whitelisting controllers
-  const handleAddAllowedUser = async (email: string, role: AllowedUser['role'], perms: { canAdd: boolean; canEdit: boolean; canDelete: boolean }) => {
+  const handleAddAllowedUser = async (email: string, role: AllowedUser['role'], perms: { canAdd: boolean; canEdit: boolean; canDelete: boolean; canManageWinners?: boolean }) => {
     const emailId = email.toLowerCase().trim();
     try {
       const newAllowedUser: AllowedUser = {
@@ -1434,6 +1439,7 @@ export default function App() {
         canAdd: perms.canAdd,
         canEdit: perms.canEdit,
         canDelete: perms.canDelete,
+        canManageWinners: perms.canManageWinners === true,
         addedAt: new Date().toISOString(),
         addedBy: user?.email || 'ignitina2@gmail.com'
       };
@@ -1485,7 +1491,7 @@ export default function App() {
     }
   };
 
-  const handleUpdateAllowedUserPermission = async (email: string, field: 'canAdd' | 'canEdit' | 'canDelete' | 'canShareReport' | 'hideIncomeExpense' | 'hideSecretaryHandover', value: boolean) => {
+  const handleUpdateAllowedUserPermission = async (email: string, field: 'canAdd' | 'canEdit' | 'canDelete' | 'canShareReport' | 'canManageWinners' | 'hideIncomeExpense' | 'hideSecretaryHandover', value: boolean) => {
     const emailId = email.toLowerCase().trim();
     try {
       setAllowedUsers(prev => prev.map(u => u.email.toLowerCase() === emailId ? { ...u, [field]: value } : u));

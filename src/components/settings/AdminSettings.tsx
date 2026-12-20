@@ -12,6 +12,7 @@ export interface AllowedUser {
   canEdit: boolean;
   canDelete: boolean;
   canShareReport?: boolean;
+  canManageWinners?: boolean;
   hideIncomeExpense?: boolean;
   hideSecretaryHandover?: boolean;
   hiddenPages?: string[];
@@ -22,9 +23,9 @@ export interface AllowedUser {
 interface AdminSettingsProps {
   user: { email: string; displayName: string; photoURL?: string } | null;
   allowedUsers: AllowedUser[];
-  onAddAllowedUser: (email: string, role: AllowedUser['role'], perms: { canAdd: boolean; canEdit: boolean; canDelete: boolean }) => Promise<void>;
+  onAddAllowedUser: (email: string, role: AllowedUser['role'], perms: { canAdd: boolean; canEdit: boolean; canDelete: boolean; canManageWinners?: boolean }) => Promise<void>;
   onToggleAllowedUserDisabled: (email: string, currentStatus: AllowedUser['status']) => Promise<void>;
-  onUpdateAllowedUserPermission: (email: string, field: 'canAdd' | 'canEdit' | 'canDelete' | 'canShareReport' | 'hideIncomeExpense' | 'hideSecretaryHandover', val: boolean) => Promise<void>;
+  onUpdateAllowedUserPermission: (email: string, field: 'canAdd' | 'canEdit' | 'canDelete' | 'canShareReport' | 'canManageWinners' | 'hideIncomeExpense' | 'hideSecretaryHandover', val: boolean) => Promise<void>;
   onUpdateAllowedUserHiddenPages?: (email: string, hiddenPages: string[]) => Promise<void>;
   setUserToRevoke: (email: string | null) => void;
   showNotification: (type: 'success' | 'error', text: string) => void;
@@ -42,7 +43,7 @@ export function AdminSettings({
 }: AdminSettingsProps) {
   const [newEmail, setNewEmail] = useState('');
   const [newRole, setNewRole] = useState<'Super Admin' | 'Helper Admin' | 'Secretary'>('Helper Admin');
-  const [perms, setPerms] = useState({ canAdd: true, canEdit: true, canDelete: false });
+  const [perms, setPerms] = useState({ canAdd: true, canEdit: true, canDelete: false, canManageWinners: false });
   const [isAdding, setIsAdding] = useState(false);
 
   // Strict check to ensure the primary trust administrator has full edit and administrative controls over helpers
@@ -73,7 +74,7 @@ export function AdminSettings({
       await onAddAllowedUser(emailToRegister, newRole, perms);
       showNotification('success', `Success! Registered "${emailToRegister}" as an authorized team member.`);
       setNewEmail('');
-      setPerms({ canAdd: true, canEdit: true, canDelete: false });
+      setPerms({ canAdd: true, canEdit: true, canDelete: false, canManageWinners: false });
     } catch (err) {
       showNotification('error', 'Failed to register the new user. Please try again.');
     } finally {
@@ -152,11 +153,11 @@ export function AdminSettings({
                 const roleValue = e.target.value as AllowedUser['role'];
                 setNewRole(roleValue);
                 if (roleValue === 'Super Admin') {
-                  setPerms({ canAdd: true, canEdit: true, canDelete: true });
+                  setPerms(prev => ({ ...prev, canAdd: true, canEdit: true, canDelete: true }));
                 } else if (roleValue === 'Helper Admin') {
-                  setPerms({ canAdd: true, canEdit: true, canDelete: false });
+                  setPerms(prev => ({ ...prev, canAdd: true, canEdit: true, canDelete: false }));
                 } else {
-                  setPerms({ canAdd: true, canEdit: false, canDelete: false });
+                  setPerms(prev => ({ ...prev, canAdd: true, canEdit: false, canDelete: false }));
                 }
               }}
               className="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-semibold focus:outline-none focus:border-blue-500 shadow-sm transition-colors cursor-pointer"
@@ -169,7 +170,7 @@ export function AdminSettings({
 
           <div className="md:col-span-3 space-y-1 col-span-1">
             <label className="text-[9px] font-black uppercase text-slate-500 tracking-wider block">Explicit Actions</label>
-            <div className="flex gap-1 items-center h-8.5 select-none">
+            <div className="flex flex-wrap gap-1 items-center min-h-[34px] select-none">
               <label className="inline-flex items-center gap-1 text-[9px] font-black cursor-pointer bg-white px-2 py-1 rounded-md border border-slate-200 shrink-0">
                 <input
                   type="checkbox"
@@ -199,6 +200,18 @@ export function AdminSettings({
                   className="rounded text-blue-600 focus:ring-0 focus:ring-offset-0 w-3 h-3"
                 />
                 DEL
+              </label>
+              <label
+                className="inline-flex items-center gap-1 text-[9px] font-black cursor-pointer bg-white px-2 py-1 rounded-md border border-teal-200 text-teal-800 shrink-0"
+                title="Allow adding/editing winner coupon numbers and marking prizes collected"
+              >
+                <input
+                  type="checkbox"
+                  checked={perms.canManageWinners}
+                  onChange={(e) => setPerms(prev => ({ ...prev, canManageWinners: e.target.checked }))}
+                  className="rounded accent-teal-700 focus:ring-0 focus:ring-offset-0 w-3 h-3"
+                />
+                WINNERS
               </label>
             </div>
           </div>
@@ -262,11 +275,12 @@ export function AdminSettings({
                   </span>
                 </td>
                 <td className="px-3 sm:px-4 py-3 text-center">
-                  <div className="inline-flex gap-1 justify-center">
+                  <div className="inline-flex flex-wrap gap-1 justify-center">
                     <span className="bg-slate-100 text-slate-700 text-[9px] font-black px-1.5 py-0.5 rounded-lg">ADD</span>
                     <span className="bg-slate-100 text-slate-700 text-[9px] font-black px-1.5 py-0.5 rounded-lg">EDIT</span>
                     <span className="bg-slate-100 text-slate-700 text-[9px] font-black px-1.5 py-0.5 rounded-lg">DEL</span>
                     <span className="bg-slate-100 text-slate-700 text-[9px] font-black px-1.5 py-0.5 rounded-lg">SHARE</span>
+                    <span className="bg-teal-50 text-teal-800 border border-teal-200 text-[9px] font-black px-1.5 py-0.5 rounded-lg">WINNERS</span>
                   </div>
                 </td>
                 <td className="px-3 sm:px-4 py-3 text-center">
@@ -322,7 +336,7 @@ export function AdminSettings({
                       </div>
                     </td>
                     <td className="px-3 sm:px-4 py-3 text-center">
-                      <div className="flex gap-2 justify-center items-center">
+                      <div className="flex flex-wrap gap-1.5 justify-center items-center max-w-[210px] mx-auto">
                         <button
                           type="button"
                           disabled={!isPrimary || userObj.role === 'Super Admin'}
@@ -375,6 +389,20 @@ export function AdminSettings({
                           title={userObj.canShareReport !== false ? "Can download and share reports" : "Restricted from sharing reports"}
                         >
                           SHARE
+                        </button>
+                        <button
+                          type="button"
+                          disabled={!isPrimary}
+                          onClick={() => onUpdateAllowedUserPermission(userObj.email, 'canManageWinners', userObj.canManageWinners === true ? false : true)}
+                          className={cn(
+                            "text-[9px] font-black px-1.5 py-0.5 rounded-lg border cursor-pointer select-none transition-colors whitespace-nowrap",
+                            userObj.canManageWinners === true
+                              ? "bg-teal-50 text-teal-800 border-teal-300"
+                              : "bg-slate-50 text-slate-400 border-slate-200"
+                          )}
+                          title={userObj.canManageWinners === true ? "Can add/edit winner coupon numbers and mark prizes collected" : "Restricted from editing Winner List & Collected status"}
+                        >
+                          WINNERS
                         </button>
                       </div>
                     </td>

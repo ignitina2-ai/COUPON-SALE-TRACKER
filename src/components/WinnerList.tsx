@@ -45,6 +45,7 @@ interface WinnerListProps {
     canEdit?: boolean;
     canDelete?: boolean;
     canShareReport?: boolean;
+    canManageWinners?: boolean;
   };
   userEmail?: string;
   logoUrl?: string;
@@ -90,7 +91,7 @@ const WinnerList: React.FC<WinnerListProps> = ({
   const debounceTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 
   const effectiveEmail = (auth.currentUser?.email || userEmail || '').toLowerCase().trim();
-  const canModify = isWinnerListAdmin(effectiveEmail);
+  const canModify = isWinnerListAdmin(effectiveEmail) || permissions?.canManageWinners === true;
   const canShare = permissions?.canShareReport !== false;
 
   const canModifyRef = useRef(canModify);
@@ -121,7 +122,7 @@ const WinnerList: React.FC<WinnerListProps> = ({
     patch: Partial<PrizeWinnerEntry>,
     showSavedBadge = true
   ) => {
-    if (!canModifyRef.current || !isWinnerListAdmin(auth.currentUser?.email || userEmail)) {
+    if (!canModifyRef.current) {
       return;
     }
 
@@ -173,7 +174,7 @@ const WinnerList: React.FC<WinnerListProps> = ({
 
     setSavingPrizeNo(prizeNo);
     try {
-      const res = await savePrizeWinnerEntryToFirestore(prizeNo, nextEntry, email);
+      const res = await savePrizeWinnerEntryToFirestore(prizeNo, nextEntry, email, canModifyRef.current);
       if (res.success) {
         if (!res.pending) {
           clearDirtyWinnerEntry(prizeNo, nextCoupon, updatedAt);
@@ -185,7 +186,7 @@ const WinnerList: React.FC<WinnerListProps> = ({
           }, 1600);
         }
       } else {
-        setStatusMessage({ type: 'error', text: res.error || 'Only ignitina2@gmail.com can modify Winner List.' });
+        setStatusMessage({ type: 'error', text: res.error || 'Winner List editing requires permission from ignitina2@gmail.com in Settings.' });
       }
     } catch {
       setStatusMessage({ type: 'error', text: 'Saved locally. Cloud sync will retry automatically.' });
