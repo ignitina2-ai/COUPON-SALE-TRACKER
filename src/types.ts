@@ -104,11 +104,16 @@ export const DEFAULT_PAYMENT_LABELS: Record<PaymentMethod, string> = {
   OTHER_UPI: 'Other UPI',
 };
 
+export const TRUST_UPI_ID = 'Mswipe.1420101426000874@axisbank';
+export const TRUST_UPI_PHONE = '9497351377';
+export const TRUST_UPI_NAME = 'St.Casimir charitable Trust Kadavoor';
+export const TRUST_UPI_QR_IMAGE = '/assets/aistudio/Untitled-1_97623b8e.jpg';
+
 export const getDefaultPaymentMethodsList = (customPaymentLabels?: Record<string, string>): CustomPaymentMethod[] => {
   return [
     { id: 'CASH', label: customPaymentLabels?.CASH || 'Cash', isDisabled: false, isSystem: true },
     { id: 'CREDIT', label: customPaymentLabels?.CREDIT || 'Credit', isDisabled: false, isSystem: true },
-    { id: 'TRUST GPAY', label: customPaymentLabels?.['TRUST GPAY'] || 'TRUST GPAY', isDisabled: false, isSystem: false },
+    { id: 'TRUST GPAY', label: customPaymentLabels?.['TRUST GPAY'] || 'TRUST GPAY', isDisabled: false, isSystem: false, upiId: TRUST_UPI_ID },
     { id: 'SOFIA GPAY', label: customPaymentLabels?.['SOFIA GPAY'] || 'SOFIA GPAY', isDisabled: false, isSystem: false },
     { id: 'JOHNY GPAY', label: customPaymentLabels?.['JOHNY GPAY'] || 'JOHNY GPAY', isDisabled: false, isSystem: false },
     { id: 'OTHER_UPI', label: customPaymentLabels?.OTHER_UPI || 'Other UPI', isDisabled: false, isSystem: false }

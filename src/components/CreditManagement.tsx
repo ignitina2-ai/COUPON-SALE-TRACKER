@@ -27,7 +27,7 @@ import {
   ChevronDown,
   ChevronUp
 } from 'lucide-react';
-import { Transaction, CreditSettings, PaymentMethod, DEFAULT_PAYMENT_LABELS, CustomPaymentMethod } from '@/types';
+import { Transaction, CreditSettings, PaymentMethod, DEFAULT_PAYMENT_LABELS, CustomPaymentMethod, TRUST_UPI_ID, TRUST_UPI_NAME, TRUST_UPI_PHONE, TRUST_UPI_QR_IMAGE } from '@/types';
 import { cn, calculateCouponRangeFromBookString } from '@/lib/utils';
 import { format, differenceInDays } from 'date-fns';
 import { jsPDF } from 'jspdf';
@@ -744,7 +744,8 @@ const CreditManagement: React.FC<CreditManagementProps> = ({
 
               {paymentModal.paymentMethod !== 'CASH' && (() => {
                 const matchedMethod = (paymentMethodsList || []).find(m => m.id === paymentModal.paymentMethod);
-                const currentUpiId = matchedMethod?.upiId;
+                const isTrustUpi = paymentModal.paymentMethod === 'TRUST GPAY';
+                const currentUpiId = matchedMethod?.upiId?.trim() || (isTrustUpi ? TRUST_UPI_ID : '');
                 const currentLabel = matchedMethod?.label || paymentModal.paymentMethod;
 
                 return (
@@ -756,7 +757,9 @@ const CreditManagement: React.FC<CreditManagementProps> = ({
                         </div>
                         <div>
                           <h4 className="text-[11px] font-bold text-slate-800">QR Code for Credit Payment</h4>
-                          <p className="text-[9px] text-slate-500 font-medium">Scan-and-pay for credit clearance</p>
+                          <p className="text-[9px] text-slate-500 font-medium">
+                            {isTrustUpi ? TRUST_UPI_NAME : 'Scan-and-pay for credit clearance'}
+                          </p>
                         </div>
                       </div>
                       {currentUpiId ? (
@@ -791,7 +794,13 @@ const CreditManagement: React.FC<CreditManagementProps> = ({
                         </div>
                         
                         <div className="p-2 bg-white border border-slate-100 rounded-xl shadow-inner flex items-center justify-center">
-                          {paymentModal.amount > 0 ? (
+                          {isTrustUpi ? (
+                            <img
+                              src={TRUST_UPI_QR_IMAGE}
+                              alt="SCC Trust UPI Payment QR Code"
+                              className="w-48 max-w-full h-auto rounded-lg object-contain"
+                            />
+                          ) : paymentModal.amount > 0 ? (
                             <img
                               src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(
                                 `upi://pay?pa=${currentUpiId}&pn=${encodeURIComponent(currentLabel)}&am=${paymentModal.amount}&cu=INR`
@@ -809,9 +818,16 @@ const CreditManagement: React.FC<CreditManagementProps> = ({
                         </div>
 
                         <div className="space-y-1 w-full max-w-xs">
-                          <div className="text-xs font-black text-slate-800">
-                            ₹{paymentModal.amount.toLocaleString('en-IN')}
-                          </div>
+                          {paymentModal.amount > 0 && (
+                            <div className="text-xs font-black text-slate-800">
+                              ₹{paymentModal.amount.toLocaleString('en-IN')}
+                            </div>
+                          )}
+                          {isTrustUpi && (
+                            <div className="text-[10px] font-bold text-[#0A3C6E]">
+                              {TRUST_UPI_NAME} · {TRUST_UPI_PHONE}
+                            </div>
+                          )}
                           <div className="flex items-center justify-center gap-1 bg-slate-50 border border-slate-100 rounded-lg py-0.5 px-2.5 w-fit mx-auto">
                             <span className="font-mono text-[9px] text-slate-600 font-semibold">{currentUpiId}</span>
                             <button

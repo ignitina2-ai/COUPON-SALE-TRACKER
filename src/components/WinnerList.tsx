@@ -4,8 +4,6 @@ import {
   Search,
   Share2,
   FileDown,
-  LayoutGrid,
-  Table as TableIcon,
   Check,
   Loader2,
   X,
@@ -53,7 +51,6 @@ interface WinnerListProps {
 
 type WinnerFilter = 'ALL' | 'DECLARED' | 'COLLECTED' | 'PENDING';
 type SortOrder = 'ASC' | 'DESC';
-type ViewMode = 'table' | 'grid';
 
 const WinnerList: React.FC<WinnerListProps> = ({
   transactions = [],
@@ -77,10 +74,6 @@ const WinnerList: React.FC<WinnerListProps> = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [filterMode, setFilterMode] = useState<WinnerFilter>('ALL');
   const [sortOrder, setSortOrder] = useState<SortOrder>('ASC');
-  const [viewMode, setViewMode] = useState<ViewMode>('grid');
-  const [isMobileScreen, setIsMobileScreen] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth < 768 : false
-  );
 
   const winnersRef = useRef<PrizeWinnerMap>(winners);
   useEffect(() => {
@@ -98,12 +91,6 @@ const WinnerList: React.FC<WinnerListProps> = ({
   useEffect(() => {
     canModifyRef.current = canModify;
   }, [canModify]);
-
-  useEffect(() => {
-    const handleResize = () => setIsMobileScreen(window.innerWidth < 768);
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
 
   useEffect(() => {
     const unsub = subscribeToPrizeWinners(
@@ -528,8 +515,6 @@ const WinnerList: React.FC<WinnerListProps> = ({
     return () => clearTimeout(t);
   }, [statusMessage]);
 
-  const effectiveViewMode: ViewMode = isMobileScreen && viewMode === 'table' ? viewMode : viewMode;
-
   return (
     <div className="space-y-4 sm:space-y-5 pb-12">
       {/* Print-Only Header */}
@@ -679,8 +664,8 @@ const WinnerList: React.FC<WinnerListProps> = ({
               ))}
             </div>
 
-            {/* Order Dropdown & Table/Card View Switcher */}
-            <div className="grid grid-cols-2 sm:flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
+            {/* Order Dropdown */}
+            <div className="flex items-center w-full sm:w-auto">
               {/* Order Dropdown (1-111 / 111-1) */}
               <div className="flex items-center gap-1 p-0.5 sm:p-1 bg-slate-100 rounded-lg sm:rounded-xl w-full sm:w-auto">
                 <ArrowUpDown size={12} className="text-[#0A3C6E] ml-1.5 shrink-0" />
@@ -693,36 +678,6 @@ const WinnerList: React.FC<WinnerListProps> = ({
                   <option value="ASC">1 - 111</option>
                   <option value="DESC">111 - 1</option>
                 </select>
-              </div>
-
-              {/* Table / Card View Toggle */}
-              <div className="grid grid-cols-2 sm:flex items-center gap-1 p-0.5 sm:p-1 bg-slate-100 rounded-lg sm:rounded-xl w-full sm:w-auto">
-                <button
-                  type="button"
-                  onClick={() => setViewMode('table')}
-                  className={cn(
-                    'h-7 sm:h-8 px-2 sm:px-2.5 py-0.5 rounded-md sm:rounded-lg text-[11px] sm:text-xs font-black inline-flex items-center justify-center gap-1 transition cursor-pointer whitespace-nowrap',
-                    effectiveViewMode === 'table'
-                      ? 'bg-white text-[#0A3C6E] shadow-2xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  )}
-                >
-                  <TableIcon size={13} />
-                  <span>Table</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode('grid')}
-                  className={cn(
-                    'h-7 sm:h-8 px-2 sm:px-2.5 py-0.5 rounded-md sm:rounded-lg text-[11px] sm:text-xs font-black inline-flex items-center justify-center gap-1 transition cursor-pointer whitespace-nowrap',
-                    effectiveViewMode === 'grid'
-                      ? 'bg-white text-[#0A3C6E] shadow-2xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  )}
-                >
-                  <LayoutGrid size={13} />
-                  <span>Cards</span>
-                </button>
               </div>
             </div>
           </div>
@@ -783,233 +738,6 @@ const WinnerList: React.FC<WinnerListProps> = ({
             <p className="text-xs text-slate-500">
               Try clearing the search box or switching to All prizes.
             </p>
-          </div>
-        ) : effectiveViewMode === 'table' ? (
-          <div className="bg-white rounded-2xl border border-slate-200/90 overflow-hidden shadow-xs">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs sm:text-sm">
-                <thead>
-                  <tr className="bg-[#0A3C6E] text-white text-[11px] font-black uppercase tracking-wider">
-                    <th className="py-3 px-3.5 whitespace-nowrap">Prize Number</th>
-                    <th className="py-3 px-3.5 min-w-[240px]">Sponsor Name</th>
-                    <th className="py-3 px-3.5 min-w-[210px]">Winner Coupon No.</th>
-                    {canShare && <th className="py-3 px-3 text-center whitespace-nowrap">Share</th>}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {filteredPrizes.map((p) => {
-                    const entry = winners[p.prize_no];
-                    const savedVal = entry?.couponNumber || '';
-                    const inputVal = couponDrafts[p.prize_no] !== undefined ? couponDrafts[p.prize_no] : savedVal;
-                    const hasWinner = inputVal.trim() !== '';
-                    const isCollected = Boolean(entry?.collected);
-                    const isExpanded = Boolean(expandedCollected[p.prize_no]);
-                    const collectorNameVal = collectorDrafts[p.prize_no]?.name ?? entry?.collectorName ?? '';
-                    const collectorPhoneVal = collectorDrafts[p.prize_no]?.phone ?? entry?.collectorPhone ?? '';
-                    const isSaving = savingPrizeNo === p.prize_no;
-                    const isSaved = savedPrizeNo === p.prize_no;
-                    const buyer = buyerMatchesByPrize[p.prize_no];
-
-                    return (
-                      <tr
-                        key={p.prize_no}
-                        className={cn(
-                          'transition-colors',
-                          isCollected
-                            ? 'bg-slate-100/80 hover:bg-slate-200/60'
-                            : hasWinner
-                              ? 'bg-emerald-50/35 hover:bg-emerald-50/60'
-                              : 'hover:bg-slate-50/80'
-                        )}
-                      >
-                        <td className="py-3 px-3.5 align-top whitespace-nowrap">
-                          <div className="font-black text-[#0A3C6E] tabular-nums">{p.prize_no}</div>
-                          <div className="text-[11px] font-bold text-slate-600 mt-0.5 max-w-[180px] whitespace-normal">
-                            {p.prize_item}
-                          </div>
-                        </td>
-
-                        <td className="py-3 px-3.5 align-top">
-                          <p className="font-malayalam text-xs sm:text-[13px] font-bold text-slate-800 leading-snug">
-                            {p.display_sponsor || '-'}
-                          </p>
-                        </td>
-
-                        <td className="py-3 px-3.5 align-top">
-                          <div className="flex items-center gap-1.5">
-                            <div className="relative flex-1 min-w-[130px] max-w-[200px]">
-                              <Ticket
-                                size={13}
-                                className={cn(
-                                  'absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none',
-                                  hasWinner ? 'text-emerald-700' : 'text-slate-400'
-                                )}
-                              />
-                              <input
-                                type="text"
-                                inputMode="text"
-                                disabled={!canModify}
-                                placeholder="Enter coupon no."
-                                value={inputVal}
-                                onChange={(e) => handleCouponDraftChange(p.prize_no, e.target.value)}
-                                onBlur={(e) => commitCouponDraft(p.prize_no, e.target.value)}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter') {
-                                    commitCouponDraft(p.prize_no, (e.target as HTMLInputElement).value);
-                                    (e.target as HTMLInputElement).blur();
-                                  }
-                                }}
-                                aria-label={`Winner coupon number for ${p.prize_no}`}
-                                className={cn(
-                                  'w-full min-h-[38px] sm:min-h-[34px] pl-8 pr-7 py-1 text-xs font-black rounded-xl border-[1.5px] tabular-nums focus:outline-none focus:ring-2 transition',
-                                  hasWinner
-                                    ? 'bg-white border-emerald-400 text-emerald-950 focus:border-emerald-600 focus:ring-emerald-500/20'
-                                    : 'bg-white border-slate-300 text-slate-900 focus:border-[#1783C1] focus:ring-[#1783C1]/20',
-                                  !canModify && 'bg-slate-100 text-slate-500 cursor-not-allowed'
-                                )}
-                              />
-                              {canModify && inputVal && (
-                                <button
-                                  type="button"
-                                  onClick={() => commitCouponDraft(p.prize_no, '')}
-                                  title="Clear winner coupon number"
-                                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-rose-600 cursor-pointer"
-                                >
-                                  <X size={13} />
-                                </button>
-                              )}
-                            </div>
-
-                            {isSaving ? (
-                              <Loader2 size={14} className="text-[#1783C1] animate-spin shrink-0" />
-                            ) : isSaved ? (
-                              <CheckCircle2 size={15} className="text-emerald-600 shrink-0" />
-                            ) : null}
-                          </div>
-
-                          {buyer && (
-                            <p className="mt-1 text-[11px] font-bold text-emerald-800 flex items-center gap-1">
-                              <UserCheck size={12} className="shrink-0 text-emerald-600" />
-                              <span>
-                                Coupon Seller: {buyer.name}
-                                {buyer.area ? ` · ${buyer.area}` : ''}
-                                {buyer.phone ? ` · ${buyer.phone}` : ''}
-                              </span>
-                            </p>
-                          )}
-
-                          {/* Collapsible Collected Section (Table View) */}
-                          <div className="mt-2 max-w-[260px]">
-                            <button
-                              type="button"
-                              onClick={() => toggleCollectedExpand(p.prize_no)}
-                              className={cn(
-                                'w-full flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-black transition cursor-pointer',
-                                isCollected
-                                  ? 'bg-teal-50 border-teal-200 text-teal-800 hover:bg-teal-100/70'
-                                  : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
-                              )}
-                            >
-                              <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
-                                <PackageCheck size={12} className={cn('shrink-0', isCollected ? 'text-teal-700' : 'text-slate-400')} />
-                                <span className="truncate">
-                                  {isCollected
-                                    ? `Collected${collectorNameVal.trim() ? ` · ${collectorNameVal.trim()}` : ''}`
-                                    : canModify
-                                      ? 'Mark Collected'
-                                      : 'Collection Status'}
-                                </span>
-                              </span>
-                              {isExpanded ? <ChevronUp size={13} className="shrink-0" /> : <ChevronDown size={13} className="shrink-0" />}
-                            </button>
-
-                            {isExpanded && (
-                              <div className="mt-1.5 p-2.5 rounded-lg border border-slate-200 bg-slate-50/80 space-y-2">
-                                <label
-                                  className={cn(
-                                    'flex items-center gap-2 text-[11px] font-black select-none',
-                                    canModify ? 'cursor-pointer text-slate-800' : 'cursor-not-allowed text-slate-500'
-                                  )}
-                                >
-                                  <input
-                                    type="checkbox"
-                                    checked={isCollected}
-                                    disabled={!canModify}
-                                    onChange={() => handleToggleCollected(p.prize_no)}
-                                    className="w-4 h-4 rounded accent-teal-700 cursor-pointer disabled:cursor-not-allowed"
-                                  />
-                                  <span className={isCollected ? 'text-teal-800' : ''}>
-                                    {isCollected ? 'Prize Collected' : 'Mark as Collected'}
-                                  </span>
-                                </label>
-
-                                <div className="relative">
-                                  <User size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-                                  <input
-                                    type="text"
-                                    disabled={!canModify}
-                                    placeholder="Collected person name"
-                                    value={collectorNameVal}
-                                    onChange={(e) => handleCollectorDraftChange(p.prize_no, 'name', e.target.value)}
-                                    onBlur={(e) => commitCollectorDraft(p.prize_no, 'name', e.target.value)}
-                                    onKeyDown={(e) => {
-                                      if (e.key === 'Enter') {
-                                        commitCollectorDraft(p.prize_no, 'name', (e.target as HTMLInputElement).value);
-                                        (e.target as HTMLInputElement).blur();
-                                      }
-                                    }}
-                                    className="w-full h-8 pl-7 pr-2.5 text-[11px] font-semibold bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-teal-600 disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed"
-                                  />
-                                </div>
-
-                                <div className="relative">
-                                  <Phone size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-                                  <input
-                                    type="tel"
-                                    inputMode="tel"
-                                    disabled={!canModify}
-                                    placeholder="Contact number"
-                                    value={collectorPhoneVal}
-                                    onChange={(e) => handleCollectorDraftChange(p.prize_no, 'phone', e.target.value)}
-                                    onBlur={(e) => commitCollectorDraft(p.prize_no, 'phone', e.target.value)}
-                                    onKeyDown={(e) => {
-                                      if (e.key === 'Enter') {
-                                        commitCollectorDraft(p.prize_no, 'phone', (e.target as HTMLInputElement).value);
-                                        (e.target as HTMLInputElement).blur();
-                                      }
-                                    }}
-                                    className="w-full h-8 pl-7 pr-2.5 text-[11px] font-semibold tabular-nums bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-teal-600 disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed"
-                                  />
-                                </div>
-                              </div>
-                            )}
-                          </div>
-                        </td>
-
-                        {canShare && (
-                          <td className="py-3 px-3 text-center align-top">
-                            <button
-                              type="button"
-                              onClick={() => void handleShareSinglePrize(p)}
-                              disabled={sharingPrizeNo === p.prize_no}
-                              title={`Share ${p.prize_no} winner card`}
-                              aria-label={`Share ${p.prize_no} winner`}
-                              className="min-h-[38px] min-w-[38px] sm:min-h-[34px] sm:min-w-[34px] inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white hover:bg-[#EAF4FB] text-[#0A3C6E] transition cursor-pointer active:scale-95 disabled:opacity-60"
-                            >
-                              {sharingPrizeNo === p.prize_no ? (
-                                <Loader2 size={14} className="animate-spin" />
-                              ) : (
-                                <Share2 size={14} />
-                              )}
-                            </button>
-                          </td>
-                        )}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
           </div>
         ) : (
           /* CARD VIEW */

@@ -17,7 +17,7 @@ import {
   Copy,
   Check
 } from 'lucide-react';
-import { Transaction, PaymentMethod, COUPON_PRICE, COUPONS_PER_BOOK, CustomPaymentMethod } from '@/types';
+import { Transaction, PaymentMethod, COUPON_PRICE, COUPONS_PER_BOOK, CustomPaymentMethod, TRUST_UPI_ID, TRUST_UPI_NAME, TRUST_UPI_PHONE, TRUST_UPI_QR_IMAGE } from '@/types';
 import { cn, calculateCouponRangeFromBookString } from '@/lib/utils';
 import { checkTransactionDuplicate } from '@/lib/duplicateCheck';
 
@@ -820,7 +820,8 @@ const TransactionForm: React.FC<TransactionFormProps> = ({
 
         {formData.paymentMethod !== 'CASH' && formData.paymentMethod !== 'CREDIT' && (() => {
           const matchedMethod = (paymentMethodsList || []).find(m => m.id === formData.paymentMethod);
-          const currentUpiId = matchedMethod?.upiId;
+          const isTrustUpi = formData.paymentMethod === 'TRUST GPAY';
+          const currentUpiId = matchedMethod?.upiId?.trim() || (isTrustUpi ? TRUST_UPI_ID : '');
           const currentLabel = matchedMethod?.label || formData.paymentMethod;
 
           return (
@@ -832,7 +833,9 @@ const TransactionForm: React.FC<TransactionFormProps> = ({
                   </div>
                   <div>
                     <h4 className="text-xs font-bold text-slate-800">QR Code Payment Option</h4>
-                    <p className="text-[10px] text-slate-500 font-medium">Generate instant scan-and-pay code</p>
+                    <p className="text-[10px] text-slate-500 font-medium">
+                      {isTrustUpi ? TRUST_UPI_NAME : 'Generate instant scan-and-pay code'}
+                    </p>
                   </div>
                 </div>
                 {currentUpiId ? (
@@ -868,8 +871,14 @@ const TransactionForm: React.FC<TransactionFormProps> = ({
                   </div>
                   
                   {/* QR Code Container */}
-                  <div className="p-3 bg-white border border-slate-100 rounded-2xl shadow-inner flex items-center justify-center">
-                    {totalAmount > 0 ? (
+                  <div className="p-2.5 bg-white border border-slate-100 rounded-2xl shadow-inner flex items-center justify-center">
+                    {isTrustUpi ? (
+                      <img
+                        src={TRUST_UPI_QR_IMAGE}
+                        alt="SCC Trust UPI Payment QR Code"
+                        className="w-56 max-w-full h-auto rounded-lg object-contain"
+                      />
+                    ) : totalAmount > 0 ? (
                       <img
                         src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(
                           `upi://pay?pa=${currentUpiId}&pn=${encodeURIComponent(currentLabel)}&am=${totalAmount}&cu=INR`
@@ -887,9 +896,16 @@ const TransactionForm: React.FC<TransactionFormProps> = ({
                   </div>
 
                   <div className="space-y-1 w-full max-w-xs">
-                    <div className="text-sm font-black text-slate-800">
-                      ₹{totalAmount.toLocaleString('en-IN')}
-                    </div>
+                    {totalAmount > 0 && (
+                      <div className="text-sm font-black text-slate-800">
+                        ₹{totalAmount.toLocaleString('en-IN')}
+                      </div>
+                    )}
+                    {isTrustUpi && (
+                      <div className="text-[11px] font-bold text-[#0A3C6E]">
+                        {TRUST_UPI_NAME} · {TRUST_UPI_PHONE}
+                      </div>
+                    )}
                     <div className="flex items-center justify-center gap-1 bg-slate-50 border border-slate-100 rounded-lg py-1 px-3.5 w-fit mx-auto">
                       <span className="font-mono text-[10px] text-slate-600 font-semibold">{currentUpiId}</span>
                       <button
