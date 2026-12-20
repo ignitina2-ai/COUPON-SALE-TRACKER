@@ -15,8 +15,13 @@ import {
   CheckCircle2,
   Clock,
   ArrowUpDown,
+  ChevronDown,
+  ChevronUp,
+  Phone,
+  User,
+  PackageCheck,
 } from 'lucide-react';
-import { INITIAL_PRIZES_DATA, PrizeItem, PrizeWinnerMap } from '@/data/prizesData';
+import { INITIAL_PRIZES_DATA, PrizeItem, PrizeWinnerEntry, PrizeWinnerMap } from '@/data/prizesData';
 import { Transaction } from '@/types';
 import { cn } from '@/lib/utils';
 import { auth } from '@/lib/firebase';
@@ -25,7 +30,7 @@ import {
   findCouponBuyerMatch,
   isWinnerListAdmin,
   readLocalWinnersMap,
-  saveSinglePrizeWinnerToFirestore,
+  savePrizeWinnerEntryToFirestore,
   setDirtyWinnerEntry,
   subscribeToPrizeWinners,
   writeLocalWinnersMap,
@@ -45,7 +50,7 @@ interface WinnerListProps {
   logoUrl?: string;
 }
 
-type WinnerFilter = 'ALL' | 'DECLARED' | 'PENDING';
+type WinnerFilter = 'ALL' | 'DECLARED' | 'COLLECTED' | 'PENDING';
 type SortOrder = 'ASC' | 'DESC';
 type ViewMode = 'table' | 'grid';
 
@@ -58,6 +63,8 @@ const WinnerList: React.FC<WinnerListProps> = ({
   const [prizes] = useState<PrizeItem[]>(INITIAL_PRIZES_DATA);
   const [winners, setWinners] = useState<PrizeWinnerMap>(() => readLocalWinnersMap());
   const [couponDrafts, setCouponDrafts] = useState<Record<string, string>>({});
+  const [collectorDrafts, setCollectorDrafts] = useState<Record<string, { name?: string; phone?: string }>>({});
+  const [expandedCollected, setExpandedCollected] = useState<Record<string, boolean>>({});
   const [savingPrizeNo, setSavingPrizeNo] = useState<string | null>(null);
   const [savedPrizeNo, setSavedPrizeNo] = useState<string | null>(null);
   const [sharingPrizeNo, setSharingPrizeNo] = useState<string | null>(null);
@@ -79,7 +86,7 @@ const WinnerList: React.FC<WinnerListProps> = ({
     winnersRef.current = winners;
   }, [winners]);
 
-  const pendingEditsRef = useRef<Record<string, { prizeNo: string; couponNumber: string }>>({});
+  const pendingEditsRef = useRef<Record<string, Partial<PrizeWinnerEntry>>>({});
   const debounceTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 
   const effectiveEmail = (auth.currentUser?.email || userEmail || '').toLowerCase().trim();
@@ -109,22 +116,49 @@ const WinnerList: React.FC<WinnerListProps> = ({
     return () => unsub();
   }, []);
 
-  const persistWinnerCoupon = async (prizeNo: string, rawValue: string, showSavedBadge = true) => {
+  const persistWinnerEntry = async (
+    prizeNo: string,
+    patch: Partial<PrizeWinnerEntry>,
+    showSavedBadge = true
+  ) => {
     if (!canModifyRef.current || !isWinnerListAdmin(auth.currentUser?.email || userEmail)) {
       return;
     }
-    const trimmed = rawValue.trim();
-    const existing = (winnersRef.current[prizeNo]?.couponNumber || '').trim();
-    if (trimmed === existing && !pendingEditsRef.current[prizeNo]) {
+
+    const current = winnersRef.current[prizeNo] || { couponNumber: '' };
+    const nextCoupon =
+      patch.couponNumber !== undefined ? patch.couponNumber.trim() : (current.couponNumber || '').trim();
+    const nextCollected =
+      patch.collected !== undefined ? Boolean(patch.collected) : Boolean(current.collected);
+    const nextCollectorName =
+      patch.collectorName !== undefined ? patch.collectorName.trim() : (current.collectorName || '').trim();
+    const nextCollectorPhone =
+      patch.collectorPhone !== undefined ? patch.collectorPhone.trim() : (current.collectorPhone || '').trim();
+    const nextCollectedAt = nextCollected
+      ? patch.collectedAt || current.collectedAt || new Date().toISOString()
+      : '';
+
+    const hasPending = Boolean(pendingEditsRef.current[prizeNo]);
+    const noChange =
+      nextCoupon === (current.couponNumber || '').trim() &&
+      nextCollected === Boolean(current.collected) &&
+      nextCollectorName === (current.collectorName || '').trim() &&
+      nextCollectorPhone === (current.collectorPhone || '').trim();
+
+    if (noChange && !hasPending) {
       return;
     }
 
     const updatedAt = new Date().toISOString();
     const email = auth.currentUser?.email || userEmail || '';
-    const nextEntry = {
-      couponNumber: trimmed,
+    const nextEntry: PrizeWinnerEntry = {
+      couponNumber: nextCoupon,
       updatedAt,
       updatedBy: email,
+      collected: nextCollected,
+      collectorName: nextCollectorName,
+      collectorPhone: nextCollectorPhone,
+      collectedAt: nextCollectedAt,
     };
 
     const nextMap: PrizeWinnerMap = {
@@ -139,10 +173,10 @@ const WinnerList: React.FC<WinnerListProps> = ({
 
     setSavingPrizeNo(prizeNo);
     try {
-      const res = await saveSinglePrizeWinnerToFirestore(prizeNo, trimmed, email);
+      const res = await savePrizeWinnerEntryToFirestore(prizeNo, nextEntry, email);
       if (res.success) {
         if (!res.pending) {
-          clearDirtyWinnerEntry(prizeNo, trimmed);
+          clearDirtyWinnerEntry(prizeNo, nextCoupon, updatedAt);
         }
         if (showSavedBadge) {
           setSavedPrizeNo(prizeNo);
@@ -167,18 +201,19 @@ const WinnerList: React.FC<WinnerListProps> = ({
       });
       const pending = { ...pendingEditsRef.current };
       Object.keys(pending).forEach((prizeNo) => {
-        const item = pending[prizeNo];
-        if (item) {
-          void persistWinnerCoupon(item.prizeNo, item.couponNumber, false);
+        const patch = pending[prizeNo];
+        if (patch) {
+          void persistWinnerEntry(prizeNo, patch, false);
         }
       });
     };
   }, []);
 
-  const handleCouponDraftChange = (prizeNo: string, value: string) => {
-    if (!canModify) return;
-    setCouponDrafts((prev) => ({ ...prev, [prizeNo]: value }));
-    pendingEditsRef.current[prizeNo] = { prizeNo, couponNumber: value };
+  const schedulePrizePatch = (prizeNo: string, patch: Partial<PrizeWinnerEntry>) => {
+    pendingEditsRef.current[prizeNo] = {
+      ...(pendingEditsRef.current[prizeNo] || {}),
+      ...patch,
+    };
 
     if (debounceTimersRef.current[prizeNo]) {
       clearTimeout(debounceTimersRef.current[prizeNo]);
@@ -187,9 +222,15 @@ const WinnerList: React.FC<WinnerListProps> = ({
       delete debounceTimersRef.current[prizeNo];
       const latest = pendingEditsRef.current[prizeNo];
       if (latest) {
-        void persistWinnerCoupon(latest.prizeNo, latest.couponNumber, true);
+        void persistWinnerEntry(prizeNo, latest, true);
       }
     }, 700);
+  };
+
+  const handleCouponDraftChange = (prizeNo: string, value: string) => {
+    if (!canModify) return;
+    setCouponDrafts((prev) => ({ ...prev, [prizeNo]: value }));
+    schedulePrizePatch(prizeNo, { couponNumber: value });
   };
 
   const commitCouponDraft = (prizeNo: string, value: string) => {
@@ -198,25 +239,98 @@ const WinnerList: React.FC<WinnerListProps> = ({
       clearTimeout(debounceTimersRef.current[prizeNo]);
       delete debounceTimersRef.current[prizeNo];
     }
+    const existingPending = pendingEditsRef.current[prizeNo] || {};
     setCouponDrafts((prev) => {
       if (!(prizeNo in prev)) return prev;
       const next = { ...prev };
       delete next[prizeNo];
       return next;
     });
-    void persistWinnerCoupon(prizeNo, value, true);
+    void persistWinnerEntry(prizeNo, { ...existingPending, couponNumber: value }, true);
+  };
+
+  const handleCollectorDraftChange = (prizeNo: string, field: 'name' | 'phone', value: string) => {
+    if (!canModify) return;
+    setCollectorDrafts((prev) => ({
+      ...prev,
+      [prizeNo]: {
+        ...(prev[prizeNo] || {}),
+        [field]: value,
+      },
+    }));
+    schedulePrizePatch(prizeNo, field === 'name' ? { collectorName: value } : { collectorPhone: value });
+  };
+
+  const commitCollectorDraft = (prizeNo: string, field: 'name' | 'phone', value: string) => {
+    if (!canModify) return;
+    if (debounceTimersRef.current[prizeNo]) {
+      clearTimeout(debounceTimersRef.current[prizeNo]);
+      delete debounceTimersRef.current[prizeNo];
+    }
+    const existingPending = pendingEditsRef.current[prizeNo] || {};
+    setCollectorDrafts((prev) => {
+      const current = prev[prizeNo];
+      if (!current || !(field in current)) return prev;
+      const updated = { ...current };
+      delete updated[field];
+      const next = { ...prev };
+      if (Object.keys(updated).length === 0) {
+        delete next[prizeNo];
+      } else {
+        next[prizeNo] = updated;
+      }
+      return next;
+    });
+    void persistWinnerEntry(
+      prizeNo,
+      {
+        ...existingPending,
+        ...(field === 'name' ? { collectorName: value } : { collectorPhone: value }),
+      },
+      true
+    );
+  };
+
+  const handleToggleCollected = (prizeNo: string) => {
+    if (!canModify) return;
+    if (debounceTimersRef.current[prizeNo]) {
+      clearTimeout(debounceTimersRef.current[prizeNo]);
+      delete debounceTimersRef.current[prizeNo];
+    }
+    const currentEntry = winnersRef.current[prizeNo];
+    const nextCollected = !Boolean(currentEntry?.collected);
+    const existingPending = pendingEditsRef.current[prizeNo] || {};
+    const draft = collectorDrafts[prizeNo];
+    void persistWinnerEntry(
+      prizeNo,
+      {
+        ...existingPending,
+        collected: nextCollected,
+        ...(draft?.name !== undefined ? { collectorName: draft.name } : {}),
+        ...(draft?.phone !== undefined ? { collectorPhone: draft.phone } : {}),
+        collectedAt: nextCollected ? new Date().toISOString() : '',
+      },
+      true
+    );
+  };
+
+  const toggleCollectedExpand = (prizeNo: string) => {
+    setExpandedCollected((prev) => ({ ...prev, [prizeNo]: !prev[prizeNo] }));
   };
 
   const stats = useMemo(() => {
     const total = prizes.length;
     let declared = 0;
+    let collected = 0;
     prizes.forEach((p) => {
-      const val = (winners[p.prize_no]?.couponNumber || '').trim();
-      if (val) declared++;
+      const entry = winners[p.prize_no];
+      if ((entry?.couponNumber || '').trim()) declared++;
+      if (entry?.collected) collected++;
     });
     return {
       total,
       declared,
+      collected,
       pending: total - declared,
     };
   }, [prizes, winners]);
@@ -228,11 +342,16 @@ const WinnerList: React.FC<WinnerListProps> = ({
   const filteredPrizes = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
     return orderedPrizes.filter((p) => {
-      const savedCoupon = (winners[p.prize_no]?.couponNumber || '').trim();
+      const entry = winners[p.prize_no];
+      const savedCoupon = (entry?.couponNumber || '').trim();
       const draftCoupon = couponDrafts[p.prize_no];
       const activeCoupon = (draftCoupon !== undefined ? draftCoupon : savedCoupon).trim();
+      const isCollected = Boolean(entry?.collected);
+      const collectorName = (collectorDrafts[p.prize_no]?.name ?? entry?.collectorName ?? '').trim();
+      const collectorPhone = (collectorDrafts[p.prize_no]?.phone ?? entry?.collectorPhone ?? '').trim();
 
       if (filterMode === 'DECLARED' && !activeCoupon) return false;
+      if (filterMode === 'COLLECTED' && !isCollected) return false;
       if (filterMode === 'PENDING' && activeCoupon) return false;
 
       if (!q) return true;
@@ -240,10 +359,12 @@ const WinnerList: React.FC<WinnerListProps> = ({
         p.prize_no.toLowerCase().includes(q) ||
         p.prize_item.toLowerCase().includes(q) ||
         (p.display_sponsor || '').toLowerCase().includes(q) ||
-        activeCoupon.toLowerCase().includes(q)
+        activeCoupon.toLowerCase().includes(q) ||
+        collectorName.toLowerCase().includes(q) ||
+        collectorPhone.toLowerCase().includes(q)
       );
     });
-  }, [orderedPrizes, winners, couponDrafts, filterMode, searchTerm]);
+  }, [orderedPrizes, winners, couponDrafts, collectorDrafts, filterMode, searchTerm]);
 
   const buyerMatchesByPrize = useMemo(() => {
     const map: Record<string, Transaction | null> = {};
@@ -264,9 +385,11 @@ const WinnerList: React.FC<WinnerListProps> = ({
     const baseLabel =
       filterMode === 'DECLARED'
         ? 'Declared Winners'
-        : filterMode === 'PENDING'
-          ? 'Pending Draw'
-          : 'All Prizes';
+        : filterMode === 'COLLECTED'
+          ? 'Collected Prizes'
+          : filterMode === 'PENDING'
+            ? 'Pending Draw'
+            : 'All Prizes';
     const orderSuffix = sortOrder === 'DESC' ? ' · 111 - 1' : '';
     return { list: filteredPrizes, label: `${baseLabel}${orderSuffix}` };
   };
@@ -276,9 +399,20 @@ const WinnerList: React.FC<WinnerListProps> = ({
     setIsExportingPdf(true);
     try {
       const { list, label } = getExportSubset();
+      const exportWinners: PrizeWinnerMap = { ...winners };
+      Object.keys(collectorDrafts).forEach((prizeNo) => {
+        const draft = collectorDrafts[prizeNo];
+        if (!draft) return;
+        const base = exportWinners[prizeNo] || { couponNumber: '' };
+        exportWinners[prizeNo] = {
+          ...base,
+          ...(draft.name !== undefined ? { collectorName: draft.name } : {}),
+          ...(draft.phone !== undefined ? { collectorPhone: draft.phone } : {}),
+        };
+      });
       await exportWinnerListPDF({
         prizes: list,
-        winners,
+        winners: exportWinners,
         transactions,
         filterLabel: label,
         mode: 'download',
@@ -424,6 +558,8 @@ const WinnerList: React.FC<WinnerListProps> = ({
                 <span aria-hidden="true">·</span>
                 <span>Declared: <strong className="text-emerald-700 tabular-nums"><AnimatedNumber value={stats.declared} /></strong></span>
                 <span aria-hidden="true">·</span>
+                <span>Collected: <strong className="text-teal-700 tabular-nums"><AnimatedNumber value={stats.collected} /></strong></span>
+                <span aria-hidden="true">·</span>
                 <span>Pending: <strong className="text-amber-700 tabular-nums"><AnimatedNumber value={stats.pending} /></strong></span>
               </p>
             </div>
@@ -515,11 +651,12 @@ const WinnerList: React.FC<WinnerListProps> = ({
 
           <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2">
             {/* Segmented Filter */}
-            <div className="grid grid-cols-3 sm:flex items-center gap-1 p-0.5 sm:p-1 bg-slate-100 rounded-lg sm:rounded-xl w-full sm:w-auto">
+            <div className="grid grid-cols-2 sm:flex items-center gap-1 p-0.5 sm:p-1 bg-slate-100 rounded-lg sm:rounded-xl w-full sm:w-auto">
               {(
                 [
                   { id: 'ALL', label: `All (${stats.total})` },
                   { id: 'DECLARED', label: `Declared (${stats.declared})` },
+                  { id: 'COLLECTED', label: `Collected (${stats.collected})` },
                   { id: 'PENDING', label: `Pending (${stats.pending})` },
                 ] as const
               ).map((tab) => (
@@ -530,7 +667,9 @@ const WinnerList: React.FC<WinnerListProps> = ({
                   className={cn(
                     'h-7 sm:h-8 px-1.5 sm:px-3 py-0.5 rounded-md sm:rounded-lg text-[11px] sm:text-xs font-black transition cursor-pointer tabular-nums whitespace-nowrap text-center',
                     filterMode === tab.id
-                      ? 'bg-[#0A3C6E] text-white shadow-2xs'
+                      ? tab.id === 'COLLECTED'
+                        ? 'bg-teal-700 text-white shadow-2xs'
+                        : 'bg-[#0A3C6E] text-white shadow-2xs'
                       : 'text-slate-600 hover:text-slate-900'
                   )}
                 >
@@ -603,8 +742,10 @@ const WinnerList: React.FC<WinnerListProps> = ({
           </thead>
           <tbody>
             {filteredPrizes.map((p, idx) => {
-              const coupon = (winners[p.prize_no]?.couponNumber || '').trim();
+              const entry = winners[p.prize_no];
+              const coupon = (entry?.couponNumber || '').trim();
               const buyer = buyerMatchesByPrize[p.prize_no];
+              const isCollected = Boolean(entry?.collected);
               return (
                 <tr key={`print-${p.prize_no}`} className="border border-slate-300">
                   <td className="py-1.5 px-2.5 border border-slate-300 tabular-nums">{idx + 1}</td>
@@ -616,6 +757,12 @@ const WinnerList: React.FC<WinnerListProps> = ({
                     {buyer ? (
                       <div className="text-[10px] font-normal text-slate-600">
                         {buyer.name}{buyer.area ? ` · ${buyer.area}` : ''}
+                      </div>
+                    ) : null}
+                    {isCollected ? (
+                      <div className="text-[10px] font-bold text-teal-800 mt-0.5">
+                        Collected{entry?.collectorName ? `: ${entry.collectorName}` : ''}
+                        {entry?.collectorPhone ? ` (${entry.collectorPhone})` : ''}
                       </div>
                     ) : null}
                   </td>
@@ -650,9 +797,14 @@ const WinnerList: React.FC<WinnerListProps> = ({
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {filteredPrizes.map((p) => {
-                    const savedVal = winners[p.prize_no]?.couponNumber || '';
+                    const entry = winners[p.prize_no];
+                    const savedVal = entry?.couponNumber || '';
                     const inputVal = couponDrafts[p.prize_no] !== undefined ? couponDrafts[p.prize_no] : savedVal;
                     const hasWinner = inputVal.trim() !== '';
+                    const isCollected = Boolean(entry?.collected);
+                    const isExpanded = Boolean(expandedCollected[p.prize_no]);
+                    const collectorNameVal = collectorDrafts[p.prize_no]?.name ?? entry?.collectorName ?? '';
+                    const collectorPhoneVal = collectorDrafts[p.prize_no]?.phone ?? entry?.collectorPhone ?? '';
                     const isSaving = savingPrizeNo === p.prize_no;
                     const isSaved = savedPrizeNo === p.prize_no;
                     const buyer = buyerMatchesByPrize[p.prize_no];
@@ -662,7 +814,11 @@ const WinnerList: React.FC<WinnerListProps> = ({
                         key={p.prize_no}
                         className={cn(
                           'transition-colors',
-                          hasWinner ? 'bg-emerald-50/35 hover:bg-emerald-50/60' : 'hover:bg-slate-50/80'
+                          isCollected
+                            ? 'bg-slate-100/80 hover:bg-slate-200/60'
+                            : hasWinner
+                              ? 'bg-emerald-50/35 hover:bg-emerald-50/60'
+                              : 'hover:bg-slate-50/80'
                         )}
                       >
                         <td className="py-3 px-3.5 align-top whitespace-nowrap">
@@ -740,6 +896,93 @@ const WinnerList: React.FC<WinnerListProps> = ({
                               </span>
                             </p>
                           )}
+
+                          {/* Collapsible Collected Section (Table View) */}
+                          <div className="mt-2 max-w-[260px]">
+                            <button
+                              type="button"
+                              onClick={() => toggleCollectedExpand(p.prize_no)}
+                              className={cn(
+                                'w-full flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-black transition cursor-pointer',
+                                isCollected
+                                  ? 'bg-teal-50 border-teal-200 text-teal-800 hover:bg-teal-100/70'
+                                  : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                              )}
+                            >
+                              <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+                                <PackageCheck size={12} className={cn('shrink-0', isCollected ? 'text-teal-700' : 'text-slate-400')} />
+                                <span className="truncate">
+                                  {isCollected
+                                    ? `Collected${collectorNameVal.trim() ? ` · ${collectorNameVal.trim()}` : ''}`
+                                    : canModify
+                                      ? 'Mark Collected'
+                                      : 'Collection Status'}
+                                </span>
+                              </span>
+                              {isExpanded ? <ChevronUp size={13} className="shrink-0" /> : <ChevronDown size={13} className="shrink-0" />}
+                            </button>
+
+                            {isExpanded && (
+                              <div className="mt-1.5 p-2.5 rounded-lg border border-slate-200 bg-slate-50/80 space-y-2">
+                                <label
+                                  className={cn(
+                                    'flex items-center gap-2 text-[11px] font-black select-none',
+                                    canModify ? 'cursor-pointer text-slate-800' : 'cursor-not-allowed text-slate-500'
+                                  )}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={isCollected}
+                                    disabled={!canModify}
+                                    onChange={() => handleToggleCollected(p.prize_no)}
+                                    className="w-4 h-4 rounded accent-teal-700 cursor-pointer disabled:cursor-not-allowed"
+                                  />
+                                  <span className={isCollected ? 'text-teal-800' : ''}>
+                                    {isCollected ? 'Prize Collected' : 'Mark as Collected'}
+                                  </span>
+                                </label>
+
+                                <div className="relative">
+                                  <User size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                                  <input
+                                    type="text"
+                                    disabled={!canModify}
+                                    placeholder="Collected person name"
+                                    value={collectorNameVal}
+                                    onChange={(e) => handleCollectorDraftChange(p.prize_no, 'name', e.target.value)}
+                                    onBlur={(e) => commitCollectorDraft(p.prize_no, 'name', e.target.value)}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter') {
+                                        commitCollectorDraft(p.prize_no, 'name', (e.target as HTMLInputElement).value);
+                                        (e.target as HTMLInputElement).blur();
+                                      }
+                                    }}
+                                    className="w-full h-8 pl-7 pr-2.5 text-[11px] font-semibold bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-teal-600 disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed"
+                                  />
+                                </div>
+
+                                <div className="relative">
+                                  <Phone size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                                  <input
+                                    type="tel"
+                                    inputMode="tel"
+                                    disabled={!canModify}
+                                    placeholder="Contact number"
+                                    value={collectorPhoneVal}
+                                    onChange={(e) => handleCollectorDraftChange(p.prize_no, 'phone', e.target.value)}
+                                    onBlur={(e) => commitCollectorDraft(p.prize_no, 'phone', e.target.value)}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter') {
+                                        commitCollectorDraft(p.prize_no, 'phone', (e.target as HTMLInputElement).value);
+                                        (e.target as HTMLInputElement).blur();
+                                      }
+                                    }}
+                                    className="w-full h-8 pl-7 pr-2.5 text-[11px] font-semibold tabular-nums bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-teal-600 disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed"
+                                  />
+                                </div>
+                              </div>
+                            )}
+                          </div>
                         </td>
 
                         {canShare && (
@@ -771,9 +1014,14 @@ const WinnerList: React.FC<WinnerListProps> = ({
           /* CARD VIEW */
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3">
             {filteredPrizes.map((p) => {
-              const savedVal = winners[p.prize_no]?.couponNumber || '';
+              const entry = winners[p.prize_no];
+              const savedVal = entry?.couponNumber || '';
               const inputVal = couponDrafts[p.prize_no] !== undefined ? couponDrafts[p.prize_no] : savedVal;
               const hasWinner = inputVal.trim() !== '';
+              const isCollected = Boolean(entry?.collected);
+              const isExpanded = Boolean(expandedCollected[p.prize_no]);
+              const collectorNameVal = collectorDrafts[p.prize_no]?.name ?? entry?.collectorName ?? '';
+              const collectorPhoneVal = collectorDrafts[p.prize_no]?.phone ?? entry?.collectorPhone ?? '';
               const isSaving = savingPrizeNo === p.prize_no;
               const isSaved = savedPrizeNo === p.prize_no;
               const buyer = buyerMatchesByPrize[p.prize_no];
@@ -783,13 +1031,21 @@ const WinnerList: React.FC<WinnerListProps> = ({
                   key={p.prize_no}
                   className={cn(
                     'bg-white rounded-xl sm:rounded-2xl border-[1.5px] overflow-hidden shadow-xs flex flex-col justify-between transition',
-                    hasWinner ? 'border-emerald-300' : 'border-slate-200'
+                    isCollected
+                      ? 'border-slate-400'
+                      : hasWinner
+                        ? 'border-emerald-300'
+                        : 'border-slate-200'
                   )}
                 >
                   <div
                     className={cn(
                       'px-3 py-2 sm:px-3.5 sm:py-2.5 flex items-center justify-between gap-2 text-white',
-                      hasWinner ? 'bg-emerald-600' : 'bg-[#0A3C6E]'
+                      isCollected
+                        ? 'bg-slate-600'
+                        : hasWinner
+                          ? 'bg-emerald-600'
+                          : 'bg-[#0A3C6E]'
                     )}
                   >
                     <div className="min-w-0">
@@ -798,9 +1054,15 @@ const WinnerList: React.FC<WinnerListProps> = ({
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="text-[10px] font-black uppercase tracking-wider text-white/90 inline-flex items-center gap-1">
-                        {hasWinner ? <CheckCircle2 size={11} /> : <Clock size={11} />}
-                        {hasWinner ? 'Declared' : 'Pending'}
+                      <span className="text-[10px] font-black uppercase tracking-wider text-white/95 inline-flex items-center gap-1">
+                        {isCollected ? (
+                          <PackageCheck size={11} />
+                        ) : hasWinner ? (
+                          <CheckCircle2 size={11} />
+                        ) : (
+                          <Clock size={11} />
+                        )}
+                        {isCollected ? 'Collected' : hasWinner ? 'Declared' : 'Pending'}
                       </span>
                       {canShare && (
                         <button
@@ -821,14 +1083,20 @@ const WinnerList: React.FC<WinnerListProps> = ({
                   </div>
 
                   <div className="relative overflow-hidden p-3 sm:p-3.5 space-y-2 sm:space-y-3 flex-1 flex flex-col justify-between">
-                    {hasWinner && (
+                    {(isCollected || hasWinner) && (
                       <div
                         aria-hidden="true"
                         className="pointer-events-none select-none absolute inset-0 flex items-center justify-center overflow-hidden z-0"
                       >
-                        <span className="-rotate-[18deg] text-3xl sm:text-4xl font-black uppercase tracking-[0.2em] text-emerald-600/[0.12] border-2 border-emerald-600/[0.12] px-3 py-0.5 rounded-lg whitespace-nowrap">
-                          WINNER
-                        </span>
+                        {isCollected ? (
+                          <span className="-rotate-[18deg] text-2xl sm:text-3xl font-black uppercase tracking-[0.2em] text-slate-600/[0.18] border-2 border-slate-600/[0.18] px-3 py-0.5 rounded-lg whitespace-nowrap">
+                            COLLECTED
+                          </span>
+                        ) : (
+                          <span className="-rotate-[18deg] text-3xl sm:text-4xl font-black uppercase tracking-[0.2em] text-emerald-600/[0.12] border-2 border-emerald-600/[0.12] px-3 py-0.5 rounded-lg whitespace-nowrap">
+                            WINNER
+                          </span>
+                        )}
                       </div>
                     )}
 
@@ -913,6 +1181,111 @@ const WinnerList: React.FC<WinnerListProps> = ({
                           </span>
                         </p>
                       )}
+
+                      {/* Collapsible Collected Option (Card View) */}
+                      <div className="pt-1.5">
+                        <button
+                          type="button"
+                          onClick={() => toggleCollectedExpand(p.prize_no)}
+                          className={cn(
+                            'w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border text-[11px] font-black transition cursor-pointer',
+                            isCollected
+                              ? 'bg-teal-50/90 border-teal-200 text-teal-800 hover:bg-teal-100/70'
+                              : 'bg-slate-50/90 border-slate-200 text-slate-600 hover:bg-slate-100'
+                          )}
+                        >
+                          <span className="inline-flex items-center gap-1.5 min-w-0">
+                            <PackageCheck size={13} className={cn('shrink-0', isCollected ? 'text-teal-700' : 'text-slate-400')} />
+                            <span className="truncate">
+                              {isCollected
+                                ? `Collected${collectorNameVal.trim() ? ` · ${collectorNameVal.trim()}` : ''}`
+                                : canModify
+                                  ? 'Mark as Collected'
+                                  : 'Collection Details'}
+                            </span>
+                          </span>
+                          {isExpanded ? <ChevronUp size={14} className="shrink-0" /> : <ChevronDown size={14} className="shrink-0" />}
+                        </button>
+
+                        {isExpanded && (
+                          <div className="mt-1.5 p-2.5 rounded-xl border border-slate-200 bg-white/95 space-y-2 shadow-2xs">
+                            <label
+                              className={cn(
+                                'flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg border text-[11px] font-black select-none transition',
+                                isCollected
+                                  ? 'bg-teal-50 border-teal-300 text-teal-900'
+                                  : 'bg-slate-50 border-slate-200 text-slate-700',
+                                canModify ? 'cursor-pointer' : 'cursor-not-allowed opacity-75'
+                              )}
+                            >
+                              <span className="inline-flex items-center gap-2">
+                                <input
+                                  type="checkbox"
+                                  checked={isCollected}
+                                  disabled={!canModify}
+                                  onChange={() => handleToggleCollected(p.prize_no)}
+                                  className="w-4 h-4 rounded accent-teal-700 cursor-pointer disabled:cursor-not-allowed"
+                                />
+                                <span>{isCollected ? 'Collected' : 'Mark as Collected'}</span>
+                              </span>
+                              {isCollected && <Check size={13} className="text-teal-700" />}
+                            </label>
+
+                            <div className="space-y-1.5">
+                              <div className="relative">
+                                <User size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                                <input
+                                  type="text"
+                                  disabled={!canModify}
+                                  placeholder="Name"
+                                  aria-label={`Collected person name for ${p.prize_no}`}
+                                  value={collectorNameVal}
+                                  onChange={(e) => handleCollectorDraftChange(p.prize_no, 'name', e.target.value)}
+                                  onBlur={(e) => commitCollectorDraft(p.prize_no, 'name', e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      commitCollectorDraft(p.prize_no, 'name', (e.target as HTMLInputElement).value);
+                                      (e.target as HTMLInputElement).blur();
+                                    }
+                                  }}
+                                  className="w-full h-8 pl-8 pr-2.5 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:bg-white focus:border-teal-600 focus:ring-2 focus:ring-teal-500/15 disabled:opacity-75 disabled:cursor-not-allowed"
+                                />
+                              </div>
+
+                              <div className="relative">
+                                <Phone size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                                <input
+                                  type="tel"
+                                  inputMode="tel"
+                                  disabled={!canModify}
+                                  placeholder="Contact number"
+                                  aria-label={`Collected person contact number for ${p.prize_no}`}
+                                  value={collectorPhoneVal}
+                                  onChange={(e) => handleCollectorDraftChange(p.prize_no, 'phone', e.target.value)}
+                                  onBlur={(e) => commitCollectorDraft(p.prize_no, 'phone', e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      commitCollectorDraft(p.prize_no, 'phone', (e.target as HTMLInputElement).value);
+                                      (e.target as HTMLInputElement).blur();
+                                    }
+                                  }}
+                                  className="w-full h-8 pl-8 pr-2.5 text-xs font-semibold tabular-nums bg-slate-50 border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:bg-white focus:border-teal-600 focus:ring-2 focus:ring-teal-500/15 disabled:opacity-75 disabled:cursor-not-allowed"
+                                />
+                              </div>
+                            </div>
+
+                            {collectorPhoneVal.trim() && (
+                              <a
+                                href={`tel:${collectorPhoneVal.trim().replace(/\s+/g, '')}`}
+                                className="inline-flex items-center gap-1 text-[11px] font-bold text-teal-700 hover:underline pt-0.5"
+                              >
+                                <Phone size={11} />
+                                <span>Call {collectorPhoneVal.trim()}</span>
+                              </a>
+                            )}
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>

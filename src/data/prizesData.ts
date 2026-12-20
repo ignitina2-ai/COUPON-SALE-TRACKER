@@ -28,6 +28,10 @@ export interface PrizeWinnerEntry {
   couponNumber: string;
   updatedAt?: string;
   updatedBy?: string;
+  collected?: boolean;
+  collectorName?: string;
+  collectorPhone?: string;
+  collectedAt?: string;
 }
 
 export type PrizeWinnerMap = Record<string, PrizeWinnerEntry>;

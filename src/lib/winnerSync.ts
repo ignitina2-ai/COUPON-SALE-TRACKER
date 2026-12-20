@@ -74,12 +74,19 @@ export function setDirtyWinnerEntry(prizeNo: string, entry: PrizeWinnerEntry): v
   }
 }
 
-export function clearDirtyWinnerEntry(prizeNo: string, expectedCoupon?: string): void {
+export function clearDirtyWinnerEntry(
+  prizeNo: string,
+  expectedCoupon?: string,
+  expectedUpdatedAt?: string
+): void {
   if (typeof window === 'undefined') return;
   try {
     const current = readDirtyWinnersMap();
     const existing = current[prizeNo];
     if (!existing) return;
+    if (expectedUpdatedAt !== undefined && existing.updatedAt !== expectedUpdatedAt) {
+      return;
+    }
     if (expectedCoupon !== undefined && existing.couponNumber !== expectedCoupon) {
       return;
     }
@@ -90,9 +97,9 @@ export function clearDirtyWinnerEntry(prizeNo: string, expectedCoupon?: string):
   }
 }
 
-export async function saveSinglePrizeWinnerToFirestore(
+export async function savePrizeWinnerEntryToFirestore(
   prizeNo: string,
-  couponNumber: string,
+  entry: PrizeWinnerEntry,
   userEmail?: string
 ): Promise<{ success: boolean; pending?: boolean; error?: string }> {
   const path = `prizeCollection/${FIRESTORE_WINNERS_DOC}`;
@@ -109,9 +116,13 @@ export async function saveSinglePrizeWinnerToFirestore(
     let acked = false;
 
     const cleanEntry: PrizeWinnerEntry = stripUndefined({
-      couponNumber: couponNumber.trim(),
-      updatedAt: new Date().toISOString(),
+      couponNumber: (entry.couponNumber || '').trim(),
+      updatedAt: entry.updatedAt || new Date().toISOString(),
       updatedBy: email,
+      collected: Boolean(entry.collected),
+      collectorName: (entry.collectorName || '').trim(),
+      collectorPhone: (entry.collectorPhone || '').trim(),
+      collectedAt: entry.collected ? (entry.collectedAt || new Date().toISOString()) : '',
     });
 
     const writePromise = setDoc(
@@ -148,6 +159,22 @@ export async function saveSinglePrizeWinnerToFirestore(
     console.error('Firestore winner sync error:', err);
     return { success: false, error: err?.message || 'Firestore write failed' };
   }
+}
+
+export async function saveSinglePrizeWinnerToFirestore(
+  prizeNo: string,
+  couponNumber: string,
+  userEmail?: string
+): Promise<{ success: boolean; pending?: boolean; error?: string }> {
+  return savePrizeWinnerEntryToFirestore(
+    prizeNo,
+    {
+      couponNumber: couponNumber.trim(),
+      updatedAt: new Date().toISOString(),
+      updatedBy: userEmail,
+    },
+    userEmail
+  );
 }
 
 export async function fetchPrizeWinnersFromFirestore(): Promise<{

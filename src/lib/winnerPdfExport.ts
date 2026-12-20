@@ -226,6 +226,7 @@ interface PreparedRow {
   cells: string[][];
   height: number;
   couponPresent: boolean;
+  isCollected: boolean;
 }
 
 function drawPageFooter(ctx: CanvasRenderingContext2D, pageNum: number, totalPages: number) {
@@ -376,6 +377,8 @@ export async function exportWinnerListPDF(options: ExportWinnerListPdfOptions): 
     logoUrl,
   } = options;
 
+  const includeCollected = mode === 'download';
+
   const [, logoImg] = await Promise.all([
     ensureFontsLoaded(),
     loadLogoImageForCanvas(logoUrl),
@@ -385,6 +388,7 @@ export async function exportWinnerListPDF(options: ExportWinnerListPdfOptions): 
   await new Promise<void>((resolve) => setTimeout(resolve, 0));
 
   const declaredCount = prizes.filter((p) => (winners[p.prize_no]?.couponNumber || '').trim() !== '').length;
+  const collectedCount = prizes.filter((p) => Boolean(winners[p.prize_no]?.collected)).length;
   const dateStr = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
 
   const pages: Array<{ canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D }> = [];
@@ -395,21 +399,33 @@ export async function exportWinnerListPDF(options: ExportWinnerListPdfOptions): 
   };
 
   let page = startNewPage();
+  const metaLine = includeCollected
+    ? `Generated: ${dateStr} | Listed: ${prizes.length} Prizes | Declared: ${declaredCount} | Collected: ${collectedCount}`
+    : `Generated: ${dateStr} | Listed: ${prizes.length} Prizes | Winners Declared: ${declaredCount}`;
   let y = drawDocumentHeader(
     page.ctx,
     `Lucky Draw 2026 — Winner List (${filterLabel})`,
-    `Generated: ${dateStr} | Listed: ${prizes.length} Prizes | Winners Declared: ${declaredCount}`,
+    metaLine,
     logoImg
   );
 
   // Total width = 788 (= CONTENT_W = 860 - 72)
-  const columns: TableColumn[] = [
-    { header: '#', width: 40, align: 'center' },
-    { header: 'Prize No.', width: 96, bold: true, color: '#0A3C6E' },
-    { header: 'Prize Item', width: 168, bold: true, color: '#0f172a' },
-    { header: 'Sponsor Name', width: 332, color: '#065f46' },
-    { header: 'Winner Coupon No.', width: 152, align: 'center', bold: true },
-  ];
+  const columns: TableColumn[] = includeCollected
+    ? [
+        { header: '#', width: 34, align: 'center' },
+        { header: 'Prize No.', width: 74, bold: true, color: '#0A3C6E' },
+        { header: 'Prize Item', width: 134, bold: true, color: '#0f172a' },
+        { header: 'Sponsor Name', width: 214, color: '#065f46' },
+        { header: 'Coupon No.', width: 106, align: 'center', bold: true },
+        { header: 'Collected Details', width: 226, color: '#334155' },
+      ]
+    : [
+        { header: '#', width: 40, align: 'center' },
+        { header: 'Prize No.', width: 96, bold: true, color: '#0A3C6E' },
+        { header: 'Prize Item', width: 168, bold: true, color: '#0f172a' },
+        { header: 'Sponsor Name', width: 332, color: '#065f46' },
+        { header: 'Winner Coupon No.', width: 152, align: 'center', bold: true },
+      ];
 
   const fontSize = 14;
   const lineHeight = 19;
@@ -418,8 +434,12 @@ export async function exportWinnerListPDF(options: ExportWinnerListPdfOptions): 
   const preparedRows: PreparedRow[] =
     prizes.length > 0
       ? prizes.map((p, idx) => {
-          const coupon = (winners[p.prize_no]?.couponNumber || '').trim();
+          const entry = winners[p.prize_no];
+          const coupon = (entry?.couponNumber || '').trim();
           const couponCell = coupon || 'Pending';
+          const isCollected = Boolean(entry?.collected);
+          const collectorName = (entry?.collectorName || '').trim();
+          const collectorPhone = (entry?.collectorPhone || '').trim();
 
           const rowVals = [
             String(idx + 1),
@@ -428,6 +448,22 @@ export async function exportWinnerListPDF(options: ExportWinnerListPdfOptions): 
             p.display_sponsor || '-',
             couponCell,
           ];
+
+          if (includeCollected) {
+            const collectedLines: string[] = [];
+            if (isCollected) {
+              collectedLines.push('Collected');
+              if (collectorName) collectedLines.push(collectorName);
+              if (collectorPhone) collectedLines.push(collectorPhone);
+            } else if (collectorName || collectorPhone) {
+              collectedLines.push('Not Collected');
+              if (collectorName) collectedLines.push(collectorName);
+              if (collectorPhone) collectedLines.push(collectorPhone);
+            } else {
+              collectedLines.push('Pending');
+            }
+            rowVals.push(collectedLines.join('\n'));
+          }
 
           let maxLines = 1;
           const cells = columns.map((col, cIdx) => {
@@ -441,13 +477,17 @@ export async function exportWinnerListPDF(options: ExportWinnerListPdfOptions): 
             cells,
             height: Math.max(30, maxLines * lineHeight + padY * 2),
             couponPresent: Boolean(coupon),
+            isCollected,
           };
         })
       : [
           {
-            cells: [['-'], ['-'], ['No prizes'], ['No matching records found'], ['-']],
+            cells: includeCollected
+              ? [['-'], ['-'], ['No prizes'], ['No matching records found'], ['-'], ['-']]
+              : [['-'], ['-'], ['No prizes'], ['No matching records found'], ['-']],
             height: 32,
             couponPresent: false,
+            isCollected: false,
           },
         ];
 
@@ -461,7 +501,14 @@ export async function exportWinnerListPDF(options: ExportWinnerListPdfOptions): 
 
     const ctx = page.ctx;
     ctx.save();
-    ctx.fillStyle = row.couponPresent ? '#ecfdf5' : idx % 2 === 1 ? '#f8fafc' : '#ffffff';
+    ctx.fillStyle =
+      includeCollected && row.isCollected
+        ? '#f1f5f9'
+        : row.couponPresent
+          ? '#ecfdf5'
+          : idx % 2 === 1
+            ? '#f8fafc'
+            : '#ffffff';
     ctx.fillRect(MARGIN_X, y, CONTENT_W, row.height);
 
     ctx.strokeStyle = '#cbd5e1';
@@ -481,12 +528,17 @@ export async function exportWinnerListPDF(options: ExportWinnerListPdfOptions): 
       }
 
       const isCouponCol = cIdx === 4;
-      ctx.font = `${col.bold ? '700' : '500'} ${fontSize}px ${FONT_STACK}`;
+      const isCollectedCol = includeCollected && cIdx === 5;
+      ctx.font = `${col.bold ? '700' : isCollectedCol && row.isCollected ? '600' : '500'} ${fontSize}px ${FONT_STACK}`;
       ctx.fillStyle = isCouponCol
         ? row.couponPresent
           ? '#065f46'
           : '#94a3b8'
-        : col.color || '#0f172a';
+        : isCollectedCol
+          ? row.isCollected
+            ? '#1e293b'
+            : '#94a3b8'
+          : col.color || '#0f172a';
 
       const totalTextH = lines.length * lineHeight;
       const startY = y + Math.max(padY, Math.floor((row.height - totalTextH) / 2));
