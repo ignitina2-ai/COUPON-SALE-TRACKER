@@ -1,6 +1,7 @@
 import { jsPDF } from 'jspdf';
 import { PrizeItem, PrizeWinnerMap } from '@/data/prizesData';
 import { Transaction } from '@/types';
+import { attachPdfThumbnailAndMetadata } from '@/lib/pdfThumbnail';
 
 const FONT_STACK =
   '"Inter", "Anek Malayalam Only", "Anek Malayalam", "Noto Sans Malayalam", system-ui, -apple-system, sans-serif';
@@ -568,10 +569,15 @@ export async function exportWinnerListPDF(options: ExportWinnerListPdfOptions): 
   pages.forEach((p, idx) => drawPageFooter(p.ctx, idx + 1, totalPages));
 
   const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
+  attachPdfThumbnailAndMetadata(pdf, pages[0]?.canvas, {
+    title: `St. Casimir Lucky Draw 2026 — Winner List (${filterLabel})`,
+    subject: `Lucky Draw 2026 Official Winner Registry (${declaredCount} winners declared)`,
+  });
+  const jpegQuality = mode === 'share' ? 0.8 : 0.9;
   pages.forEach((p, idx) => {
     if (idx > 0) pdf.addPage();
-    // JPEG 0.92 embeds natively via DCTDecode without JS PNG re-encoding (10x+ faster & smaller)
-    const imgData = p.canvas.toDataURL('image/jpeg', 0.92);
+    // JPEG embeds natively via DCTDecode without JS PNG re-encoding (10x+ faster & smaller)
+    const imgData = p.canvas.toDataURL('image/jpeg', jpegQuality);
     pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
     // Free canvas backing store immediately to keep mobile memory low
     p.canvas.width = 0;

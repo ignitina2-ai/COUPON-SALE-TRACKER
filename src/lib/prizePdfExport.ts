@@ -1,5 +1,6 @@
 import { jsPDF } from 'jspdf';
 import { PrizeItem, PrizeTrackingMap, ReceivedAmountEntry } from '@/data/prizesData';
+import { attachPdfThumbnailAndMetadata } from '@/lib/pdfThumbnail';
 
 export interface PrizeReportExportOptions {
   type: 'all' | 'collected' | 'pending' | 'sponsor' | 'cash' | 'trust' | 'category-summary' | 'finance-report';
@@ -661,6 +662,10 @@ export async function exportPrizeCollectionPDF(options: PrizeReportExportOptions
   });
 
   const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
+  attachPdfThumbnailAndMetadata(pdf, pages[0]?.canvas, {
+    title: `St. Casimir Lucky Draw 2026 — Prize Report (${type})`,
+    subject: 'Lucky Draw 2026 Prize Collection Report',
+  });
   pages.forEach((p, idx) => {
     if (idx > 0) pdf.addPage();
     const imgData = p.canvas.toDataURL('image/jpeg', 0.88);
@@ -899,9 +904,13 @@ export async function sharePrizeSummaryPdf(options: SharePrizeSummaryPdfOptions)
   });
 
   const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
+  attachPdfThumbnailAndMetadata(pdf, pages[0]?.canvas, {
+    title,
+    subject: subtitle,
+  });
   pages.forEach((p, idx) => {
     if (idx > 0) pdf.addPage();
-    const imgData = p.canvas.toDataURL('image/jpeg', 0.88);
+    const imgData = p.canvas.toDataURL('image/jpeg', 0.8);
     pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
     p.canvas.width = 0;
     p.canvas.height = 0;
