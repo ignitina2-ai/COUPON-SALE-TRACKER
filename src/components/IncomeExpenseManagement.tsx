@@ -757,7 +757,7 @@ const IncomeExpenseManagement: React.FC<IncomeExpenseManagementProps> = ({
 
       {/* Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 md:gap-4">
-        <div className="bg-emerald-500 p-3.5 md:p-5 rounded-xl md:rounded-2xl text-white shadow-md shadow-emerald-500/10">
+        <div className="bg-[#015609] p-3.5 md:p-5 rounded-xl md:rounded-2xl text-white shadow-md shadow-emerald-500/10">
           <div className="flex items-center justify-between mb-1">
             <TrendingUp size={20} className="text-emerald-100" />
             <span className="text-[8px] font-black uppercase tracking-widest bg-emerald-600/30 px-1.5 py-0.5 rounded">Income</span>
@@ -782,7 +782,7 @@ const IncomeExpenseManagement: React.FC<IncomeExpenseManagementProps> = ({
           )}
         </div>
 
-        <div className="bg-rose-500 p-3.5 md:p-5 rounded-xl md:rounded-2xl text-white shadow-md shadow-rose-500/10">
+        <div className="bg-[#890522] p-3.5 md:p-5 rounded-xl md:rounded-2xl text-white shadow-md shadow-rose-500/10">
           <div className="flex items-center justify-between mb-1">
             <TrendingDown size={20} className="text-rose-100" />
             <span className="text-[8px] font-black uppercase tracking-widest bg-rose-600/30 px-1.5 py-0.5 rounded">Expense</span>
@@ -795,7 +795,7 @@ const IncomeExpenseManagement: React.FC<IncomeExpenseManagementProps> = ({
 
         <div className={cn(
           "p-3.5 md:p-5 rounded-xl md:rounded-2xl text-white shadow-md",
-          balance >= 0 ? "bg-blue-600 shadow-blue-600/10" : "bg-slate-800 shadow-slate-800/10"
+          balance >= 0 ? "bg-[#024e7b] shadow-blue-600/10" : "bg-slate-800 shadow-slate-800/10"
         )}>
           <div className="flex items-center justify-between mb-1">
             <IndianRupee size={20} className="text-white/50" />
