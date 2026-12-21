@@ -756,55 +756,61 @@ const IncomeExpenseManagement: React.FC<IncomeExpenseManagementProps> = ({
       )}
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 md:gap-4">
-        <div className="bg-[#015609] p-3.5 md:p-5 rounded-xl md:rounded-2xl text-white shadow-md shadow-emerald-500/10">
-          <div className="flex items-center justify-between mb-1">
-            <TrendingUp size={20} className="text-emerald-100" />
-            <span className="text-[8px] font-black uppercase tracking-widest bg-emerald-600/30 px-1.5 py-0.5 rounded">Income</span>
+      <div className="grid grid-cols-3 gap-2 sm:gap-3 items-stretch">
+        <div className="bg-[#015609] p-2.5 sm:p-3.5 rounded-xl text-white shadow-sm flex flex-col justify-between min-w-0">
+          <div className="flex items-center justify-between gap-1 mb-1">
+            <TrendingUp size={14} className="text-emerald-100 shrink-0 sm:w-4 sm:h-4" />
+            <span className="text-[8px] sm:text-[9px] font-black uppercase tracking-wider bg-white/15 px-1.5 py-0.5 rounded shrink-0">Income</span>
           </div>
-          <h2 className="text-lg md:text-2xl font-black">
+          <h2 className="text-sm sm:text-xl font-black leading-tight tabular-nums truncate">
             <AnimatedNumber value={totalIncome} prefix="₹" />
           </h2>
-          <p className="text-emerald-100 text-[8px] font-bold uppercase tracking-wider mt-0.5">Total Earnings</p>
-          {prizeIncomeTotal > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                setFilterType('INCOME');
-                setFilterCategory(prev => prev === PRIZE_INCOME_CATEGORY ? 'ALL' : PRIZE_INCOME_CATEGORY);
-              }}
-              className="mt-2 inline-flex items-center gap-1 bg-white/15 hover:bg-white/25 text-white text-[9px] font-extrabold px-2 py-0.5 rounded-lg transition cursor-pointer"
-              title="Filter Prize Income entries"
-            >
-              <Gift size={10} />
-              <span>Prize Income: ₹{prizeIncomeTotal.toLocaleString('en-IN')} ({prizeIncomeEntries.length})</span>
-            </button>
-          )}
+          <div className="mt-1 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 min-w-0">
+            <p className="text-emerald-100/80 text-[8px] sm:text-[10px] font-bold uppercase tracking-wider truncate">Total Earnings</p>
+            {prizeIncomeTotal > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setFilterType('INCOME');
+                  setFilterCategory(prev => prev === PRIZE_INCOME_CATEGORY ? 'ALL' : PRIZE_INCOME_CATEGORY);
+                }}
+                className="inline-flex items-center gap-1 bg-white/15 hover:bg-white/25 text-white text-[8px] sm:text-[9px] font-bold px-1.5 py-0.5 rounded-md w-fit max-w-full transition cursor-pointer shrink-0"
+                title="Filter Prize Income entries"
+              >
+                <Gift size={9} className="shrink-0" />
+                <span className="truncate">Prize: ₹{prizeIncomeTotal.toLocaleString('en-IN')}</span>
+              </button>
+            )}
+          </div>
         </div>
 
-        <div className="bg-[#890522] p-3.5 md:p-5 rounded-xl md:rounded-2xl text-white shadow-md shadow-rose-500/10">
-          <div className="flex items-center justify-between mb-1">
-            <TrendingDown size={20} className="text-rose-100" />
-            <span className="text-[8px] font-black uppercase tracking-widest bg-rose-600/30 px-1.5 py-0.5 rounded">Expense</span>
+        <div className="bg-[#890522] p-2.5 sm:p-3.5 rounded-xl text-white shadow-sm flex flex-col justify-between min-w-0">
+          <div className="flex items-center justify-between gap-1 mb-1">
+            <TrendingDown size={14} className="text-rose-100 shrink-0 sm:w-4 sm:h-4" />
+            <span className="text-[8px] sm:text-[9px] font-black uppercase tracking-wider bg-white/15 px-1.5 py-0.5 rounded shrink-0">Expense</span>
           </div>
-          <h2 className="text-lg md:text-2xl font-black">
+          <h2 className="text-sm sm:text-xl font-black leading-tight tabular-nums truncate">
             <AnimatedNumber value={totalExpense} prefix="₹" />
           </h2>
-          <p className="text-rose-100 text-[8px] font-bold uppercase tracking-wider mt-0.5">Total Spending</p>
+          <div className="mt-1 flex items-center min-w-0">
+            <p className="text-rose-100/80 text-[8px] sm:text-[10px] font-bold uppercase tracking-wider truncate">Total Spending</p>
+          </div>
         </div>
 
         <div className={cn(
-          "p-3.5 md:p-5 rounded-xl md:rounded-2xl text-white shadow-md",
-          balance >= 0 ? "bg-[#024e7b] shadow-blue-600/10" : "bg-slate-800 shadow-slate-800/10"
+          "p-2.5 sm:p-3.5 rounded-xl text-white shadow-sm flex flex-col justify-between min-w-0",
+          balance >= 0 ? "bg-[#024e7b]" : "bg-slate-800"
         )}>
-          <div className="flex items-center justify-between mb-1">
-            <IndianRupee size={20} className="text-white/50" />
-            <span className="text-[8px] font-black uppercase tracking-widest bg-white/10 px-1.5 py-0.5 rounded">Balance</span>
+          <div className="flex items-center justify-between gap-1 mb-1">
+            <IndianRupee size={14} className="text-white/75 shrink-0 sm:w-4 sm:h-4" />
+            <span className="text-[8px] sm:text-[9px] font-black uppercase tracking-wider bg-white/15 px-1.5 py-0.5 rounded shrink-0">Balance</span>
           </div>
-          <h2 className="text-lg md:text-2xl font-black">
+          <h2 className="text-sm sm:text-xl font-black leading-tight tabular-nums truncate">
             <AnimatedNumber value={balance} prefix="₹" />
           </h2>
-          <p className="text-white/50 text-[8px] font-bold uppercase tracking-wider mt-0.5 font-sans">Net Cash Flow</p>
+          <div className="mt-1 flex items-center min-w-0">
+            <p className="text-white/75 text-[8px] sm:text-[10px] font-bold uppercase tracking-wider truncate">Net Cash Flow</p>
+          </div>
         </div>
       </div>
 
