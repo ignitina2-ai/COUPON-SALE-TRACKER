@@ -2816,7 +2816,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                 };
 
                 let metrics: Array<{ label: string; value: string }> = [];
-                let rows: Array<{ badge: string; title: string; detail?: string; rightValue?: string }> = [];
+                let rows: Array<{ badge: string; title: string; detail?: string; subDetail?: string; rightValue?: string }> = [];
 
                 if (activeDetailCard === 'TOTAL') {
                   metrics = [
@@ -2837,10 +2837,12 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                     rows = modalPrizesList.map((p) => {
                       const tr = prizeTracking[p.prize_no] || { status: 'PENDING', amount: 0 };
                       const amt = (tr.status === 'TRUST' || tr.status === 'CASH') ? (Number(tr.amount) || 0) : 0;
+                      const originSponsor = (p.origin_sponsor || '').trim();
                       return {
                         badge: p.prize_no,
                         title: p.prize_item,
                         detail: `${p.display_sponsor} (${tr.status})`,
+                        subDetail: originSponsor ? `Original Sponsor: ${originSponsor}` : undefined,
                         rightValue: amt > 0 ? `₹${amt.toLocaleString('en-IN')}` : tr.status,
                       };
                     });
@@ -2869,10 +2871,12 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                     const tr = prizeTracking[p.prize_no] || { status: 'PENDING', amount: 0 };
                     const amt = (tr.status === 'TRUST' || tr.status === 'CASH') ? (Number(tr.amount) || 0) : 0;
                     const phone = tr.contactNumber || p.contact_number;
+                    const originSponsor = (p.origin_sponsor || '').trim();
                     return {
                       badge: p.prize_no,
                       title: p.prize_item,
                       detail: phone ? `${p.display_sponsor} • ${phone}` : p.display_sponsor,
+                      subDetail: originSponsor ? `Original Sponsor: ${originSponsor}` : undefined,
                       rightValue: amt > 0 ? `₹${amt.toLocaleString('en-IN')}` : tr.status,
                     };
                   });
@@ -2884,12 +2888,16 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                   ];
                   const cashRows =
                     detailReceivedSubTab === 'ALL' || detailReceivedSubTab === 'CASH'
-                      ? filteredCashEntries.map((c) => ({
-                          badge: c.prizeNo,
-                          title: c.prizeItem,
-                          detail: c.sponsorName || c.originalSponsorName || 'Cash Collected',
-                          rightValue: `₹${c.amount.toLocaleString('en-IN')}`,
-                        }))
+                      ? filteredCashEntries.map((c) => {
+                          const orig = (c.originalSponsorName || '').trim();
+                          return {
+                            badge: c.prizeNo,
+                            title: c.prizeItem,
+                            detail: c.sponsorName || orig || 'Cash Collected',
+                            subDetail: orig ? `Original Sponsor: ${orig}` : undefined,
+                            rightValue: `₹${c.amount.toLocaleString('en-IN')}`,
+                          };
+                        })
                       : [];
                   const ledgerRows =
                     detailReceivedSubTab === 'ALL' || detailReceivedSubTab === 'LEDGER'

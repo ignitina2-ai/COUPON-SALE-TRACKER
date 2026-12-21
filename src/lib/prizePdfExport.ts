@@ -685,7 +685,7 @@ export interface SharePrizeSummaryPdfOptions {
   subtitle: string;
   headerBgHex: string;
   metrics?: Array<{ label: string; value: string }>;
-  rows: Array<{ badge: string; title: string; detail?: string; rightValue?: string }>;
+  rows: Array<{ badge: string; title: string; detail?: string; subDetail?: string; rightValue?: string }>;
   fileName: string;
 }
 
@@ -832,10 +832,13 @@ export async function sharePrizeSummaryPdf(options: SharePrizeSummaryPdfOptions)
       const titleLines = wrapTextLines(page.ctx, row.title, textColW);
       page.ctx.font = `500 ${PRIZE_TABLE_FONT_SIZE}px ${FONT_STACK}`;
       const detailLines = row.detail ? wrapTextLines(page.ctx, row.detail, textColW) : [];
+      page.ctx.font = `600 ${PRIZE_TABLE_FONT_SIZE}px ${FONT_STACK}`;
+      const subDetailLines = row.subDetail ? wrapTextLines(page.ctx, row.subDetail, textColW) : [];
 
       const titleH = titleLines.length * PRIZE_TABLE_LINE_HEIGHT;
       const detailH = detailLines.length > 0 ? detailLines.length * PRIZE_TABLE_LINE_HEIGHT + 6 : 0;
-      const rowH = Math.max(66, titleH + detailH + 26);
+      const subDetailH = subDetailLines.length > 0 ? subDetailLines.length * PRIZE_TABLE_LINE_HEIGHT + 6 : 0;
+      const rowH = Math.max(66, titleH + detailH + subDetailH + 26);
 
       if (y + rowH > PAGE_H - MARGIN_BOTTOM) {
         page = startNewPage();
@@ -880,6 +883,16 @@ export async function sharePrizeSummaryPdf(options: SharePrizeSummaryPdfOptions)
         ctx.fillStyle = '#475569';
         ctx.font = `500 ${PRIZE_TABLE_FONT_SIZE}px ${FONT_STACK}`;
         detailLines.forEach((line) => {
+          ctx.fillText(line, textX, textY);
+          textY += PRIZE_TABLE_LINE_HEIGHT;
+        });
+      }
+
+      if (subDetailLines.length > 0) {
+        textY += 4;
+        ctx.fillStyle = '#1e293b';
+        ctx.font = `600 ${PRIZE_TABLE_FONT_SIZE}px ${FONT_STACK}`;
+        subDetailLines.forEach((line) => {
           ctx.fillText(line, textX, textY);
           textY += PRIZE_TABLE_LINE_HEIGHT;
         });
