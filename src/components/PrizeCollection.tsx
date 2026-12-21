@@ -2414,8 +2414,8 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
           })}
         </div>
 
-        {/* Category Select & View Mode Toggle */}
-        <div className="flex items-stretch gap-2">
+        {/* Category Select & Result Count (single row) */}
+        <div className="flex items-center gap-2 sm:gap-3">
           <div className="relative flex-1 min-w-0">
             <SlidersHorizontal size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
             <select
@@ -2431,13 +2431,16 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
             </select>
             <ChevronDown size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
           </div>
-        </div>
 
-        {/* Result counts info */}
-        <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 pt-2.5 border-t border-slate-100 tabular-nums">
-          <span>
-            Showing <span className="text-slate-800 font-black">{filteredPrizes.length}</span> of {prizes.length} prizes
+          <span className="text-[11px] font-bold text-slate-500 whitespace-nowrap shrink-0 tabular-nums">
+            <span className="hidden sm:inline">Showing </span>
+            <span className="text-slate-800 font-black">{filteredPrizes.length}</span>
+            <span className="sm:hidden">/</span>
+            <span className="hidden sm:inline"> of </span>
+            {prizes.length}
+            <span className="hidden sm:inline"> prizes</span>
           </span>
+
           {(statusFilter !== 'ALL' || selectedCategory !== 'ALL' || searchTerm) && (
             <button 
               type="button"
@@ -2446,9 +2449,9 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
                 setSelectedCategory('ALL');
                 setStatusFilter('ALL');
               }}
-              className="min-h-[32px] px-2.5 py-1 text-emerald-700 hover:text-emerald-900 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg font-bold transition cursor-pointer"
+              className="min-h-[38px] px-2.5 py-1 text-[11px] text-emerald-700 hover:text-emerald-900 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-xl font-bold transition cursor-pointer whitespace-nowrap shrink-0"
             >
-              Reset Filters
+              Reset
             </button>
           )}
         </div>
