@@ -573,7 +573,7 @@ const Dashboard: React.FC<DashboardProps> = ({
         {!permissions?.hiddenPages?.includes('winner-list') && (
           <button 
             onClick={() => (window as any).setActiveTab?.('winner-list')}
-            className="flex flex-col items-center justify-center p-3 md:p-4 bg-amber-600 text-white rounded-xl md:rounded-2xl shadow-md hover:bg-amber-700 transition-all active:scale-95 cursor-pointer text-center"
+            className="flex flex-col items-center justify-center p-3 md:p-4 bg-[#005c57] text-white rounded-xl md:rounded-2xl shadow-md hover:bg-amber-700 transition-all active:scale-95 cursor-pointer text-center"
           >
             <Trophy className="mb-1.5 w-5 h-5" />
             <span className="text-[10px] md:text-xs font-bold uppercase tracking-wider">Winner List</span>
