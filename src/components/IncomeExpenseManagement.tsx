@@ -1064,33 +1064,36 @@ const IncomeExpenseManagement: React.FC<IncomeExpenseManagementProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 bg-white p-2 rounded-xl border border-slate-100 shadow-sm">
-          <div className="relative">
-            <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={12} />
+        <div className="grid grid-cols-3 gap-1.5 sm:gap-2 bg-white p-1.5 sm:p-2 rounded-xl border border-slate-100 shadow-sm">
+          <div className="relative min-w-0">
+            <Calendar className="absolute left-2 sm:left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" size={11} />
             <input 
               type="date"
               value={startDate}
               onChange={(e) => setStartDate(e.target.value)}
-              className="w-full pl-8 pr-2 py-1 bg-slate-50 border border-slate-200 rounded-lg text-[10px] md:text-xs font-semibold focus:ring-2 focus:ring-blue-500 outline-none"
+              className="w-full min-w-0 pl-6 sm:pl-8 pr-1 sm:pr-2 py-1.5 sm:py-1 bg-slate-50 border border-slate-200 rounded-lg text-[9.5px] sm:text-xs font-semibold focus:ring-2 focus:ring-blue-500 outline-none"
               placeholder="Start Date"
+              aria-label="Start Date"
             />
           </div>
-          <div className="relative">
-            <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={12} />
+          <div className="relative min-w-0">
+            <Calendar className="absolute left-2 sm:left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" size={11} />
             <input 
               type="date"
               value={endDate}
               onChange={(e) => setEndDate(e.target.value)}
-              className="w-full pl-8 pr-2 py-1 bg-slate-50 border border-slate-200 rounded-lg text-[10px] md:text-xs font-semibold focus:ring-2 focus:ring-blue-500 outline-none"
+              className="w-full min-w-0 pl-6 sm:pl-8 pr-1 sm:pr-2 py-1.5 sm:py-1 bg-slate-50 border border-slate-200 rounded-lg text-[9.5px] sm:text-xs font-semibold focus:ring-2 focus:ring-blue-500 outline-none"
               placeholder="End Date"
+              aria-label="End Date"
             />
           </div>
-          <div className="relative">
-            <Tag className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={12} />
+          <div className="relative min-w-0">
+            <Tag className="absolute left-2 sm:left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" size={11} />
             <select
               value={filterCategory}
               onChange={(e) => setFilterCategory(e.target.value)}
-              className="w-full pl-8 pr-2 py-1 bg-slate-50 border border-slate-200 rounded-lg text-[10px] md:text-xs font-semibold focus:ring-2 focus:ring-blue-500 outline-none appearance-none cursor-pointer"
+              aria-label="Filter by category"
+              className="w-full min-w-0 pl-6 sm:pl-8 pr-1.5 sm:pr-2 py-1.5 sm:py-1 bg-slate-50 border border-slate-200 rounded-lg text-[9.5px] sm:text-xs font-semibold focus:ring-2 focus:ring-blue-500 outline-none appearance-none cursor-pointer truncate"
             >
               <option value="ALL">All Categories</option>
               {categories.map(cat => (
