@@ -596,6 +596,33 @@ const WinnerList: React.FC<WinnerListProps> = ({
           </div>
         </div>
 
+        {/* Collection Progress Bar */}
+        {stats.total > 0 && (
+          <div className="space-y-1 print:hidden">
+            <div className="flex items-center justify-between text-[10px] sm:text-[11px] font-bold text-slate-500 tabular-nums">
+              <span>
+                Collection Progress: <strong className="text-teal-700">{stats.collected}</strong> / {stats.declared > 0 ? stats.declared : stats.total} {stats.declared > 0 ? 'declared' : 'prizes'}
+                {stats.declared > 0 && stats.declared - stats.collected > 0 ? (
+                  <span className="text-amber-700"> · {stats.declared - stats.collected} awaiting pickup</span>
+                ) : null}
+              </span>
+              <span className="font-black text-slate-700">
+                {Math.round(((stats.collected) / (stats.total || 1)) * 100)}%
+              </span>
+            </div>
+            <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden flex">
+              <div
+                className="h-full bg-teal-600 transition-all duration-300"
+                style={{ width: `${Math.min(100, (stats.collected / stats.total) * 100)}%` }}
+              />
+              <div
+                className="h-full bg-emerald-400/80 transition-all duration-300"
+                style={{ width: `${Math.min(100, (Math.max(0, stats.declared - stats.collected) / stats.total) * 100)}%` }}
+              />
+            </div>
+          </div>
+        )}
+
         {statusMessage && (
           <div
             className={cn(

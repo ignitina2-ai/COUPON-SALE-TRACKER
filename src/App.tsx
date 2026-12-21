@@ -2414,6 +2414,12 @@ export default function App() {
     linkElement.setAttribute('href', dataUri);
     linkElement.setAttribute('download', exportFileDefaultName);
     linkElement.click();
+    try {
+      localStorage.setItem('coupon_app_last_backup_at', new Date().toISOString());
+      window.dispatchEvent(new Event('coupon-backup-updated'));
+    } catch {
+      // Ignore storage quota / privacy mode errors
+    }
   };
 
   const restoreData = async (data: AppData) => {

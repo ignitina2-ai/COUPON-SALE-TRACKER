@@ -14,7 +14,8 @@ import {
   Users,
   Share2,
   Ticket,
-  Gift
+  Gift,
+  Database
 } from 'lucide-react';
 import { shareDailySalesCard, shareUPIReceiptCard } from '../utils/shareUtils';
 import { 
@@ -113,6 +114,37 @@ const Dashboard: React.FC<DashboardProps> = ({
 
     return `${day}.${month}.${year}, ${timePart}`;
   };
+
+  const [lastBackupAt, setLastBackupAt] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem('coupon_app_last_backup_at');
+    } catch {
+      return null;
+    }
+  });
+
+  useEffect(() => {
+    const syncBackupTime = () => {
+      try {
+        setLastBackupAt(localStorage.getItem('coupon_app_last_backup_at'));
+      } catch {
+        setLastBackupAt(null);
+      }
+    };
+    window.addEventListener('coupon-backup-updated', syncBackupTime);
+    window.addEventListener('storage', syncBackupTime);
+    return () => {
+      window.removeEventListener('coupon-backup-updated', syncBackupTime);
+      window.removeEventListener('storage', syncBackupTime);
+    };
+  }, []);
+
+  const daysSinceBackup = lastBackupAt
+    ? Math.floor((Date.now() - new Date(lastBackupAt).getTime()) / (1000 * 60 * 60 * 24))
+    : null;
+  const showBackupReminder =
+    !permissions?.hiddenPages?.includes('settings') &&
+    (daysSinceBackup === null || daysSinceBackup >= 7);
 
   useEffect(() => {
     setCurrentTimeStr(getTodayFormattedIST());
@@ -573,7 +605,7 @@ const Dashboard: React.FC<DashboardProps> = ({
         {!permissions?.hiddenPages?.includes('winner-list') && (
           <button 
             onClick={() => (window as any).setActiveTab?.('winner-list')}
-            className="flex flex-col items-center justify-center p-3 md:p-4 bg-[#005c57] text-white rounded-xl md:rounded-2xl shadow-md hover:bg-amber-700 transition-all active:scale-95 cursor-pointer text-center"
+            className="flex flex-col items-center justify-center p-3 md:p-4 bg-[#005c57] text-white rounded-xl md:rounded-2xl shadow-md hover:bg-[#004743] transition-all active:scale-95 cursor-pointer text-center"
           >
             <Trophy className="mb-1.5 w-5 h-5" />
             <span className="text-[10px] md:text-xs font-bold uppercase tracking-wider">Winner List</span>
@@ -804,6 +836,27 @@ const Dashboard: React.FC<DashboardProps> = ({
               hideList={true}
             />
           </div>
+        </div>
+      )}
+
+      {/* Backup Status Reminder (shown when never backed up or 7+ days old) */}
+      {showBackupReminder && (
+        <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl bg-amber-50/90 border border-amber-200/90 text-amber-900">
+          <div className="flex items-center gap-2 min-w-0">
+            <Database size={15} className="text-amber-700 shrink-0" />
+            <span className="text-[11px] sm:text-xs font-bold truncate">
+              {daysSinceBackup === null
+                ? 'No local JSON backup saved yet on this device.'
+                : `Last backup was ${daysSinceBackup} days ago. Save a fresh backup.`}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => (window as any).setActiveTab?.('settings')}
+            className="shrink-0 px-2.5 py-1 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-[10px] sm:text-[11px] font-black uppercase tracking-wider transition cursor-pointer whitespace-nowrap"
+          >
+            Backup Now
+          </button>
         </div>
       )}
 

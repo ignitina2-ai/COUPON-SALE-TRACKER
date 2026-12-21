@@ -32,6 +32,43 @@ export const BackupSettings: React.FC<BackupSettingsProps> = ({
   const [pushStatus, setPushStatus] = useState<BackgroundPushStatus | null>(null);
   const [isTestingPush, setIsTestingPush] = useState(false);
   const [isSyncingPush, setIsSyncingPush] = useState(false);
+  const [lastBackupAt, setLastBackupAt] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem('coupon_app_last_backup_at');
+    } catch {
+      return null;
+    }
+  });
+
+  useEffect(() => {
+    const syncBackupTime = () => {
+      try {
+        setLastBackupAt(localStorage.getItem('coupon_app_last_backup_at'));
+      } catch {
+        setLastBackupAt(null);
+      }
+    };
+    window.addEventListener('coupon-backup-updated', syncBackupTime);
+    window.addEventListener('storage', syncBackupTime);
+    return () => {
+      window.removeEventListener('coupon-backup-updated', syncBackupTime);
+      window.removeEventListener('storage', syncBackupTime);
+    };
+  }, []);
+
+  const daysSinceBackup = lastBackupAt
+    ? Math.floor((Date.now() - new Date(lastBackupAt).getTime()) / (1000 * 60 * 60 * 24))
+    : null;
+  const isBackupOverdue = daysSinceBackup === null || daysSinceBackup >= 7;
+  const lastBackupLabel = lastBackupAt
+    ? new Date(lastBackupAt).toLocaleString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : 'Never backed up';
 
   const refreshPushStatus = async () => {
     const status = await getBackgroundPushStatus();
@@ -181,6 +218,16 @@ export const BackupSettings: React.FC<BackupSettingsProps> = ({
                     ? 'Alerts Active (Tap to register device)'
                     : 'Alerts Disabled'}
               </span>
+              <span
+                className={cn(
+                  'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg border',
+                  isBackupOverdue
+                    ? 'bg-amber-50 text-amber-800 border-amber-200'
+                    : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                )}
+              >
+                {lastBackupAt ? `Last Backup: ${lastBackupLabel}` : 'No Backup Yet'}
+              </span>
             </div>
           </div>
           <span className="self-end sm:self-center text-[9px] text-blue-700 font-black uppercase tracking-wider bg-blue-50 border border-blue-200 px-3 py-1.5 rounded-xl">
@@ -201,6 +248,16 @@ export const BackupSettings: React.FC<BackupSettingsProps> = ({
               <div>
                 <p className="text-slate-900 font-bold text-sm">Backup Data</p>
                 <p className="text-slate-500 text-xs font-medium">Download all records as JSON</p>
+                <p
+                  className={cn(
+                    'text-[11px] font-bold mt-1',
+                    isBackupOverdue ? 'text-amber-700' : 'text-emerald-700'
+                  )}
+                >
+                  {lastBackupAt
+                    ? `Last backup: ${lastBackupLabel}${daysSinceBackup !== null && daysSinceBackup >= 7 ? ` (${daysSinceBackup} days ago — backup recommended)` : ''}`
+                    : 'No local JSON backup saved yet on this device'}
+                </p>
               </div>
             </div>
           </button>

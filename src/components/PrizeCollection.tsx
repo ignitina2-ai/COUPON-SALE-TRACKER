@@ -337,10 +337,6 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING' | 'COLLECTED' | 'SPONSOR' | 'CASH' | 'TRUST'>('ALL');
-  const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
-  const [isMobileView, setIsMobileView] = useState<boolean>(() =>
-    typeof window !== 'undefined' ? window.innerWidth < 768 : false
-  );
   const [showCategoryDrawer, setShowCategoryDrawer] = useState(false);
   const [showConfirmReset, setShowConfirmReset] = useState(false);
   const [sharingPrizeNo, setSharingPrizeNo] = useState<string | null>(null);
@@ -361,17 +357,6 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
     setDetailReceivedSubTab('ALL');
     setActiveDetailCard(card);
   };
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return;
-    const mq = window.matchMedia('(max-width: 767px)');
-    const update = () => setIsMobileView(mq.matches);
-    update();
-    mq.addEventListener('change', update);
-    return () => mq.removeEventListener('change', update);
-  }, []);
-
-  const effectiveViewMode = isMobileView ? 'grid' : viewMode;
 
   const [cloudSyncStatus, setCloudSyncStatus] = useState<'connecting' | 'synced' | 'error'>('connecting');
 
@@ -415,21 +400,6 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
   const pendingTrackingEditsRef = useRef<Record<string, { entry: PrizeTrackingInfo; ts: number }>>({});
   const pendingReceivedSyncRef = useRef<{ entries: ReceivedAmountEntry[]; ts: number } | null>(null);
   const phoneInputRef = useRef<HTMLInputElement | null>(null);
-
-  // Prize Income & Received Ledger auto-scroll refs & state
-  const [isLedgerAutoScrollEnabled] = useState<boolean>(() => {
-    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-      return false;
-    }
-    return true;
-  });
-  const [isLedgerOverflowing, setIsLedgerOverflowing] = useState<boolean>(false);
-  const ledgerScrollContainerRef = useRef<HTMLDivElement | null>(null);
-  const ledgerPrimaryListRef = useRef<HTMLDivElement | null>(null);
-  const ledgerPauseUntilRef = useRef<number>(0);
-  const ledgerIsInteractingRef = useRef<boolean>(false);
-  const ledgerScrollPosRef = useRef<number>(0);
-  const ledgerPrimaryHeightRef = useRef<number>(0);
 
   useEffect(() => {
     prizeTrackingRef.current = prizeTracking;
@@ -1758,75 +1728,6 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
     [prizeTracking, prizes]
   );
 
-  // Measure whether Prize Income & Received Ledger overflows its viewport
-  useEffect(() => {
-    const container = ledgerScrollContainerRef.current;
-    const primary = ledgerPrimaryListRef.current;
-    if (!container || !primary) {
-      setIsLedgerOverflowing(false);
-      ledgerPrimaryHeightRef.current = 0;
-      return;
-    }
-
-    const measure = () => {
-      const containerH = container.clientHeight;
-      const listH = primary.offsetHeight;
-      ledgerPrimaryHeightRef.current = listH;
-      const overflowing = listH > containerH + 4 && containerH > 0;
-      setIsLedgerOverflowing(overflowing);
-      if (!overflowing) {
-        ledgerScrollPosRef.current = 0;
-        container.scrollTop = 0;
-      }
-    };
-
-    const rafId = requestAnimationFrame(measure);
-    measure();
-    if (typeof ResizeObserver === 'undefined') {
-      return () => cancelAnimationFrame(rafId);
-    }
-    const ro = new ResizeObserver(measure);
-    ro.observe(container);
-    ro.observe(primary);
-    return () => {
-      cancelAnimationFrame(rafId);
-      ro.disconnect();
-    };
-  }, [cashCollectedEntries, receivedAmounts]);
-
-  // Smooth, slow automatic upward scroll loop for contributed & cash-collected sponsors
-  useEffect(() => {
-    if (!isLedgerAutoScrollEnabled || !isLedgerOverflowing) return;
-    const container = ledgerScrollContainerRef.current;
-    if (!container) return;
-
-    const SCROLL_SPEED_PX_PER_SEC = 20;
-    let rafId = 0;
-    let lastTime = performance.now();
-    ledgerScrollPosRef.current = container.scrollTop;
-
-    const tick = (now: number) => {
-      const dt = Math.min(Math.max(now - lastTime, 0), 64);
-      lastTime = now;
-
-      const period = ledgerPrimaryHeightRef.current;
-      if (!ledgerIsInteractingRef.current && now >= ledgerPauseUntilRef.current && period > 0) {
-        ledgerScrollPosRef.current += (dt / 1000) * SCROLL_SPEED_PX_PER_SEC;
-        if (ledgerScrollPosRef.current >= period) {
-          ledgerScrollPosRef.current -= period;
-        }
-        container.scrollTop = ledgerScrollPosRef.current;
-      } else {
-        ledgerScrollPosRef.current = container.scrollTop;
-      }
-
-      rafId = requestAnimationFrame(tick);
-    };
-
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [isLedgerAutoScrollEnabled, isLedgerOverflowing]);
-
   // Category counts map for ticker and drawer
   const categoryStatsMap = useMemo(() => {
     const map: Record<string, { total: number; collected: number }> = {};
@@ -2479,7 +2380,7 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
             Clear Filters
           </button>
         </div>
-      ) : effectiveViewMode === 'grid' ? (
+      ) : (
         /* GRID VIEW - Mobile-Friendly Unified Card Layout */
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3">
           {filteredPrizes.map((p) => {
@@ -2699,165 +2600,6 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
               </div>
             );
           })}
-        </div>
-      ) : (
-        /* TABLE VIEW */
-        <div className="bg-white rounded-2xl border-[1.5px] border-slate-200/90 overflow-hidden shadow-xs">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs sm:text-sm">
-              <thead>
-                <tr className="bg-[#0A3C6E] text-white text-[11px] font-black uppercase tracking-wider border-b border-[#083059]">
-                  <th className="py-3 px-3.5 sm:px-4 whitespace-nowrap">Prize #</th>
-                  <th className="py-3 px-3.5 sm:px-4 whitespace-nowrap">Prize Item</th>
-                  <th className="py-3 px-3.5 sm:px-4">Display Sponsor</th>
-                  <th className="py-3 px-3.5 sm:px-4">Original Details</th>
-                  <th className="py-3 px-3.5 sm:px-4 text-center whitespace-nowrap">Status / Amount</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filteredPrizes.map((p) => {
-                  const track = prizeTracking[p.prize_no] || { status: 'PENDING', amount: 0 };
-                  const status = track.status;
-                  const amount = Number(track.amount) || 0;
-
-                  let rowBg = 'hover:bg-slate-50/80';
-                  let selectBorder = 'border-rose-300 text-rose-800 bg-rose-50';
-
-                  if (status === 'SPONSOR') {
-                    rowBg = 'bg-blue-50/30 hover:bg-blue-50/60';
-                    selectBorder = 'border-blue-300 text-blue-800 bg-blue-50';
-                  } else if (status === 'CASH') {
-                    rowBg = 'bg-emerald-50/40 hover:bg-emerald-50/70';
-                    selectBorder = 'border-emerald-300 text-emerald-900 bg-emerald-50';
-                  } else if (status === 'TRUST') {
-                    rowBg = 'bg-orange-50/40 hover:bg-orange-50/70';
-                    selectBorder = 'border-orange-300 text-orange-800 bg-orange-50';
-                  }
-
-                  const savedPhone = track.contactNumber || p.contact_number;
-
-                  return (
-                    <tr key={p.prize_no} className={cn("transition-all", rowBg, status === 'CASH' && "opacity-45 saturate-75 has-[input:focus]:opacity-85")}>
-                      <td className="py-3 px-3.5 sm:px-4 font-black text-emerald-900 shrink-0 whitespace-nowrap tabular-nums">
-                        {p.prize_no}
-                      </td>
-                      <td className="py-3 px-3.5 sm:px-4 font-black text-slate-900 whitespace-nowrap">
-                        {p.prize_item}
-                      </td>
-                      <td className="py-3 px-3.5 sm:px-4 font-malayalam font-bold text-emerald-800 min-w-[180px]">
-                        {p.display_sponsor}
-                      </td>
-                      <td className="py-3 px-3.5 sm:px-4 font-malayalam text-slate-600 text-xs min-w-[200px] max-w-xs">
-                        <div className="truncate" title={p.origin_sponsor}>
-                          {p.origin_sponsor}
-                        </div>
-                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 font-sans">
-                          {savedPhone ? (
-                            <>
-                              <span className="inline-flex items-center gap-1 text-[11px] font-black text-slate-800 bg-slate-100 px-2 py-1 rounded-lg border border-slate-200 tabular-nums">
-                                <Phone size={10} className="text-emerald-700 shrink-0" />
-                                {savedPhone}
-                              </span>
-                              <a
-                                href={`tel:${formatTelHref(savedPhone)}`}
-                                title={`Call ${savedPhone}`}
-                                className="min-h-[30px] inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] font-black transition active:scale-95"
-                              >
-                                <PhoneCall size={11} />
-                                <span>Call</span>
-                              </a>
-                              <button
-                                type="button"
-                                onClick={() => openContactPickerModal(p)}
-                                title="Change Contact"
-                                className="min-h-[30px] min-w-[30px] inline-flex items-center justify-center px-1.5 py-1 bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 rounded-lg text-[10px] font-bold cursor-pointer"
-                              >
-                                <Contact size={12} />
-                              </button>
-                            </>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => openContactPickerModal(p)}
-                              className="min-h-[30px] inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-[10px] font-bold transition cursor-pointer"
-                            >
-                              <Contact size={11} />
-                              <span>Add Contact</span>
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                      <td className="py-3 px-3.5 sm:px-4 text-center whitespace-nowrap">
-                        <div className="inline-flex flex-col items-center gap-1.5">
-                          <div className="inline-flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => void handleSharePrizeCard(p)}
-                              disabled={sharingPrizeNo === p.prize_no}
-                              aria-label={`Share ${p.prize_no} prize card`}
-                              title="Share Prize Card"
-                              className="min-h-[36px] min-w-[36px] sm:min-h-[30px] sm:min-w-[30px] inline-flex items-center justify-center rounded-xl border-[1.5px] border-slate-200 bg-white hover:bg-slate-100 text-[#0A3C6E] transition cursor-pointer disabled:opacity-60"
-                            >
-                              {sharingPrizeNo === p.prize_no ? (
-                                <Loader2 size={13} className="animate-spin" />
-                              ) : (
-                                <Share2 size={13} />
-                              )}
-                            </button>
-                            <select
-                              value={status}
-                              onChange={(e) => {
-                                handleStatusChange(p.prize_no, e.target.value as any);
-                                e.currentTarget.blur();
-                              }}
-                              className={cn(
-                                "min-h-[36px] sm:min-h-[30px] text-xs font-black rounded-xl px-2.5 py-1 border-[1.5px] focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer",
-                                selectBorder
-                              )}
-                            >
-                              <option value="PENDING">⏳ Pending</option>
-                              <option value="SPONSOR">🎁 Own / Sponsor Received</option>
-                              <option value="CASH">💵 Cash Collected</option>
-                              <option value="TRUST">🛒 Trust</option>
-                            </select>
-                          </div>
-
-                          {(status === 'TRUST' || status === 'CASH') && (
-                            <div className="flex items-center gap-1">
-                              <span className={cn("text-[10px] font-bold", status === 'CASH' ? "text-emerald-800" : "text-orange-800")}>₹</span>
-                              <input
-                                key={`${p.prize_no}-amount`}
-                                type="number"
-                                inputMode="decimal"
-                                min="0"
-                                step="any"
-                                placeholder="Amount"
-                                value={amountDrafts[p.prize_no] !== undefined ? amountDrafts[p.prize_no] : (amount > 0 ? String(amount) : '')}
-                                onChange={(e) => handleAmountDraftChange(p.prize_no, e.target.value, status)}
-                                onBlur={(e) => commitPrizeAmount(p.prize_no, e.target.value, status)}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter') {
-                                    commitPrizeAmount(p.prize_no, (e.target as HTMLInputElement).value, status);
-                                    (e.target as HTMLInputElement).blur();
-                                  }
-                                }}
-                                className={cn(
-                                  "w-24 min-h-[34px] sm:min-h-[28px] text-[11px] font-black px-2 py-0.5 border-[1.5px] rounded-lg bg-white tabular-nums focus:outline-none focus:ring-2",
-                                  status === 'CASH'
-                                    ? "border-emerald-300 text-emerald-950 focus:ring-emerald-500/20"
-                                    : "border-orange-300 text-orange-950 focus:ring-orange-500/20"
-                                )}
-                              />
-                            </div>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
         </div>
       )}
 
