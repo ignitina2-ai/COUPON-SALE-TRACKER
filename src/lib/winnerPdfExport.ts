@@ -626,449 +626,151 @@ function drawRoundedRectPath(
   ctx.closePath();
 }
 
-function drawFourPointStar(
+const WINNER_CARD_TEMPLATE_URL = '/assets/aistudio/winner_card_template.jpg';
+const winnerCardTemplateCache = new Map<string, HTMLImageElement>();
+
+async function loadWinnerCardTemplate(): Promise<HTMLImageElement | null> {
+  const cached = winnerCardTemplateCache.get(WINNER_CARD_TEMPLATE_URL);
+  if (cached && cached.complete && cached.naturalWidth > 0) {
+    return cached;
+  }
+  const img = await loadImageElement(WINNER_CARD_TEMPLATE_URL, false);
+  if (img && img.naturalWidth > 0) {
+    winnerCardTemplateCache.set(WINNER_CARD_TEMPLATE_URL, img);
+    return img;
+  }
+  return null;
+}
+
+function wrapBalancedLines(
   ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  targetLines?: number
+): string[] {
+  const wrapped = wrapTextLines(ctx, text, maxWidth);
+  if (!targetLines || wrapped.length <= 1 || targetLines < 2) {
+    return wrapped;
+  }
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  if (words.length < targetLines) {
+    return wrapped;
+  }
+
+  // Try balanced 2-line split for crisp certificate aesthetics
+  if (targetLines === 2) {
+    let bestLines: string[] | null = null;
+    let bestDiff = Infinity;
+    for (let i = 1; i < words.length; i++) {
+      const l1 = words.slice(0, i).join(' ');
+      const l2 = words.slice(i).join(' ');
+      const w1 = ctx.measureText(l1).width;
+      const w2 = ctx.measureText(l2).width;
+      if (w1 <= maxWidth && w2 <= maxWidth) {
+        const diff = Math.abs(w1 - w2);
+        if (diff < bestDiff) {
+          bestDiff = diff;
+          bestLines = [l1, l2];
+        }
+      }
+    }
+    if (bestLines) return bestLines;
+  }
+
+  return wrapped;
+}
+
+interface FitTextOptions {
+  text: string;
+  maxWidth: number;
+  maxHeight: number;
+  maxFontSize: number;
+  minFontSize: number;
+  minSingleLineFontSize?: number;
+  fontWeight: string | number;
+  maxLines: number;
+  lineHeightRatio: number;
+}
+
+interface FittedTextResult {
+  fontSize: number;
+  lineHeight: number;
+  lines: string[];
+}
+
+function fitTextInBox(ctx: CanvasRenderingContext2D, opts: FitTextOptions): FittedTextResult {
+  const safeText = String(opts.text || '').replace(/\s+/g, ' ').trim() || '-';
+  const minSingle = opts.minSingleLineFontSize ?? Math.max(opts.minFontSize, Math.round(opts.maxFontSize * 0.58));
+
+  // 1. Prefer a crisp single line down to minSingleLineFontSize
+  for (let fs = opts.maxFontSize; fs >= minSingle; fs -= 1) {
+    ctx.font = `${opts.fontWeight} ${fs}px ${FONT_STACK}`;
+    const lineHeight = fs * opts.lineHeightRatio;
+    if (ctx.measureText(safeText).width <= opts.maxWidth && lineHeight <= opts.maxHeight) {
+      return { fontSize: fs, lineHeight, lines: [safeText] };
+    }
+  }
+
+  // 2. Wrap up to maxLines while keeping the largest readable font that fits cleanly inside both width & height
+  if (opts.maxLines > 1) {
+    const startFs = Math.min(
+      opts.maxFontSize,
+      Math.max(opts.minFontSize, Math.floor(opts.maxHeight / (2 * opts.lineHeightRatio)) + 6)
+    );
+    for (let fs = startFs; fs >= opts.minFontSize; fs -= 1) {
+      ctx.font = `${opts.fontWeight} ${fs}px ${FONT_STACK}`;
+      const lineHeight = fs * opts.lineHeightRatio;
+      const maxFitLines = Math.min(opts.maxLines, Math.floor(opts.maxHeight / lineHeight));
+      if (maxFitLines < 1) continue;
+
+      const lines =
+        maxFitLines === 2
+          ? wrapBalancedLines(ctx, safeText, opts.maxWidth, 2)
+          : wrapTextLines(ctx, safeText, opts.maxWidth);
+
+      const allFitWidth = lines.every((l) => ctx.measureText(l).width <= opts.maxWidth + 0.5);
+      const totalH = lines.length * lineHeight;
+      if (allFitWidth && lines.length <= maxFitLines && totalH <= opts.maxHeight + 0.5) {
+        return { fontSize: fs, lineHeight, lines };
+      }
+    }
+  }
+
+  // 3. Final safety shrink so even unusually long strings never overflow outside the design
+  let fallbackFs = opts.minFontSize;
+  while (fallbackFs >= 9) {
+    ctx.font = `${opts.fontWeight} ${fallbackFs}px ${FONT_STACK}`;
+    const lineHeight = fallbackFs * opts.lineHeightRatio;
+    const lines = wrapTextLines(ctx, safeText, opts.maxWidth);
+    const totalH = lines.length * lineHeight;
+    if (totalH <= opts.maxHeight + 0.5) {
+      return { fontSize: fallbackFs, lineHeight, lines };
+    }
+    fallbackFs -= 1;
+  }
+
+  const finalFs = 9;
+  ctx.font = `${opts.fontWeight} ${finalFs}px ${FONT_STACK}`;
+  const finalLh = finalFs * 1.1;
+  const finalLines = wrapTextLines(ctx, safeText, opts.maxWidth);
+  return { fontSize: finalFs, lineHeight: finalLh, lines: finalLines };
+}
+
+function drawFittedLinesCentered(
+  ctx: CanvasRenderingContext2D,
+  fitted: FittedTextResult,
   cx: number,
   cy: number,
-  outerR: number,
-  innerR: number
+  fontWeight: string | number
 ) {
-  ctx.beginPath();
-  for (let i = 0; i < 8; i++) {
-    const r = i % 2 === 0 ? outerR : innerR;
-    const angle = (Math.PI / 4) * i - Math.PI / 2;
-    const px = cx + Math.cos(angle) * r;
-    const py = cy + Math.sin(angle) * r;
-    if (i === 0) ctx.moveTo(px, py);
-    else ctx.lineTo(px, py);
+  ctx.font = `${fontWeight} ${fitted.fontSize}px ${FONT_STACK}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const totalH = fitted.lines.length * fitted.lineHeight;
+  const startY = cy - totalH / 2 + fitted.lineHeight / 2;
+  for (let i = 0; i < fitted.lines.length; i++) {
+    ctx.fillText(fitted.lines[i], cx, startY + i * fitted.lineHeight);
   }
-  ctx.closePath();
-  ctx.fill();
-}
-
-function drawTrophyCrest(ctx: CanvasRenderingContext2D, cx: number, cy: number) {
-  ctx.save();
-  // Circular gold medallion backing
-  const badgeGrad = ctx.createLinearGradient(cx - 28, cy - 28, cx + 28, cy + 28);
-  badgeGrad.addColorStop(0, '#FDE68A');
-  badgeGrad.addColorStop(0.5, '#F59E0B');
-  badgeGrad.addColorStop(1, '#B45309');
-  ctx.fillStyle = badgeGrad;
-  ctx.beginPath();
-  ctx.arc(cx, cy, 28, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.strokeStyle = 'rgba(255,255,255,0.65)';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-
-  // Trophy cup silhouette inside medallion
-  ctx.fillStyle = '#062344';
-  ctx.beginPath();
-  ctx.moveTo(cx - 11, cy - 11);
-  ctx.lineTo(cx + 11, cy - 11);
-  ctx.lineTo(cx + 8, cy + 2);
-  ctx.quadraticCurveTo(cx, cy + 8, cx - 8, cy + 2);
-  ctx.closePath();
-  ctx.fill();
-
-  // Left & right handles
-  ctx.strokeStyle = '#062344';
-  ctx.lineWidth = 2.4;
-  ctx.beginPath();
-  ctx.arc(cx - 11, cy - 5, 4.5, Math.PI * 0.5, Math.PI * 1.5);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(cx + 11, cy - 5, 4.5, -Math.PI * 0.5, Math.PI * 0.5);
-  ctx.stroke();
-
-  // Stem & base
-  ctx.fillRect(cx - 2.5, cy + 4, 5, 7);
-  ctx.fillRect(cx - 8, cy + 10, 16, 3.5);
-  ctx.restore();
-}
-
-function drawTrustLogoCrest(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  logoImg: HTMLImageElement | null
-) {
-  if (!logoImg) {
-    drawTrophyCrest(ctx, cx, cy);
-    return;
-  }
-  const radius = 30;
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-  ctx.fillStyle = '#FFFFFF';
-  ctx.fill();
-  ctx.strokeStyle = '#FDE68A';
-  ctx.lineWidth = 2.5;
-  ctx.stroke();
-
-  ctx.beginPath();
-  ctx.arc(cx, cy, radius - 2, 0, Math.PI * 2);
-  ctx.clip();
-  drawContainImage(ctx, logoImg, cx - (radius - 5), cy - (radius - 5), (radius - 5) * 2);
-  ctx.restore();
-}
-
-function drawSnowflake(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  r: number,
-  alpha: number
-) {
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
-  ctx.lineWidth = Math.max(1.2, r * 0.14);
-  ctx.lineCap = 'round';
-  for (let i = 0; i < 6; i++) {
-    ctx.save();
-    ctx.rotate((Math.PI / 3) * i);
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(0, -r);
-    ctx.moveTo(0, -r * 0.58);
-    ctx.lineTo(-r * 0.24, -r * 0.78);
-    ctx.moveTo(0, -r * 0.58);
-    ctx.lineTo(r * 0.24, -r * 0.78);
-    ctx.stroke();
-    ctx.restore();
-  }
-  ctx.restore();
-}
-
-function drawHollySprig(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  scale = 1,
-  angleRad = 0
-) {
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.rotate(angleRad);
-  ctx.scale(scale, scale);
-
-  const drawLeaf = (rot: number) => {
-    ctx.save();
-    ctx.rotate(rot);
-    ctx.fillStyle = '#15803D';
-    ctx.strokeStyle = '#14532D';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.quadraticCurveTo(10, -9, 24, -4);
-    ctx.quadraticCurveTo(19, 2, 26, 8);
-    ctx.quadraticCurveTo(14, 11, 0, 0);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.strokeStyle = '#4ADE80';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(2, 0);
-    ctx.lineTo(20, 4);
-    ctx.stroke();
-    ctx.restore();
-  };
-
-  drawLeaf(-0.45);
-  drawLeaf(0.45);
-
-  const berries: Array<[number, number, number]> = [
-    [-3, 3, 4.2],
-    [3, 4, 4.2],
-    [0, -1, 4.5],
-  ];
-  for (const [bx, by, br] of berries) {
-    ctx.fillStyle = '#DC2626';
-    ctx.beginPath();
-    ctx.arc(bx, by, br, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#FCA5A5';
-    ctx.beginPath();
-    ctx.arc(bx - 1.2, by - 1.2, br * 0.34, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.restore();
-}
-
-function drawChristmasGiftBox(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  bottomY: number,
-  w: number,
-  h: number,
-  boxColor: string,
-  lidColor: string,
-  ribbonColor: string,
-  tiltRad = 0
-) {
-  ctx.save();
-  ctx.translate(cx, bottomY);
-  ctx.rotate(tiltRad);
-
-  const lidH = Math.max(8, h * 0.24);
-  const bodyH = h - lidH * 0.45;
-  const x = -w / 2;
-  const bodyY = -bodyH;
-
-  // Soft shadow
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.26)';
-  drawRoundedRectPath(ctx, x + 2, -4, w - 4, 7, 3);
-  ctx.fill();
-
-  // Gift Box Body
-  drawRoundedRectPath(ctx, x, bodyY, w, bodyH, 5);
-  ctx.fillStyle = boxColor;
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(0,0,0,0.18)';
-  ctx.lineWidth = 1.2;
-  ctx.stroke();
-
-  // Vertical Satin Ribbon
-  const ribW = Math.max(6, w * 0.19);
-  ctx.fillStyle = ribbonColor;
-  ctx.fillRect(-ribW / 2, bodyY, ribW, bodyH);
-
-  // Horizontal Satin Ribbon
-  ctx.fillRect(x, bodyY + bodyH * 0.46, w, Math.max(4.5, ribW * 0.68));
-
-  // Gift Box Lid
-  const lidW = w + 6;
-  const lidY = bodyY - lidH * 0.55;
-  drawRoundedRectPath(ctx, -lidW / 2, lidY, lidW, lidH, 4);
-  ctx.fillStyle = lidColor;
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(0,0,0,0.18)';
-  ctx.lineWidth = 1.2;
-  ctx.stroke();
-
-  // Lid Ribbon Band
-  ctx.fillStyle = ribbonColor;
-  ctx.fillRect(-ribW / 2, lidY, ribW, lidH);
-
-  // Festive Double Bow Loops
-  const bowY = lidY;
-  ctx.fillStyle = ribbonColor;
-  ctx.beginPath();
-  ctx.ellipse(-ribW * 0.95, bowY - 4, ribW * 0.85, ribW * 0.48, -0.35, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.ellipse(ribW * 0.95, bowY - 4, ribW * 0.85, ribW * 0.48, 0.35, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.beginPath();
-  ctx.arc(0, bowY - 2, ribW * 0.42, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.45)';
-  ctx.lineWidth = 1;
-  ctx.stroke();
-
-  ctx.restore();
-}
-
-function drawSantaClaus(ctx: CanvasRenderingContext2D, cx: number, cy: number, scale = 1) {
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.scale(scale, scale);
-
-  // Warm drop glow behind Santa
-  const sGlow = ctx.createRadialGradient(0, 0, 6, 0, 0, 56);
-  sGlow.addColorStop(0, 'rgba(254, 240, 138, 0.30)');
-  sGlow.addColorStop(1, 'rgba(254, 240, 138, 0)');
-  ctx.fillStyle = sGlow;
-  ctx.beginPath();
-  ctx.arc(0, 0, 56, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Red velvet coat shoulders
-  ctx.fillStyle = '#DC2626';
-  ctx.beginPath();
-  ctx.moveTo(-34, 46);
-  ctx.quadraticCurveTo(-32, 12, 0, 10);
-  ctx.quadraticCurveTo(32, 12, 34, 46);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = '#991B1B';
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-
-  // Black belt & Gold buckle
-  ctx.fillStyle = '#1E293B';
-  ctx.fillRect(-31, 31, 62, 8);
-  ctx.fillStyle = '#FACC15';
-  drawRoundedRectPath(ctx, -8, 29, 16, 12, 3);
-  ctx.fill();
-  ctx.fillStyle = '#1E293B';
-  ctx.fillRect(-3, 32, 6, 6);
-
-  // Waving Santa gloved hand (left/right)
-  ctx.save();
-  ctx.translate(-35, 22);
-  ctx.rotate(-0.4);
-  ctx.fillStyle = '#DC2626';
-  drawRoundedRectPath(ctx, -6, -2, 14, 18, 6);
-  ctx.fill();
-  ctx.fillStyle = '#FFFFFF';
-  drawRoundedRectPath(ctx, -7, -6, 16, 7, 3);
-  ctx.fill();
-  ctx.fillStyle = '#FEF2F2';
-  ctx.beginPath();
-  ctx.arc(1, -10, 7, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  // Face
-  ctx.fillStyle = '#FDE2C8';
-  ctx.beginPath();
-  ctx.arc(0, -8, 20, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Rosy Cheeks
-  ctx.fillStyle = 'rgba(244, 63, 94, 0.42)';
-  ctx.beginPath();
-  ctx.arc(-11, -4, 4.5, 0, Math.PI * 2);
-  ctx.arc(11, -4, 4.5, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Fluffy White Beard (layered clouds)
-  ctx.fillStyle = '#FFFFFF';
-  const beardPuffs: Array<[number, number, number]> = [
-    [-14, 2, 9],
-    [14, 2, 9],
-    [-10, 10, 10],
-    [10, 10, 10],
-    [0, 14, 12],
-    [-5, 6, 9],
-    [5, 6, 9],
-  ];
-  for (const [px, py, pr] of beardPuffs) {
-    ctx.beginPath();
-    ctx.arc(px, py, pr, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Cheerful Smile
-  ctx.strokeStyle = '#991B1B';
-  ctx.lineWidth = 1.8;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.arc(0, 4, 5, 0.2, Math.PI - 0.2);
-  ctx.stroke();
-
-  // Fluffy Mustache
-  ctx.fillStyle = '#FFFFFF';
-  ctx.beginPath();
-  ctx.ellipse(-6.5, 1, 8, 4.2, -0.22, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.ellipse(6.5, 1, 8, 4.2, 0.22, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Round Nose
-  ctx.fillStyle = '#F43F5E';
-  ctx.beginPath();
-  ctx.arc(0, -4.5, 4.2, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Eyes + Catchlights + White Brows
-  ctx.fillStyle = '#0F172A';
-  ctx.beginPath();
-  ctx.arc(-7, -11, 2.3, 0, Math.PI * 2);
-  ctx.arc(7, -11, 2.3, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#FFFFFF';
-  ctx.beginPath();
-  ctx.arc(-7.7, -11.7, 0.8, 0, Math.PI * 2);
-  ctx.arc(6.3, -11.7, 0.8, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.strokeStyle = '#FFFFFF';
-  ctx.lineWidth = 2.6;
-  ctx.beginPath();
-  ctx.arc(-7, -14, 4.2, Math.PI * 1.15, Math.PI * 1.85);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(7, -14, 4.2, Math.PI * 1.15, Math.PI * 1.85);
-  ctx.stroke();
-
-  // Iconic Tilted Red Santa Hat
-  ctx.fillStyle = '#DC2626';
-  ctx.beginPath();
-  ctx.moveTo(-21, -20);
-  ctx.quadraticCurveTo(-8, -52, 16, -46);
-  ctx.quadraticCurveTo(28, -42, 32, -26);
-  ctx.quadraticCurveTo(22, -31, 18, -24);
-  ctx.quadraticCurveTo(0, -24, -21, -20);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = '#991B1B';
-  ctx.lineWidth = 1.4;
-  ctx.stroke();
-
-  // Fluffy White Hat Cuff
-  ctx.fillStyle = '#FFFFFF';
-  drawRoundedRectPath(ctx, -23, -25, 46, 10, 5);
-  ctx.fill();
-
-  // Hat Pom-Pom
-  ctx.beginPath();
-  ctx.arc(32, -26, 6.5, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.restore();
-}
-
-function drawFestiveGiftCluster(ctx: CanvasRenderingContext2D, cx: number, bottomY: number) {
-  ctx.save();
-  // Mini glowing Christmas Pine Tree behind gifts
-  ctx.fillStyle = '#15803D';
-  ctx.beginPath();
-  ctx.moveTo(cx, bottomY - 94);
-  ctx.lineTo(cx - 32, bottomY - 50);
-  ctx.lineTo(cx + 32, bottomY - 50);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.fillStyle = '#166534';
-  ctx.beginPath();
-  ctx.moveTo(cx, bottomY - 72);
-  ctx.lineTo(cx - 40, bottomY - 22);
-  ctx.lineTo(cx + 40, bottomY - 22);
-  ctx.closePath();
-  ctx.fill();
-
-  // Gold star topper on tree
-  ctx.fillStyle = '#FEF08A';
-  drawFourPointStar(ctx, cx, bottomY - 98, 10, 4);
-
-  // Tree ornament dots
-  const ornaments: Array<[number, number, string]> = [
-    [cx - 10, bottomY - 62, '#FACC15'],
-    [cx + 12, bottomY - 56, '#EF4444'],
-    [cx - 18, bottomY - 36, '#38BDF8'],
-    [cx + 14, bottomY - 34, '#FACC15'],
-  ];
-  for (const [ox, oy, oc] of ornaments) {
-    ctx.fillStyle = oc;
-    ctx.beginPath();
-    ctx.arc(ox, oy, 3.2, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Stacked Festive Gift Boxes
-  drawChristmasGiftBox(ctx, cx - 22, bottomY, 44, 38, '#16A34A', '#22C55E', '#FACC15', -0.05);
-  drawChristmasGiftBox(ctx, cx + 22, bottomY, 40, 32, '#DC2626', '#EF4444', '#FFFFFF', 0.06);
-  drawChristmasGiftBox(ctx, cx + 1, bottomY - 26, 32, 26, '#D97706', '#F59E0B', '#DC2626', -0.03);
-  ctx.restore();
 }
 
 export async function shareSingleWinnerCard(options: {
@@ -1078,341 +780,182 @@ export async function shareSingleWinnerCard(options: {
   couponNumber: string;
   logoUrl?: string;
 }) {
-  const { prizeNo, prizeItem, displaySponsor, couponNumber, logoUrl } = options;
-  const [, logoImg] = await Promise.all([
+  const { prizeNo, prizeItem, displaySponsor, couponNumber } = options;
+  const [, templateImg] = await Promise.all([
     ensureFontsLoaded(),
-    loadLogoImageForCanvas(logoUrl),
+    loadWinnerCardTemplate(),
   ]);
 
+  const cleanPrizeNo = (prizeNo || '').trim().toUpperCase();
+  const cleanPrizeItem = (prizeItem || '').trim().toUpperCase();
   const cleanCoupon = (couponNumber || '').trim();
+  const cleanSponsor = (displaySponsor || '-').trim();
+  const hasMalayalamSponsor = /[\u0D00-\u0D7F]/.test(cleanSponsor);
 
-  // 760px logical x 2x DPR = 1520px crisp HD PNG (keeps WhatsApp/mobile share free of downscale blur)
-  const CARD_W = 760;
-  const INNER_PAD = 40;
-  const CONTENT_BOX_W = CARD_W - INNER_PAD * 2;
-  const WHITE_CARD_PAD = 30;
-  const WHITE_CARD_INNER_W = CONTENT_BOX_W - WHITE_CARD_PAD * 2;
+  // Native dimensions of /assets/aistudio/winner_card_template.jpg (1171 x 1343)
+  const CARD_W = 1171;
+  const CARD_H = 1343;
 
-  const measureCanvas = document.createElement('canvas');
-  const mCtx = measureCanvas.getContext('2d');
-  if (!mCtx) return;
-
-  mCtx.font = `900 32px ${FONT_STACK}`;
-  const prizeItemLines = wrapTextLines(mCtx, prizeItem, CONTENT_BOX_W - 16);
-  const prizeItemBlockH = prizeItemLines.length * 40;
-
-  mCtx.font = `700 23px ${FONT_STACK}`;
-  const sponsorLines = wrapTextLines(mCtx, displaySponsor || '-', WHITE_CARD_INNER_W - 12);
-  const sponsorBlockH = sponsorLines.length * 32;
-
-  mCtx.font = `700 21px ${FONT_STACK}`;
-  const noticeLines = wrapTextLines(mCtx, WINNER_CLAIM_NOTICE, CONTENT_BOX_W - 44);
-  const noticeBoxH = Math.max(74, noticeLines.length * 30 + 30);
-
-  const headerH = 82;
-  const congratsBannerH = 138;
-  const prizeMetaH = 40 + 14 + prizeItemBlockH;
-  const couponSpotH = 110;
-  const whiteCardH =
-    WHITE_CARD_PAD +
-    couponSpotH +
-    24 +
-    20 +
-    10 +
-    sponsorBlockH +
-    WHITE_CARD_PAD;
-  const footerH = 28;
-
-  const CARD_H =
-    38 +
-    headerH +
-    22 +
-    congratsBannerH +
-    24 +
-    prizeMetaH +
-    24 +
-    whiteCardH +
-    22 +
-    noticeBoxH +
-    22 +
-    footerH +
-    32;
-
-  const DPR = 2;
   const canvas = document.createElement('canvas');
-  canvas.width = CARD_W * DPR;
-  canvas.height = CARD_H * DPR;
+  canvas.width = CARD_W;
+  canvas.height = CARD_H;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  ctx.scale(DPR, DPR);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
-  ctx.textBaseline = 'top';
 
   try {
-    // 1. App Color Theme Backdrop (Royal Navy & Trust Blue Winter Night)
-    const bgGrad = ctx.createLinearGradient(0, 0, CARD_W, CARD_H);
-    bgGrad.addColorStop(0, '#041B38');
-    bgGrad.addColorStop(0.45, '#0A3C6E');
-    bgGrad.addColorStop(0.85, '#072D56');
-    bgGrad.addColorStop(1, '#041E3D');
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, CARD_W, CARD_H);
+    if (templateImg) {
+      ctx.drawImage(templateImg, 0, 0, CARD_W, CARD_H);
+    } else {
+      // Fallback royal-navy & cream layout if image asset fails to load
+      const bg = ctx.createLinearGradient(0, 0, CARD_W, CARD_H);
+      bg.addColorStop(0, '#041B38');
+      bg.addColorStop(0.5, '#0A3C6E');
+      bg.addColorStop(1, '#041B38');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, CARD_W, CARD_H);
 
-    // Warm Golden & Trust Sky Winter Halo behind Hero & Prize
-    const glowGrad = ctx.createRadialGradient(CARD_W / 2, 210, 18, CARD_W / 2, 210, 420);
-    glowGrad.addColorStop(0, 'rgba(253, 224, 71, 0.20)');
-    glowGrad.addColorStop(0.55, 'rgba(23, 131, 193, 0.18)');
-    glowGrad.addColorStop(1, 'rgba(4, 27, 56, 0)');
-    ctx.fillStyle = glowGrad;
-    ctx.fillRect(0, 0, CARD_W, CARD_H);
+      drawRoundedRectPath(ctx, 470, 495, 250, 56, 20);
+      ctx.fillStyle = '#FCD34D';
+      ctx.fill();
 
-    // Soft Trust Sky Vignette at Bottom
-    const skyGlow = ctx.createRadialGradient(CARD_W / 2, CARD_H - 40, 20, CARD_W / 2, CARD_H - 40, 460);
-    skyGlow.addColorStop(0, 'rgba(23, 131, 193, 0.24)');
-    skyGlow.addColorStop(1, 'rgba(23, 131, 193, 0)');
-    ctx.fillStyle = skyGlow;
-    ctx.fillRect(0, 0, CARD_W, CARD_H);
+      drawRoundedRectPath(ctx, 180, 578, 840, 80, 40);
+      ctx.fillStyle = '#062344';
+      ctx.fill();
+      ctx.strokeStyle = '#FCD34D';
+      ctx.lineWidth = 4;
+      ctx.stroke();
 
-    // Crisp Snowflakes & Golden Christmas Stars
-    const snowList: Array<[number, number, number, number]> = [
-      [52, 134, 11, 0.45],
-      [708, 136, 11, 0.45],
-      [92, 316, 13, 0.36],
-      [668, 318, 13, 0.36],
-      [54, 430, 9, 0.34],
-      [706, 435, 9, 0.34],
-      [58, CARD_H - 125, 11, 0.34],
-      [702, CARD_H - 125, 11, 0.34],
-    ];
-    for (const [fx, fy, fr, fa] of snowList) {
-      drawSnowflake(ctx, fx, fy, fr, fa);
+      drawRoundedRectPath(ctx, 50, 748, 1070, 316, 36);
+      ctx.fillStyle = '#FFF8E7';
+      ctx.fill();
+      ctx.strokeStyle = '#F59E0B';
+      ctx.lineWidth = 6;
+      ctx.stroke();
     }
 
-    const starDots: Array<[number, number, number, number]> = [
-      [182, 130, 7.5, 0.65],
-      [578, 130, 7.5, 0.65],
-      [130, 355, 8.5, 0.55],
-      [630, 355, 8.5, 0.55],
-    ];
-    for (const [sx, sy, sr, sa] of starDots) {
-      ctx.fillStyle = `rgba(254, 240, 138, ${sa})`;
-      drawFourPointStar(ctx, sx, sy, sr, sr * 0.36);
+    // Update top-right pill badge cleanly when prize draw is still pending
+    if (!cleanCoupon && templateImg) {
+      ctx.save();
+      drawRoundedRectPath(ctx, 882, 70, 240, 64, 32);
+      const pendingGrad = ctx.createLinearGradient(882, 70, 882, 134);
+      pendingGrad.addColorStop(0, '#FEF08A');
+      pendingGrad.addColorStop(0.55, '#F59E0B');
+      pendingGrad.addColorStop(1, '#D97706');
+      ctx.fillStyle = pendingGrad;
+      ctx.fill();
+      ctx.strokeStyle = '#451A03';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      const pendingFit = fitTextInBox(ctx, {
+        text: 'PENDING DRAW',
+        maxWidth: 210,
+        maxHeight: 40,
+        maxFontSize: 27,
+        minFontSize: 16,
+        fontWeight: 900,
+        maxLines: 1,
+        lineHeightRatio: 1.05,
+      });
+      ctx.fillStyle = '#1C0D00';
+      drawFittedLinesCentered(ctx, pendingFit, 1002, 103, 900);
+      ctx.restore();
     }
 
-    // Crisp Gold + Trust Sky Double Frame
-    const outerGrad = ctx.createLinearGradient(0, 0, CARD_W, CARD_H);
-    outerGrad.addColorStop(0, '#FEF08A');
-    outerGrad.addColorStop(0.5, '#F59E0B');
-    outerGrad.addColorStop(1, '#FEF08A');
+    // 1. Prize Number — Gold Ribbon Slot (replaces "111TH PRIZE")
+    // Inner safe bounds between left star (x=463) and right star (x=728)
+    ctx.save();
+    const prizeNoFit = fitTextInBox(ctx, {
+      text: cleanPrizeNo || '-',
+      maxWidth: 236,
+      maxHeight: 46,
+      maxFontSize: 34,
+      minFontSize: 14,
+      minSingleLineFontSize: 20,
+      fontWeight: 900,
+      maxLines: 2,
+      lineHeightRatio: 1.06,
+    });
+    ctx.shadowColor = 'rgba(255, 248, 200, 0.5)';
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 1;
+    ctx.fillStyle = '#1A1002';
+    drawFittedLinesCentered(ctx, prizeNoFit, 596, 523, 900);
+    ctx.restore();
 
-    drawRoundedRectPath(ctx, 14, 14, CARD_W - 28, CARD_H - 28, 28);
-    ctx.strokeStyle = outerGrad;
-    ctx.lineWidth = 3.5;
-    ctx.stroke();
-
-    drawRoundedRectPath(ctx, 23, 23, CARD_W - 46, CARD_H - 46, 21);
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.42)';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-
-    let y = 38;
-
-    // 2. Top Institution Header Row with Trust Logo
-    drawTrustLogoCrest(ctx, INNER_PAD + 30, y + 31, logoImg);
-
-    ctx.textAlign = 'left';
-    ctx.font = `800 13.5px ${FONT_STACK}`;
-    ctx.fillStyle = '#FDE68A';
-    ctx.fillText('ST. CASIMIR CHARITABLE TRUST, KADAVOOR', INNER_PAD + 74, y + 9);
-
-    ctx.font = `800 18.5px ${FONT_STACK}`;
+    // 2. Prize Name — Dark Navy Plaque Slot (replaces "FRIDGE (DOUBLE DOOR)")
+    // Inner safe bounds between left star (x=207) and right star (x=995)
+    ctx.save();
+    const prizeItemFit = fitTextInBox(ctx, {
+      text: cleanPrizeItem || '-',
+      maxWidth: 735,
+      maxHeight: 68,
+      maxFontSize: 54,
+      minFontSize: 18,
+      minSingleLineFontSize: 32,
+      fontWeight: 900,
+      maxLines: 2,
+      lineHeightRatio: 1.08,
+    });
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+    ctx.shadowBlur = 6;
+    ctx.shadowOffsetY = 2;
     ctx.fillStyle = '#FFFFFF';
-    ctx.fillText('CHRISTMAS LUCKY DRAW 2026 • WINNER', INNER_PAD + 74, y + 33);
+    drawFittedLinesCentered(ctx, prizeItemFit, 600, 618, 900);
+    ctx.restore();
 
-    // Crisp status pill
-    const statusText = cleanCoupon ? 'WINNER DECLARED' : 'PENDING DRAW';
-    ctx.font = `900 13px ${FONT_STACK}`;
-    const statusW = Math.ceil(ctx.measureText(statusText).width) + 28;
-    const statusX = CARD_W - INNER_PAD - statusW;
-    drawRoundedRectPath(ctx, statusX, y + 14, statusW, 34, 17);
-    ctx.fillStyle = cleanCoupon ? '#059669' : '#D97706';
-    ctx.fill();
-    ctx.strokeStyle = '#FFFFFF';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillText(statusText, statusX + statusW / 2, y + 24);
-
-    y += headerH;
-
-    // Gold festive divider with center holly sprig
-    ctx.strokeStyle = 'rgba(253, 230, 138, 0.35)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(INNER_PAD, y - 8);
-    ctx.lineTo(CARD_W / 2 - 28, y - 8);
-    ctx.moveTo(CARD_W / 2 + 28, y - 8);
-    ctx.lineTo(CARD_W - INNER_PAD, y - 8);
-    ctx.stroke();
-    drawHollySprig(ctx, CARD_W / 2, y - 8, 0.72, 0);
-
-    y += 14;
-
-    // 3. Festive Christmas Congratulations Hero Banner (App Theme + Santa + Tree & Gifts)
-    drawRoundedRectPath(ctx, INNER_PAD, y, CONTENT_BOX_W, congratsBannerH, 22);
-    const congratsBg = ctx.createLinearGradient(INNER_PAD, y, INNER_PAD + CONTENT_BOX_W, y + congratsBannerH);
-    congratsBg.addColorStop(0, 'rgba(23, 131, 193, 0.38)');
-    congratsBg.addColorStop(0.5, 'rgba(251, 191, 36, 0.16)');
-    congratsBg.addColorStop(1, 'rgba(23, 131, 193, 0.38)');
-    ctx.fillStyle = congratsBg;
-    ctx.fill();
-    ctx.strokeStyle = '#FCD34D';
-    ctx.lineWidth = 2.2;
-    ctx.stroke();
-
-    // Left: Jolly Santa Claus
-    drawSantaClaus(ctx, INNER_PAD + 64, y + 76, 1.02);
-
-    // Right: Christmas Tree & Gift Boxes Stack
-    drawFestiveGiftCluster(ctx, CARD_W - INNER_PAD - 64, y + congratsBannerH - 12);
-
-    // Center: Congratulations Copy
-    ctx.textAlign = 'center';
-    ctx.font = `800 12.5px ${FONT_STACK}`;
-    ctx.fillStyle = '#BAE6FD';
-    ctx.fillText('MERRY CHRISTMAS & SEASON GREETINGS', CARD_W / 2, y + 18);
-
-    ctx.font = `900 26px ${FONT_STACK}`;
-    ctx.fillStyle = '#FEF08A';
-    ctx.fillText('★ CONGRATULATIONS! ★', CARD_W / 2, y + 40);
-
-    ctx.font = `800 30px ${FONT_STACK}`;
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillText('അഭിനന്ദനങ്ങൾ!', CARD_W / 2, y + 78);
-
-    y += congratsBannerH + 24;
-
-    // 4. Prize Number Gold Ribbon Pill + Prize Item Title
-    ctx.font = `900 18px ${FONT_STACK}`;
-    const prizeNoText = prizeNo.toUpperCase();
-    const prizePillW = Math.max(142, Math.ceil(ctx.measureText(prizeNoText).width) + 46);
-    const prizePillX = (CARD_W - prizePillW) / 2;
-    drawRoundedRectPath(ctx, prizePillX, y, prizePillW, 40, 20);
-    const pillGrad = ctx.createLinearGradient(prizePillX, y, prizePillX + prizePillW, y + 40);
-    pillGrad.addColorStop(0, '#FEF08A');
-    pillGrad.addColorStop(0.5, '#FACC15');
-    pillGrad.addColorStop(1, '#F59E0B');
-    ctx.fillStyle = pillGrad;
-    ctx.fill();
-    ctx.strokeStyle = '#FFFFFF';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#062344';
-    ctx.fillText(prizeNoText, CARD_W / 2, y + 11);
-
-    y += 54;
-
-    ctx.font = `900 32px ${FONT_STACK}`;
-    ctx.fillStyle = '#FFFFFF';
-    for (const line of prizeItemLines) {
-      ctx.fillText(line, CARD_W / 2, y);
-      y += 40;
+    // 3. Winner Coupon Number — Cream Card Center Slot (replaces "0000")
+    // Inner safe bounds between left flourish (x=392) and right flourish (x=818)
+    ctx.save();
+    const couponText = cleanCoupon || 'Pending';
+    const couponFit = fitTextInBox(ctx, {
+      text: couponText,
+      maxWidth: 380,
+      maxHeight: 112,
+      maxFontSize: 116,
+      minFontSize: 22,
+      minSingleLineFontSize: 40,
+      fontWeight: 900,
+      maxLines: 2,
+      lineHeightRatio: 1.04,
+    });
+    const couponGrad = ctx.createLinearGradient(0, 784, 0, 888);
+    if (cleanCoupon) {
+      couponGrad.addColorStop(0, '#0C5205');
+      couponGrad.addColorStop(0.55, '#073B02');
+      couponGrad.addColorStop(1, '#021E00');
+    } else {
+      couponGrad.addColorStop(0, '#B45309');
+      couponGrad.addColorStop(1, '#78350F');
     }
+    ctx.shadowColor = cleanCoupon ? 'rgba(6, 78, 59, 0.25)' : 'rgba(120, 53, 15, 0.2)';
+    ctx.shadowBlur = 4;
+    ctx.shadowOffsetY = 2;
+    ctx.fillStyle = couponGrad;
+    drawFittedLinesCentered(ctx, couponFit, 605, 836, 900);
+    ctx.restore();
 
-    y += 24;
-
-    // 5. Snow-White Certificate Detail Card with App Gold/Sky Borders + Gifts & Holly Accents
-    drawRoundedRectPath(ctx, INNER_PAD, y, CONTENT_BOX_W, whiteCardH, 22);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fill();
-    ctx.strokeStyle = '#F59E0B';
-    ctx.lineWidth = 3;
-    ctx.stroke();
-
-    // Inner sky-blue hairline inside white card
-    drawRoundedRectPath(ctx, INNER_PAD + 6, y + 6, CONTENT_BOX_W - 12, whiteCardH - 12, 17);
-    ctx.strokeStyle = 'rgba(23, 131, 193, 0.30)';
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
-
-    let cardY = y + WHITE_CARD_PAD;
-    const whiteLeft = INNER_PAD + WHITE_CARD_PAD;
-
-    // Winner Coupon Spotlight Box
-    drawRoundedRectPath(ctx, whiteLeft, cardY, WHITE_CARD_INNER_W, couponSpotH, 16);
-    ctx.fillStyle = cleanCoupon ? '#ECFDF5' : '#FFFBEB';
-    ctx.fill();
-    ctx.strokeStyle = cleanCoupon ? '#10B981' : '#F59E0B';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    // Small festive gifts beside Coupon Box inside spotlight edges
-    drawChristmasGiftBox(ctx, whiteLeft + 34, cardY + couponSpotH - 16, 26, 22, '#DC2626', '#EF4444', '#FEF08A', -0.06);
-    drawChristmasGiftBox(ctx, whiteLeft + WHITE_CARD_INNER_W - 34, cardY + couponSpotH - 16, 26, 22, '#15803D', '#22C55E', '#FEF08A', 0.06);
-
-    ctx.textAlign = 'center';
-    ctx.font = `800 13.5px ${FONT_STACK}`;
-    ctx.fillStyle = cleanCoupon ? '#047857' : '#B45309';
-    ctx.fillText('WINNER COUPON NO.', CARD_W / 2, cardY + 16);
-
-    ctx.font = `900 44px ${FONT_STACK}`;
-    ctx.fillStyle = cleanCoupon ? '#064E3B' : '#B45309';
-    ctx.fillText(cleanCoupon || 'Pending', CARD_W / 2, cardY + 44);
-
-    cardY += couponSpotH + 24;
-
-    // Sponsor Name
-    ctx.textAlign = 'center';
-    ctx.font = `800 13px ${FONT_STACK}`;
-    ctx.fillStyle = '#475569';
-    ctx.fillText('SPONSOR NAME', CARD_W / 2, cardY);
-    cardY += 20;
-
-    ctx.font = `700 23px ${FONT_STACK}`;
-    ctx.fillStyle = '#0F172A';
-    for (const sLine of sponsorLines) {
-      ctx.fillText(sLine, CARD_W / 2, cardY);
-      cardY += 32;
-    }
-
-    // Corner holly sprigs on white card corners (clear of text)
-    drawHollySprig(ctx, INNER_PAD + 20, y + 18, 0.78, -0.3);
-    drawHollySprig(ctx, CARD_W - INNER_PAD - 20, y + 18, 0.78, 0.3);
-
-    y += whiteCardH + 22;
-
-    // 6. Malayalam Claim Contact Notice Box
-    drawRoundedRectPath(ctx, INNER_PAD, y, CONTENT_BOX_W, noticeBoxH, 16);
-    ctx.fillStyle = '#FEF3C7';
-    ctx.fill();
-    ctx.strokeStyle = '#F59E0B';
-    ctx.lineWidth = 2.5;
-    ctx.stroke();
-
-    ctx.textAlign = 'center';
-    ctx.font = `700 21px ${FONT_STACK}`;
-    ctx.fillStyle = '#78350F';
-    let nY = y + Math.max(15, Math.floor((noticeBoxH - noticeLines.length * 30) / 2));
-    for (const nLine of noticeLines) {
-      ctx.fillText(nLine, CARD_W / 2, nY);
-      nY += 30;
-    }
-
-    y += noticeBoxH + 22;
-
-    // 7. Bottom Footer
-    ctx.font = `800 12.5px ${FONT_STACK}`;
-    ctx.fillStyle = '#FEF08A';
-    ctx.textAlign = 'left';
-    ctx.fillText('OFFICIAL CHRISTMAS WINNER CARD', INNER_PAD, y + 4);
-    ctx.textAlign = 'right';
-    ctx.fillText('ST. CASIMIR CHARITABLE TRUST • 2026', CARD_W - INNER_PAD, y + 4);
+    // 4. Sponsor Name — Cream Card Bottom Slot (replaces "ശ്രീ. ബിജു ഗ്രിഗറി, മേലയിൽ")
+    // Inner safe bounds inside cream panel borders (x=105..1065, y=977..1053)
+    ctx.save();
+    const sponsorWeight = hasMalayalamSponsor ? 700 : 800;
+    const sponsorFit = fitTextInBox(ctx, {
+      text: cleanSponsor,
+      maxWidth: 960,
+      maxHeight: 74,
+      maxFontSize: hasMalayalamSponsor ? 45 : 44,
+      minFontSize: 13,
+      minSingleLineFontSize: 28,
+      fontWeight: sponsorWeight,
+      maxLines: 3,
+      lineHeightRatio: hasMalayalamSponsor ? 1.2 : 1.15,
+    });
+    ctx.fillStyle = '#111111';
+    drawFittedLinesCentered(ctx, sponsorFit, 585, 1015, sponsorWeight);
+    ctx.restore();
 
     const blob = await new Promise<Blob | null>((resolve) =>
       canvas.toBlob((b) => resolve(b), 'image/png')
@@ -1421,13 +964,13 @@ export async function shareSingleWinnerCard(options: {
     canvas.height = 0;
     if (!blob) return;
 
-    const safeFileName = `winner_${prizeNo.replace(/[^a-zA-Z0-9_-]/g, '_')}.png`;
+    const safeFileName = `winner_${(prizeNo || 'prize').replace(/[^a-zA-Z0-9_-]/g, '_')}.png`;
     const file = new File([blob], safeFileName, { type: 'image/png' });
     const shareTitle = `Merry Christmas! ${prizeNo} Winner • ${prizeItem}`;
     const shareText = [
       `🎄🎅 *MERRY CHRISTMAS & CONGRATULATIONS! അഭിനന്ദനങ്ങൾ!* 🎁`,
       `${prizeNo} - ${prizeItem}`,
-      `Sponsor: ${displaySponsor}`,
+      `Sponsor: ${cleanSponsor}`,
       `Winner Coupon No: ${cleanCoupon || 'Pending'}`,
       '',
       WINNER_CLAIM_NOTICE,
@@ -1458,4 +1001,5 @@ export async function shareSingleWinnerCard(options: {
     console.error('Failed creating winner card:', err);
   }
 }
+
 
