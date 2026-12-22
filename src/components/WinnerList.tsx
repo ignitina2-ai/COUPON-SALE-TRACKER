@@ -466,24 +466,39 @@ const WinnerList: React.FC<WinnerListProps> = ({
 
     const shareBody = lines.join('\n');
 
-    if (navigator.share) {
+    let copied = false;
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(shareBody);
+        copied = true;
+      }
+    } catch {
+      copied = false;
+    }
+
+    if (!copied) {
       try {
-        await navigator.share({
-          title: 'St. Casimir Lucky Draw 2026 — Winner List',
-          text: shareBody,
-        });
-        return;
-      } catch (err: any) {
-        if (err?.name === 'AbortError') return;
+        const textarea = document.createElement('textarea');
+        textarea.value = shareBody;
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        textarea.style.left = '-9999px';
+        document.body.appendChild(textarea);
+        textarea.select();
+        textarea.setSelectionRange(0, shareBody.length);
+        copied = document.execCommand('copy');
+        document.body.removeChild(textarea);
+      } catch {
+        copied = false;
       }
     }
 
-    try {
-      await navigator.clipboard.writeText(shareBody);
+    if (copied) {
       setCopiedText(true);
       setStatusMessage({ type: 'success', text: 'Winner List text copied to clipboard.' });
       setTimeout(() => setCopiedText(false), 2000);
-    } catch {
+    } else {
       setStatusMessage({ type: 'error', text: 'Unable to copy winner list.' });
     }
   };
@@ -552,11 +567,11 @@ const WinnerList: React.FC<WinnerListProps> = ({
             </div>
           </div>
 
-          {/* Action Toolbar: Share & PDF */}
+          {/* Action Toolbar: Share, Copy Text & PDF */}
           <div
             className={cn(
-              'gap-1.5 sm:gap-2 w-full lg:w-auto',
-              canShare ? 'grid grid-cols-3 sm:flex sm:items-center' : 'flex items-center justify-end'
+              'flex items-center gap-1.5 sm:gap-2 w-full lg:w-auto',
+              !canShare && 'justify-end'
             )}
           >
             {canShare && (
@@ -565,7 +580,7 @@ const WinnerList: React.FC<WinnerListProps> = ({
                   type="button"
                   onClick={() => void handleShareListPdf()}
                   disabled={isSharingList}
-                  className="h-8 sm:h-9 inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3.5 py-1 rounded-lg sm:rounded-xl bg-[#0A3C6E] hover:bg-[#083059] text-white text-[11px] sm:text-xs font-black transition active:scale-95 cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                  className="flex-1 sm:flex-none h-8 sm:h-9 inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1 rounded-lg sm:rounded-xl bg-[#0A3C6E] hover:bg-[#083059] text-white text-[11px] sm:text-xs font-black transition active:scale-95 cursor-pointer disabled:opacity-60 whitespace-nowrap"
                   title="Share Winner List PDF"
                 >
                   {isSharingList ? <Loader2 size={13} className="animate-spin shrink-0" /> : <Share2 size={13} className="shrink-0" />}
@@ -575,11 +590,11 @@ const WinnerList: React.FC<WinnerListProps> = ({
                 <button
                   type="button"
                   onClick={() => void handleCopyShareText()}
-                  className="h-8 sm:h-9 inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3.5 py-1 rounded-lg sm:rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] sm:text-xs font-black transition active:scale-95 cursor-pointer whitespace-nowrap"
-                  title="Share or copy winner list text"
+                  aria-label={copiedText ? 'Winner list text copied' : 'Copy winner list text'}
+                  title={copiedText ? 'Copied!' : 'Copy Winner List Text'}
+                  className="h-8 w-8 sm:h-9 sm:w-9 shrink-0 inline-flex items-center justify-center rounded-lg sm:rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white transition active:scale-95 cursor-pointer"
                 >
-                  {copiedText ? <Check size={13} className="shrink-0" /> : <Copy size={13} className="shrink-0" />}
-                  <span>{copiedText ? 'Copied' : 'Share Text'}</span>
+                  {copiedText ? <Check size={14} className="shrink-0" /> : <Copy size={14} className="shrink-0" />}
                 </button>
               </>
             )}
@@ -588,7 +603,7 @@ const WinnerList: React.FC<WinnerListProps> = ({
               type="button"
               onClick={() => void handleExportPdf()}
               disabled={isExportingPdf}
-              className="h-8 sm:h-9 inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1 rounded-lg sm:rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 text-[11px] sm:text-xs font-black transition active:scale-95 cursor-pointer disabled:opacity-60 whitespace-nowrap"
+              className="flex-1 sm:flex-none h-8 sm:h-9 inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1 rounded-lg sm:rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 text-[11px] sm:text-xs font-black transition active:scale-95 cursor-pointer disabled:opacity-60 whitespace-nowrap"
               title="Download A4 PDF"
             >
               {isExportingPdf ? <Loader2 size={13} className="animate-spin shrink-0" /> : <FileDown size={13} className="text-rose-600 shrink-0" />}
