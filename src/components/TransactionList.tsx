@@ -1251,6 +1251,9 @@ const TransactionList: React.FC<TransactionListProps> = ({
                                 {mLabel}
                               </span>
                               <span className="text-[9px] text-slate-400">{formatSafeDate(entry.date)}</span>
+                              {entry.note && (
+                                <span className="text-[9px] text-slate-600 italic">• {entry.note}</span>
+                              )}
                             </div>
                           );
                         })}
@@ -1261,6 +1264,30 @@ const TransactionList: React.FC<TransactionListProps> = ({
                       </div>
                     )}
                   </div>
+
+                  {t.returnHistory && t.returnHistory.length > 0 && (
+                    <div>
+                      <p className="text-[8px] md:text-[9px] font-black text-indigo-500 uppercase tracking-widest mb-1">Returned Coupons</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {t.returnHistory.map((ret) => (
+                          <div key={ret.id} className="bg-indigo-50/70 px-2 py-0.5 rounded-md flex items-center gap-1 flex-wrap border border-indigo-200/80">
+                            <span className="text-[10px] font-bold text-indigo-900">
+                              Returned {ret.totalCoupons} coupon{ret.totalCoupons === 1 ? '' : 's'} (₹{ret.amount.toLocaleString('en-IN')})
+                            </span>
+                            {ret.couponNumbers && (
+                              <span className="text-[8px] text-indigo-700 font-mono font-bold bg-white px-1 py-0.5 rounded border border-indigo-100">
+                                #{ret.couponNumbers}
+                              </span>
+                            )}
+                            <span className="text-[9px] text-indigo-500">{formatSafeDate(ret.date)}</span>
+                            {ret.note && (
+                              <span className="text-[9px] text-indigo-700 italic">• {ret.note}</span>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   <div className="flex flex-wrap items-center gap-2 text-[9px] md:text-[10px] font-semibold text-slate-500">
                     <div className="bg-slate-50 px-1.5 py-0.5 rounded-md">

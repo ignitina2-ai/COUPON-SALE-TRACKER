@@ -13,6 +13,20 @@ export interface PaymentHistoryEntry {
   amount: number;
   date: string;
   paymentMethod?: PaymentMethod;
+  note?: string;
+  recordedBy?: string;
+}
+
+export interface CouponReturnEntry {
+  id: string;
+  books: number;
+  coupons: number;
+  totalCoupons: number;
+  amount: number;
+  date: string;
+  couponNumbers?: string;
+  note?: string;
+  recordedBy?: string;
 }
 
 export interface Transaction {
@@ -33,6 +47,7 @@ export interface Transaction {
   paidToTreasurer: boolean;
   treasurerPaidDate?: string;
   paymentHistory?: PaymentHistoryEntry[];
+  returnHistory?: CouponReturnEntry[];
   createdBy?: string;
   updatedBy?: string;
   updatedAt?: string;

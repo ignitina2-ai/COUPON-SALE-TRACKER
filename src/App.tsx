@@ -35,7 +35,9 @@ import {
   DEFAULT_PAYMENT_LABELS, 
   CustomPaymentMethod, 
   getDefaultPaymentMethodsList,
-  APP_HIDEABLE_PAGES
+  APP_HIDEABLE_PAGES,
+  COUPON_PRICE,
+  COUPONS_PER_BOOK
 } from './types';
 import { cn } from './lib/utils';
 import { checkTransactionDuplicate } from './lib/duplicateCheck';
@@ -70,7 +72,8 @@ import {
   onSnapshot, 
   getDoc,
   getDocs,
-  writeBatch
+  writeBatch,
+  runTransaction
 } from 'firebase/firestore';
 import { signOut, signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
 import { AllowedUser } from './components/settings/AdminSettings';
@@ -2047,6 +2050,215 @@ export default function App() {
     }
   };
 
+  const recordCreditPayment = async (
+    id: string,
+    payment: { amount: number; paymentMethod: PaymentMethod; date: string; note?: string }
+  ): Promise<{ success: boolean; error?: string }> => {
+    if (!userPermissions.canEdit) {
+      const msg = "നിങ്ങൾക്ക് ഡാറ്റ എഡിറ്റ് ചെയ്യാൻ അനുവാദമില്ല! (You do not have permission to edit transactions.)";
+      setFirestoreError(msg);
+      return { success: false, error: msg };
+    }
+
+    const payAmount = Math.round(Number(payment.amount) || 0);
+    if (payAmount <= 0) {
+      return { success: false, error: 'Please enter an amount greater than ₹0.' };
+    }
+
+    const actorEmail = auth.currentUser?.email || user?.email || '';
+    const nowIso = new Date().toISOString();
+    const cleanNote = payment.note?.trim() || '';
+    const entryDate = payment.date || nowIso;
+
+    const newEntry = {
+      id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+      amount: payAmount,
+      date: entryDate,
+      paymentMethod: payment.paymentMethod,
+      ...(cleanNote ? { note: cleanNote } : {}),
+      ...(actorEmail ? { recordedBy: actorEmail } : {}),
+    };
+
+    try {
+      const txRef = doc(db, 'transactions', id);
+      const updatedTx = await runTransaction(db, async (tx) => {
+        const snap = await tx.get(txRef);
+        if (!snap.exists()) {
+          throw new Error('NOT_FOUND');
+        }
+        const current = snap.data() as Transaction;
+        const totalAmount = Number(current.totalAmount) || 0;
+        const currentPaid = Number(current.paidAmount) || 0;
+        const currentCredit = Number(current.creditAmount) || Math.max(0, totalAmount - currentPaid);
+
+        if (currentCredit <= 0) {
+          throw new Error('ALREADY_SETTLED');
+        }
+        if (payAmount > currentCredit) {
+          throw new Error(`EXCEEDS_DUE:${currentCredit}`);
+        }
+
+        const nextPaid = currentPaid + payAmount;
+        const nextCredit = Math.max(0, totalAmount - nextPaid);
+        const existingHistory = Array.isArray(current.paymentHistory) ? current.paymentHistory : [];
+        const nextHistory = [...existingHistory, newEntry];
+        const nextMethod = nextCredit === 0 ? payment.paymentMethod : current.paymentMethod;
+
+        const patch: Partial<Transaction> = {
+          paidAmount: nextPaid,
+          creditAmount: nextCredit,
+          paymentHistory: nextHistory,
+          paymentMethod: nextMethod,
+          ...(actorEmail ? { updatedBy: actorEmail } : {}),
+          updatedAt: nowIso,
+        };
+
+        tx.update(txRef, cleanUndefined(patch));
+        return { ...current, ...patch, id } as Transaction;
+      });
+
+      const updatedList = appDataRef.current.transactions.map((t) => (t.id === id ? updatedTx : t));
+      appDataRef.current = { ...appDataRef.current, transactions: updatedList };
+      setAppData((prev) => ({
+        ...prev,
+        transactions: prev.transactions.map((t) => (t.id === id ? updatedTx : t)),
+      }));
+
+      syncTransactionToDriveAndSheet('update', updatedTx, { ...appDataRef.current, transactions: updatedList });
+      return { success: true };
+    } catch (err: any) {
+      const code = String(err?.message || '');
+      let msg = `Payment update failed: ${err instanceof Error ? err.message : String(err)}`;
+      if (code === 'NOT_FOUND') {
+        msg = 'മറ്റൊരു ഉപയോക്താവ് ഈ രേഖ നീക്കം ചെയ്തു. (Another user deleted this record.)';
+      } else if (code === 'ALREADY_SETTLED') {
+        msg = 'ഈ ക്രെഡിറ്റ് ഇതിനകം പൂർണ്ണമായി സെറ്റിൽ ചെയ്തു. (This credit is already fully settled.)';
+      } else if (code.startsWith('EXCEEDS_DUE:')) {
+        const latestDue = Number(code.split(':')[1] || 0);
+        msg = `ബാക്കി തുക ₹${latestDue.toLocaleString('en-IN')} മാത്രമാണ്. (Remaining due is only ₹${latestDue.toLocaleString('en-IN')}.)`;
+      }
+      setFirestoreError(msg);
+      return { success: false, error: msg };
+    }
+  };
+
+  const recordCouponReturn = async (
+    id: string,
+    payload: {
+      books: number;
+      coupons: number;
+      date: string;
+      couponNumbers?: string;
+      note?: string;
+    }
+  ): Promise<{ success: boolean; error?: string }> => {
+    if (!userPermissions.canEdit) {
+      const msg = "നിങ്ങൾക്ക് ഡാറ്റ എഡിറ്റ് ചെയ്യാൻ അനുവാദമില്ല! (You do not have permission to edit transactions.)";
+      setFirestoreError(msg);
+      return { success: false, error: msg };
+    }
+
+    const retBooks = Math.max(0, Math.floor(Number(payload.books) || 0));
+    const retCoupons = Math.max(0, Math.floor(Number(payload.coupons) || 0));
+    const totalRetCoupons = retBooks * COUPONS_PER_BOOK + retCoupons;
+    const returnValue = totalRetCoupons * COUPON_PRICE;
+
+    if (totalRetCoupons <= 0) {
+      return { success: false, error: 'Please enter at least 1 returned coupon or book.' };
+    }
+
+    const actorEmail = auth.currentUser?.email || user?.email || '';
+    const nowIso = new Date().toISOString();
+    const cleanCouponNumbers = payload.couponNumbers?.trim() || '';
+    const cleanNote = payload.note?.trim() || '';
+
+    const returnEntry = {
+      id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+      books: retBooks,
+      coupons: retCoupons,
+      totalCoupons: totalRetCoupons,
+      amount: returnValue,
+      date: payload.date || nowIso,
+      ...(cleanCouponNumbers ? { couponNumbers: cleanCouponNumbers } : {}),
+      ...(cleanNote ? { note: cleanNote } : {}),
+      ...(actorEmail ? { recordedBy: actorEmail } : {}),
+    };
+
+    try {
+      const txRef = doc(db, 'transactions', id);
+      const updatedTx = await runTransaction(db, async (tx) => {
+        const snap = await tx.get(txRef);
+        if (!snap.exists()) {
+          throw new Error('NOT_FOUND');
+        }
+        const current = snap.data() as Transaction;
+        const currentTotal = Number(current.totalAmount) || 0;
+        const currentPaid = Number(current.paidAmount) || 0;
+        const currentCredit = Number(current.creditAmount) || Math.max(0, currentTotal - currentPaid);
+        const currentBooks = Math.max(0, Number(current.books) || 0);
+        const currentCoupons = Math.max(0, Number(current.coupons) || 0);
+        const currentTotalCoupons = currentBooks * COUPONS_PER_BOOK + currentCoupons;
+
+        if (currentCredit <= 0) {
+          throw new Error('ALREADY_SETTLED');
+        }
+        if (returnValue > currentCredit) {
+          throw new Error(`EXCEEDS_DUE:${currentCredit}`);
+        }
+        if (totalRetCoupons > currentTotalCoupons) {
+          throw new Error(`EXCEEDS_COUPONS:${currentTotalCoupons}`);
+        }
+
+        const nextTotalCoupons = Math.max(0, currentTotalCoupons - totalRetCoupons);
+        const nextBooks = Math.floor(nextTotalCoupons / COUPONS_PER_BOOK);
+        const nextCoupons = nextTotalCoupons % COUPONS_PER_BOOK;
+        const nextTotalAmount = Math.max(0, currentTotal - returnValue);
+        const nextCreditAmount = Math.max(0, nextTotalAmount - currentPaid);
+        const existingReturns = Array.isArray(current.returnHistory) ? current.returnHistory : [];
+        const nextReturnHistory = [...existingReturns, returnEntry];
+
+        const patch: Partial<Transaction> = {
+          books: nextBooks,
+          coupons: nextCoupons,
+          totalAmount: nextTotalAmount,
+          creditAmount: nextCreditAmount,
+          returnHistory: nextReturnHistory,
+          ...(actorEmail ? { updatedBy: actorEmail } : {}),
+          updatedAt: nowIso,
+        };
+
+        tx.update(txRef, cleanUndefined(patch));
+        return { ...current, ...patch, id } as Transaction;
+      });
+
+      const updatedList = appDataRef.current.transactions.map((t) => (t.id === id ? updatedTx : t));
+      appDataRef.current = { ...appDataRef.current, transactions: updatedList };
+      setAppData((prev) => ({
+        ...prev,
+        transactions: prev.transactions.map((t) => (t.id === id ? updatedTx : t)),
+      }));
+
+      syncTransactionToDriveAndSheet('update', updatedTx, { ...appDataRef.current, transactions: updatedList });
+      return { success: true };
+    } catch (err: any) {
+      const code = String(err?.message || '');
+      let msg = `Coupon return failed: ${err instanceof Error ? err.message : String(err)}`;
+      if (code === 'NOT_FOUND') {
+        msg = 'മറ്റൊരു ഉപയോക്താവ് ഈ രേഖ നീക്കം ചെയ്തു. (Another user deleted this record.)';
+      } else if (code === 'ALREADY_SETTLED') {
+        msg = 'ഈ ക്രെഡിറ്റ് ഇതിനകം പൂർണ്ണമായി സെറ്റിൽ ചെയ്തു. (This credit is already fully settled.)';
+      } else if (code.startsWith('EXCEEDS_DUE:')) {
+        const latestDue = Number(code.split(':')[1] || 0);
+        msg = `റിട്ടേൺ മൂല്യം ബാക്കി ക്രെഡിറ്റിനേക്കാൾ (₹${latestDue.toLocaleString('en-IN')}) കൂടുതലാണ്.`;
+      } else if (code.startsWith('EXCEEDS_COUPONS:')) {
+        const avail = Number(code.split(':')[1] || 0);
+        msg = `ആകെ കൂപ്പണുകൾ ${avail} മാത്രമാണ്. അതിൽ കൂടുതൽ റിട്ടേൺ ചെയ്യാനാവില്ല.`;
+      }
+      setFirestoreError(msg);
+      return { success: false, error: msg };
+    }
+  };
+
   const deleteTransaction = async (ids: string[]) => {
     if (!userPermissions.canDelete) {
       setFirestoreError("You do not have permission to delete Transactions.");
@@ -2699,6 +2911,8 @@ export default function App() {
           <CreditManagement 
             transactions={appData.transactions} 
             onUpdateTransaction={updateTransaction}
+            onRecordPayment={recordCreditPayment}
+            onReturnCoupons={recordCouponReturn}
             onEdit={(t) => {
               setEditingTransaction(t);
               setActiveTab('dashboard');
