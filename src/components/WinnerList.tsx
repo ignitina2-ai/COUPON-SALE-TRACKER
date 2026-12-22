@@ -502,6 +502,7 @@ const WinnerList: React.FC<WinnerListProps> = ({
         prizeItem: p.prize_item,
         displaySponsor: p.display_sponsor,
         couponNumber: rawCoupon,
+        collected: Boolean(winners[p.prize_no]?.collected),
         logoUrl,
       });
     } finally {

@@ -778,9 +778,10 @@ export async function shareSingleWinnerCard(options: {
   prizeItem: string;
   displaySponsor: string;
   couponNumber: string;
+  collected?: boolean;
   logoUrl?: string;
 }) {
-  const { prizeNo, prizeItem, displaySponsor, couponNumber } = options;
+  const { prizeNo, prizeItem, displaySponsor, couponNumber, collected } = options;
   const [, templateImg] = await Promise.all([
     ensureFontsLoaded(),
     loadWinnerCardTemplate(),
@@ -836,8 +837,38 @@ export async function shareSingleWinnerCard(options: {
       ctx.stroke();
     }
 
-    // Update top-right pill badge cleanly when prize draw is still pending
-    if (!cleanCoupon && templateImg) {
+    // Update top-right pill badge: red COLLECTED when marked collected, gold PENDING DRAW when pending
+    if (collected) {
+      ctx.save();
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+      ctx.shadowBlur = 8;
+      ctx.shadowOffsetY = 2;
+      drawRoundedRectPath(ctx, 882, 70, 240, 64, 32);
+      const collectedGrad = ctx.createLinearGradient(882, 70, 882, 134);
+      collectedGrad.addColorStop(0, '#DC2626');
+      collectedGrad.addColorStop(0.55, '#B91C1C');
+      collectedGrad.addColorStop(1, '#991B1B');
+      ctx.fillStyle = collectedGrad;
+      ctx.fill();
+      ctx.shadowColor = 'transparent';
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      const collectedFit = fitTextInBox(ctx, {
+        text: 'COLLECTED',
+        maxWidth: 210,
+        maxHeight: 40,
+        maxFontSize: 28,
+        minFontSize: 18,
+        fontWeight: 900,
+        maxLines: 1,
+        lineHeightRatio: 1.05,
+      });
+      ctx.fillStyle = '#FFFFFF';
+      drawFittedLinesCentered(ctx, collectedFit, 1002, 103, 900);
+      ctx.restore();
+    } else if (!cleanCoupon && templateImg) {
       ctx.save();
       drawRoundedRectPath(ctx, 882, 70, 240, 64, 32);
       const pendingGrad = ctx.createLinearGradient(882, 70, 882, 134);
@@ -862,6 +893,43 @@ export async function shareSingleWinnerCard(options: {
       });
       ctx.fillStyle = '#1C0D00';
       drawFittedLinesCentered(ctx, pendingFit, 1002, 103, 900);
+      ctx.restore();
+    }
+
+    // Red diagonal "COLLECTED" watermark inside the cream coupon/sponsor banner when marked collected
+    // Drawn behind coupon number & sponsor name so all winner details remain crisp and fully legible
+    if (collected) {
+      ctx.save();
+      drawRoundedRectPath(ctx, 56, 758, 1059, 300, 30);
+      ctx.clip();
+
+      ctx.translate(585, 912);
+      ctx.rotate((-11 * Math.PI) / 180);
+
+      const watermarkText = 'COLLECTED';
+      const watermarkFontSize = 102;
+      ctx.font = `900 ${watermarkFontSize}px ${FONT_STACK}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      const textWidth = ctx.measureText(watermarkText).width;
+      const boxW = Math.min(820, textWidth + 72);
+      const boxH = 136;
+
+      // Double rubber-stamp border
+      drawRoundedRectPath(ctx, -boxW / 2, -boxH / 2, boxW, boxH, 16);
+      ctx.strokeStyle = 'rgba(220, 38, 38, 0.24)';
+      ctx.lineWidth = 6;
+      ctx.stroke();
+
+      drawRoundedRectPath(ctx, -boxW / 2 + 11, -boxH / 2 + 11, boxW - 22, boxH - 22, 10);
+      ctx.strokeStyle = 'rgba(185, 28, 28, 0.18)';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      // Translucent red watermark text
+      ctx.fillStyle = 'rgba(220, 38, 38, 0.22)';
+      ctx.fillText(watermarkText, 0, 3, boxW - 44);
       ctx.restore();
     }
 
