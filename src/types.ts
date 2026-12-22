@@ -33,6 +33,9 @@ export interface Transaction {
   paidToTreasurer: boolean;
   treasurerPaidDate?: string;
   paymentHistory?: PaymentHistoryEntry[];
+  createdBy?: string;
+  updatedBy?: string;
+  updatedAt?: string;
 }
 
 export interface Sponsor {
@@ -47,6 +50,9 @@ export interface Sponsor {
   collectedDate?: string;
   prizeImageUrl?: string;
   prizeImageName?: string;
+  createdBy?: string;
+  updatedBy?: string;
+  updatedAt?: string;
 }
 
 export interface CreditSettings {
@@ -61,6 +67,9 @@ export interface SecretaryHandover {
   name: string;
   description: string;
   amount: number;
+  createdBy?: string;
+  updatedBy?: string;
+  updatedAt?: string;
 }
 
 export interface AppData {
@@ -131,6 +140,9 @@ export interface IncomeExpense {
   category?: string;
   receiptUrl?: string;
   receiptName?: string;
+  createdBy?: string;
+  updatedBy?: string;
+  updatedAt?: string;
 }
 
 export type ChecklistPriority = 'LOW' | 'MEDIUM' | 'HIGH';

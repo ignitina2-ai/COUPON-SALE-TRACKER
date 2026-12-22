@@ -1,5 +1,5 @@
 import { db, auth, OperationType, handleFirestoreError } from './firebase';
-import { doc, getDoc, setDoc, onSnapshot, waitForPendingWrites } from 'firebase/firestore';
+import { doc, getDoc, setDoc, onSnapshot, waitForPendingWrites, runTransaction } from 'firebase/firestore';
 import { PrizeItem, PrizeTrackingMap, ReceivedAmountEntry, INITIAL_PRIZES_DATA } from '@/data/prizesData';
 import { 
   getOrCreateDriveFolder, 
@@ -351,6 +351,121 @@ export async function saveSinglePrizeContactToFirestore(
     amount: Number(entry.amount) || 0,
     contactNumber: entry.contactNumber ?? '',
   }, userEmail);
+}
+
+/**
+ * Atomically append a received donation entry inside a Firestore transaction
+ * so concurrent additions by multiple users never overwrite each other.
+ */
+export async function addReceivedAmountToFirestore(
+  entry: ReceivedAmountEntry,
+  userEmail?: string
+): Promise<{ success: boolean; entries?: ReceivedAmountEntry[]; error?: string }> {
+  const path = `prizeCollection/${FIRESTORE_PRIZE_DOC}`;
+  try {
+    if (!auth.currentUser) {
+      return { success: false, error: 'Google sign-in required for Firebase Cloud sync.' };
+    }
+    const docRef = doc(db, 'prizeCollection', FIRESTORE_PRIZE_DOC);
+    const email = userEmail || auth.currentUser?.email || 'admin@stcasimir.com';
+    const cleanEntry = stripUndefined({
+      ...entry,
+      id: entry.id || `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      date: entry.date || new Date().toISOString(),
+    });
+
+    const updatedList = await runTransaction(db, async (tx) => {
+      const snap = await tx.get(docRef);
+      const existing: ReceivedAmountEntry[] =
+        snap.exists() && Array.isArray(snap.data()?.receivedAmounts)
+          ? (snap.data()!.receivedAmounts as ReceivedAmountEntry[])
+          : [];
+
+      if (cleanEntry.id && existing.some((item) => item.id && item.id === cleanEntry.id)) {
+        return existing;
+      }
+
+      const next = [cleanEntry, ...existing];
+      tx.set(
+        docRef,
+        {
+          receivedAmounts: next,
+          lastUpdated: new Date().toISOString(),
+          updatedBy: email,
+        },
+        { merge: true }
+      );
+      return next;
+    });
+
+    return { success: true, entries: updatedList };
+  } catch (err: any) {
+    try {
+      handleFirestoreError(err, OperationType.WRITE, path);
+    } catch {
+      // Structured error logged cleanly
+    }
+    return { success: false, error: err?.message || 'Firestore transaction failed' };
+  }
+}
+
+/**
+ * Atomically remove a single received donation entry inside a Firestore transaction
+ * so concurrent edits by multiple users are never lost.
+ */
+export async function deleteReceivedAmountFromFirestore(
+  target: ReceivedAmountEntry,
+  userEmail?: string
+): Promise<{ success: boolean; entries?: ReceivedAmountEntry[]; error?: string }> {
+  const path = `prizeCollection/${FIRESTORE_PRIZE_DOC}`;
+  try {
+    if (!auth.currentUser) {
+      return { success: false, error: 'Google sign-in required for Firebase Cloud sync.' };
+    }
+    const docRef = doc(db, 'prizeCollection', FIRESTORE_PRIZE_DOC);
+    const email = userEmail || auth.currentUser?.email || 'admin@stcasimir.com';
+
+    const updatedList = await runTransaction(db, async (tx) => {
+      const snap = await tx.get(docRef);
+      const existing: ReceivedAmountEntry[] =
+        snap.exists() && Array.isArray(snap.data()?.receivedAmounts)
+          ? (snap.data()!.receivedAmounts as ReceivedAmountEntry[])
+          : [];
+
+      const matchIndex = existing.findIndex((item) => {
+        if (target.id && item.id) return item.id === target.id;
+        return (
+          item.name === target.name &&
+          Number(item.amount) === Number(target.amount) &&
+          (item.date || '') === (target.date || '')
+        );
+      });
+
+      if (matchIndex === -1) return existing;
+
+      const next = [...existing];
+      next.splice(matchIndex, 1);
+      tx.set(
+        docRef,
+        {
+          receivedAmounts: next,
+          lastUpdated: new Date().toISOString(),
+          updatedBy: email,
+        },
+        { merge: true }
+      );
+      return next;
+    });
+
+    return { success: true, entries: updatedList };
+  } catch (err: any) {
+    try {
+      handleFirestoreError(err, OperationType.WRITE, path);
+    } catch {
+      // Structured error logged cleanly
+    }
+    return { success: false, error: err?.message || 'Firestore transaction failed' };
+  }
 }
 
 /**

@@ -131,6 +131,9 @@ export function AdminSettings({
       ) : (
         /* Expanded layout */
         <div className="space-y-6 animate-in fade-in slide-in-from-top-2 duration-300">
+          <div className="p-3.5 rounded-2xl bg-blue-50/70 border border-blue-100 text-[11px] font-semibold text-blue-900 leading-relaxed text-left">
+            ഒരേ സമയത്ത് ഒന്നിലധികം ആളുകൾക്ക് ഈ ആപ്പ് ഉപയോഗിക്കാനും വിവരങ്ങൾ ചേർക്കാനും എഡിറ്റ് ചെയ്യാനും, അവരുടെ Google (Gmail) വിലാസങ്ങൾ താഴെ ചേർത്ത് <strong>ADD</strong> / <strong>EDIT</strong> ഓൺ ചെയ്യുക. മാറ്റങ്ങൾ എല്ലാവർക്കും ഉടൻ തന്നെ തത്സമയം (real-time) കാണാം.
+          </div>
           {isPrimary ? (
             <form onSubmit={handleSubmit} className="bg-slate-50 p-4 rounded-xl border border-slate-100 grid grid-cols-1 md:grid-cols-12 gap-3.5 items-end text-left">
               <div className="md:col-span-4 space-y-1 col-span-1">

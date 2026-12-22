@@ -137,6 +137,32 @@ export function ActiveSessions({
     }
   };
 
+  const LIVE_THRESHOLD_MS = 10 * 60 * 1000;
+  const isSessionLive = (lastActive?: string) => {
+    if (!lastActive) return false;
+    const t = new Date(lastActive).getTime();
+    return !isNaN(t) && Date.now() - t <= LIVE_THRESHOLD_MS;
+  };
+  const liveSessionsCount = activeSessions.filter((s) => isSessionLive(s.lastActive)).length;
+  const staleSessions = activeSessions.filter((s) => s.id !== currentTabSessionId && !isSessionLive(s.lastActive));
+
+  const handleClearStaleSessions = async () => {
+    if (staleSessions.length === 0) {
+      showNotification('success', 'No inactive sessions to clear.');
+      return;
+    }
+    setIsClearingAll(true);
+    try {
+      await Promise.all(staleSessions.map((s) => deleteDoc(doc(db, 'activeSessions', s.id))));
+      showNotification('success', `Cleared ${staleSessions.length} inactive device sessions.`);
+    } catch (err) {
+      console.error('Failed to clear inactive sessions:', err);
+      showNotification('error', 'Failed to clear inactive sessions. Please try again.');
+    } finally {
+      setIsClearingAll(false);
+    }
+  };
+
   return (
     <div id="settings-card-active-sessions" className="bg-white p-6 md:p-8 rounded-3xl border border-slate-100 shadow-sm space-y-6 text-left">
       {/* Interactive Header with Pointer Cursor and Tapping Effect */}
@@ -158,7 +184,7 @@ export function ActiveSessions({
                 Active Device Sessions
               </h3>
               <span className="px-2 py-0.5 rounded-full text-[9px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200/60">
-                {activeSessions.length} Online
+                {liveSessionsCount} Live Now
               </span>
             </div>
             <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider mt-0.5">
@@ -255,8 +281,8 @@ export function ActiveSessions({
           <div className="space-y-1.5 w-full sm:w-auto">
             <h4 className="text-xs font-black text-slate-800 uppercase tracking-wider">Device Session Overview</h4>
             <div className="font-mono text-[9px] text-slate-500 font-bold flex flex-wrap gap-1.5">
-              <span className="inline-flex items-center gap-1 bg-emerald-55 bg-emerald-50 text-emerald-700 border border-emerald-100/55 px-2.5 py-0.5 rounded-lg">
-                Online: {activeSessions.length} devices
+              <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 border border-emerald-100/55 px-2.5 py-0.5 rounded-lg">
+                Live: {liveSessionsCount} • Saved: {activeSessions.length}
               </span>
             </div>
           </div>
@@ -277,7 +303,19 @@ export function ActiveSessions({
               <span className="text-xs font-black text-slate-700 tracking-tight">
                 Currently Signed In Devices ({activeSessions.length})
               </span>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
+                {staleSessions.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleClearStaleSessions}
+                    disabled={isClearingAll}
+                    className="px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition-all flex items-center gap-1.5 cursor-pointer active:scale-95 disabled:opacity-50"
+                    title="Clear sessions inactive for more than 10 minutes"
+                  >
+                    <Clock size={12} className="text-amber-600" />
+                    <span>Clear Inactive ({staleSessions.length})</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => handleClearSessions(true)}
@@ -333,7 +371,13 @@ export function ActiveSessions({
                             referrerPolicy="no-referrer"
                             className="w-11 h-11 rounded-full object-cover border border-white shadow-sm shrink-0"
                           />
-                          <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white"></span>
+                          <span
+                            className={cn(
+                              "absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-white",
+                              isSessionLive(session.lastActive) ? "bg-emerald-500" : "bg-slate-300"
+                            )}
+                            title={isSessionLive(session.lastActive) ? "Live now" : "Inactive"}
+                          ></span>
                         </div>
 
                         <div className="space-y-1 flex-1 min-w-0">

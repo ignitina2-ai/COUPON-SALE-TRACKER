@@ -45,6 +45,7 @@ import {
   savePrizeStateToFirestore, 
   savePrizeStateFieldsToFirestore,
   saveSinglePrizeTrackingToFirestore,
+  deleteReceivedAmountFromFirestore,
   subscribeToPrizeState, 
   fetchPrizeStateFromFirestore,
   syncPrizeCollectionToGoogleSheet, 
@@ -722,14 +723,14 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
         }
         if (Array.isArray(cloudData.receivedAmounts)) {
           const pendingRec = pendingReceivedSyncRef.current;
-          if (pendingRec && Date.now() - pendingRec.ts < 60000) {
+          if (pendingRec && Date.now() - pendingRec.ts < 8000) {
             const sameLen = pendingRec.entries.length === cloudData.receivedAmounts.length;
             const sameJson = sameLen && JSON.stringify(pendingRec.entries) === JSON.stringify(cloudData.receivedAmounts);
             if (sameJson) {
               pendingReceivedSyncRef.current = null;
-            } else {
-              return;
             }
+          } else {
+            pendingReceivedSyncRef.current = null;
           }
           receivedAmountsRef.current = cloudData.receivedAmounts;
           setReceivedAmounts(cloudData.receivedAmounts);
@@ -986,10 +987,8 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
     const nowKolkata = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
 
     try {
-      // 1. Sync to Cloud Firestore first using latest refs
-      await savePrizeStateToFirestore(prizeTrackingRef.current, receivedAmountsRef.current, auth.currentUser?.email || undefined);
-
-      // 2. Fetch sheetId and config
+      // Do not overwrite the full prizeCollection/state doc during Sheet sync so concurrent edits by other users are preserved
+      // Fetch sheetId and config
       let preferredSheetId: string | undefined;
       let driveConfig: DriveSyncConfig | null = null;
       try {
@@ -1244,18 +1243,38 @@ export default function PrizeCollection({ setActiveTab }: { setActiveTab?: (tab:
     }, 450);
   };
 
-  // Delete Received Amount
-  const handleDeleteReceivedAmount = (index: number) => {
+  // Delete Received Amount atomically so concurrent edits by other users are never lost
+  const handleDeleteReceivedAmount = async (index: number) => {
     const target = receivedAmounts[index];
+    if (!target) return;
     const updated = [...receivedAmounts];
     updated.splice(index, 1);
-    saveReceivedState(updated);
 
-    if (target) {
-      sendNotification('Prize Donation Removed', {
-        body: `Removed ₹${(Number(target.amount) || 0).toLocaleString('en-IN')} (${target.name})`
-      });
+    pendingReceivedSyncRef.current = { entries: updated, ts: Date.now() };
+    receivedAmountsRef.current = updated;
+    setReceivedAmounts(updated);
+    try {
+      localStorage.setItem(STORAGE_KEY_RECEIVED, JSON.stringify(updated));
+    } catch (e) {
+      console.error('Failed saving received amounts to localStorage', e);
     }
+
+    const res = await deleteReceivedAmountFromFirestore(target, auth.currentUser?.email || undefined);
+    if (res.success && Array.isArray(res.entries)) {
+      pendingReceivedSyncRef.current = null;
+      receivedAmountsRef.current = res.entries;
+      setReceivedAmounts(res.entries);
+      try {
+        localStorage.setItem(STORAGE_KEY_RECEIVED, JSON.stringify(res.entries));
+      } catch (e) {}
+      setCloudSyncStatus('synced');
+    } else if (!res.success) {
+      setCloudSyncStatus('error');
+    }
+
+    sendNotification('Prize Donation Removed', {
+      body: `Removed ₹${(Number(target.amount) || 0).toLocaleString('en-IN')} (${target.name})`
+    });
   };
 
   // Share Individual Prize Details Card

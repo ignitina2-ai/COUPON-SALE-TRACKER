@@ -631,7 +631,7 @@ export default function App() {
     try {
       let tabSessionId = sessionStorage.getItem('app_session_id');
       if (!tabSessionId) {
-        tabSessionId = `session_${firebaseUser.uid}_${Date.now()}`;
+        tabSessionId = `session_${firebaseUser.uid}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
         sessionStorage.setItem('app_session_id', tabSessionId);
       }
       await setDoc(doc(db, 'activeSessions', tabSessionId), {
@@ -648,6 +648,46 @@ export default function App() {
       console.warn("Could not register active session:", err);
     }
   };
+
+  // Quota-friendly presence heartbeat (every 3 minutes only while tab is visible)
+  useEffect(() => {
+    if (!user?.uid || !user?.email) return;
+    let lastBeatAt = Date.now();
+    const HEARTBEAT_MS = 3 * 60 * 1000;
+
+    const sendHeartbeat = () => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      const tabSessionId = sessionStorage.getItem('app_session_id');
+      if (!tabSessionId || !auth.currentUser) return;
+      lastBeatAt = Date.now();
+      setDoc(
+        doc(db, 'activeSessions', tabSessionId),
+        {
+          id: tabSessionId,
+          uid: auth.currentUser.uid,
+          email: (user.email || '').toLowerCase().trim(),
+          displayName: user.displayName || 'Authorized User',
+          photoURL: user.photoURL || '',
+          lastActive: new Date().toISOString(),
+          userAgent: navigator.userAgent,
+          device: /Mobi|Android/i.test(navigator.userAgent) ? 'Mobile' : 'Desktop',
+        },
+        { merge: true }
+      ).catch(() => {});
+    };
+
+    const intervalId = window.setInterval(sendHeartbeat, HEARTBEAT_MS);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastBeatAt > 2 * 60 * 1000) {
+        sendHeartbeat();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [user?.uid, user?.email, user?.displayName, user?.photoURL]);
 
   // Authenticated state listener
   useEffect(() => {
@@ -1901,9 +1941,13 @@ export default function App() {
     }
 
     const transactionId = generateSafeId();
+    const actorEmail = auth.currentUser?.email || user?.email || '';
+    const nowIso = new Date().toISOString();
     const docData: Transaction = {
       ...transaction,
       id: transactionId,
+      ...(actorEmail ? { createdBy: actorEmail, updatedBy: actorEmail } : {}),
+      updatedAt: nowIso,
     };
 
     // 1. Instant Optimistic UI Update (0ms delay)
@@ -1978,12 +2022,23 @@ export default function App() {
       };
     });
 
+    const actorEmail = auth.currentUser?.email || user?.email || '';
+    const auditedUpdates: Partial<Transaction> = {
+      ...updates,
+      ...(actorEmail ? { updatedBy: actorEmail } : {}),
+      updatedAt: new Date().toISOString(),
+    };
+
     // 2. Background Firestore update
     commitFirestoreWrite(
-      updateDoc(doc(db, 'transactions', id), cleanUndefined(updates)),
+      updateDoc(doc(db, 'transactions', id), cleanUndefined(auditedUpdates)),
       `transactions/${id}`
-    ).catch(err => {
-      setFirestoreError(`Transaction sync failed: ${err instanceof Error ? err.message : String(err)}`);
+    ).catch((err: any) => {
+      if (err?.code === 'not-found') {
+        setFirestoreError('മറ്റൊരു ഉപയോക്താവ് ഈ രേഖ ഇതിനകം നീക്കം ചെയ്തു. (Another user already deleted this record.)');
+      } else {
+        setFirestoreError(`Transaction sync failed: ${err instanceof Error ? err.message : String(err)}`);
+      }
     });
 
     // 3. Background Google Drive & Sheet sync
@@ -2058,15 +2113,22 @@ export default function App() {
       transactions: prev.transactions.map(t => t.id === id ? updatedTx : t)
     }));
 
+    const actorEmail = auth.currentUser?.email || user?.email || '';
     // 2. Background Firestore update
     commitFirestoreWrite(
       updateDoc(doc(db, 'transactions', id), cleanUndefined({
         paidToTreasurer,
-        treasurerPaidDate
+        treasurerPaidDate,
+        ...(actorEmail ? { updatedBy: actorEmail } : {}),
+        updatedAt: new Date().toISOString(),
       })),
       `transactions/${id}`
-    ).catch(err => {
-      setFirestoreError(`Transaction sync failed: ${err instanceof Error ? err.message : String(err)}`);
+    ).catch((err: any) => {
+      if (err?.code === 'not-found') {
+        setFirestoreError('മറ്റൊരു ഉപയോക്താവ് ഈ രേഖ ഇതിനകം നീക്കം ചെയ്തു. (Another user already deleted this record.)');
+      } else {
+        setFirestoreError(`Transaction sync failed: ${err instanceof Error ? err.message : String(err)}`);
+      }
     });
 
     // 3. Background Google Drive & Sheet sync
@@ -2079,9 +2141,12 @@ export default function App() {
       return;
     }
     const sponsorId = generateSafeId();
+    const actorEmail = auth.currentUser?.email || user?.email || '';
     const docData: Sponsor = {
       ...sponsor,
       id: sponsorId,
+      ...(actorEmail ? { createdBy: actorEmail, updatedBy: actorEmail } : {}),
+      updatedAt: new Date().toISOString(),
     };
 
     try {
@@ -2106,9 +2171,14 @@ export default function App() {
       return;
     }
     const oldSponsor = appData.sponsors.find(s => s.id === id);
+    const actorEmail = auth.currentUser?.email || user?.email || '';
     try {
       await commitFirestoreWrite(
-        updateDoc(doc(db, 'sponsors', id), cleanUndefined(updates)),
+        updateDoc(doc(db, 'sponsors', id), cleanUndefined({
+          ...updates,
+          ...(actorEmail ? { updatedBy: actorEmail } : {}),
+          updatedAt: new Date().toISOString(),
+        })),
         `sponsors/${id}`
       );
 
@@ -2117,7 +2187,11 @@ export default function App() {
           body: `${oldSponsor?.name} - ₹${oldSponsor?.amount.toLocaleString('en-IN')}`,
         });
       }
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.code === 'not-found') {
+        setFirestoreError('മറ്റൊരു ഉപയോക്താവ് ഈ സ്പോൺസർ ഇതിനകം നീക്കം ചെയ്തു. (Another user already deleted this sponsor.)');
+        return;
+      }
       handleFirestoreError(err, OperationType.UPDATE, `sponsors/${id}`);
     }
   };
@@ -2143,9 +2217,12 @@ export default function App() {
       return;
     }
     const entryId = generateSafeId();
+    const actorEmail = auth.currentUser?.email || user?.email || '';
     const docData: IncomeExpense = {
       ...entry,
       id: entryId,
+      ...(actorEmail ? { createdBy: actorEmail, updatedBy: actorEmail } : {}),
+      updatedAt: new Date().toISOString(),
     };
 
     try {
@@ -2169,12 +2246,21 @@ export default function App() {
       setFirestoreError("നിങ്ങൾക്ക് വരവ് ചിലവ് എഡിറ്റ് ചെയ്യാൻ അനുവാദമില്ല! (You do not have permission to edit income/expense records.)");
       return;
     }
+    const actorEmail = auth.currentUser?.email || user?.email || '';
     try {
       await commitFirestoreWrite(
-        updateDoc(doc(db, 'incomeExpenses', id), cleanUndefined(updates)),
+        updateDoc(doc(db, 'incomeExpenses', id), cleanUndefined({
+          ...updates,
+          ...(actorEmail ? { updatedBy: actorEmail } : {}),
+          updatedAt: new Date().toISOString(),
+        })),
         `incomeExpenses/${id}`
       );
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.code === 'not-found') {
+        setFirestoreError('മറ്റൊരു ഉപയോക്താവ് ഈ രേഖ ഇതിനകം നീക്കം ചെയ്തു. (Another user already deleted this entry.)');
+        return;
+      }
       handleFirestoreError(err, OperationType.UPDATE, `incomeExpenses/${id}`);
     }
   };
@@ -2202,9 +2288,12 @@ export default function App() {
       return;
     }
     const handoverId = generateSafeId();
+    const actorEmail = auth.currentUser?.email || user?.email || '';
     const docData: SecretaryHandover = {
       ...handover,
       id: handoverId,
+      ...(actorEmail ? { createdBy: actorEmail, updatedBy: actorEmail } : {}),
+      updatedAt: new Date().toISOString(),
     };
 
     try {
@@ -2228,12 +2317,21 @@ export default function App() {
       setFirestoreError("നിങ്ങൾക്ക് ഹാൻഡ്ഓവർ എഡിറ്റ് ചെയ്യാൻ അനുവാദമില്ല! (You do not have permission to edit secretary handover records.)");
       return;
     }
+    const actorEmail = auth.currentUser?.email || user?.email || '';
     try {
       await commitFirestoreWrite(
-        updateDoc(doc(db, 'secretaryHandovers', id), cleanUndefined(updates)),
+        updateDoc(doc(db, 'secretaryHandovers', id), cleanUndefined({
+          ...updates,
+          ...(actorEmail ? { updatedBy: actorEmail } : {}),
+          updatedAt: new Date().toISOString(),
+        })),
         `secretaryHandovers/${id}`
       );
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.code === 'not-found') {
+        setFirestoreError('മറ്റൊരു ഉപയോക്താവ് ഈ രേഖ ഇതിനകം നീക്കം ചെയ്തു. (Another user already deleted this entry.)');
+        return;
+      }
       handleFirestoreError(err, OperationType.UPDATE, `secretaryHandovers/${id}`);
     }
   };
@@ -2262,11 +2360,13 @@ export default function App() {
     }
     const checklistId = generateSafeId();
     const nowIso = new Date().toISOString();
+    const actorEmail = auth.currentUser?.email || user?.email || '';
     const docData: ChecklistItem = {
       ...item,
       id: checklistId,
       createdAt: nowIso,
       updatedAt: nowIso,
+      ...(actorEmail && !item.createdBy ? { createdBy: actorEmail } : {}),
     };
 
     try {
@@ -2291,10 +2391,17 @@ export default function App() {
     }
     try {
       await commitFirestoreWrite(
-        updateDoc(doc(db, 'checklistItems', id), cleanUndefined(updates)),
+        updateDoc(doc(db, 'checklistItems', id), cleanUndefined({
+          ...updates,
+          updatedAt: new Date().toISOString(),
+        })),
         `checklistItems/${id}`
       );
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.code === 'not-found') {
+        setFirestoreError('മറ്റൊരു ഉപയോക്താവ് ഈ ടാസ്ക് ഇതിനകം നീക്കം ചെയ്തു. (Another user already deleted this task.)');
+        return;
+      }
       handleFirestoreError(err, OperationType.UPDATE, `checklistItems/${id}`);
     }
   };

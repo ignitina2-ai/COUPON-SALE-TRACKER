@@ -349,8 +349,16 @@ export default function PrizeCollectionSettings({ setActiveTab }: PrizeCollectio
       console.error('Failed saving tracking to localStorage', e);
     }
 
-    // Persist to Cloud Firestore
-    void savePrizeStateToFirestore(updated, receivedAmountsRef.current, auth.currentUser?.email || undefined);
+    // Persist only tracking map so concurrent receivedAmounts edits are never clobbered
+    void setDoc(
+      doc(db, 'prizeCollection', 'state'),
+      {
+        tracking: updated,
+        lastUpdated: new Date().toISOString(),
+        updatedBy: auth.currentUser?.email || 'admin@stcasimir.com',
+      },
+      { merge: true }
+    );
   };
 
   // Sync received state to storage and Cloud Firestore
@@ -363,8 +371,8 @@ export default function PrizeCollectionSettings({ setActiveTab }: PrizeCollectio
       console.error('Failed saving received amounts', e);
     }
 
-    // Persist to Cloud Firestore
-    void savePrizeStateToFirestore(prizeTrackingRef.current, updatedReceived, auth.currentUser?.email || undefined);
+    // Persist only receivedAmounts so concurrent tracking edits are never clobbered
+    void savePrizeStateFieldsToFirestore({ receivedAmounts: updatedReceived }, auth.currentUser?.email || undefined);
   };
 
   // Google Sheets Synchronization Handler
@@ -375,10 +383,8 @@ export default function PrizeCollectionSettings({ setActiveTab }: PrizeCollectio
     const nowKolkata = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
 
     try {
-      // 1. Cloud Firestore realtime backup
-      await savePrizeStateToFirestore(prizeTracking, receivedAmounts, auth.currentUser?.email || undefined);
-
-      // 2. Query configured Drive Sync configuration
+      // Do not overwrite the full prizeCollection/state doc during Sheet sync so concurrent edits by other users are preserved
+      // Query configured Drive Sync configuration
       let preferredSheetId: string | undefined = undefined;
       let driveConfig: DriveSyncConfig | null = null;
       try {
