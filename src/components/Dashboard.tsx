@@ -602,15 +602,6 @@ const Dashboard: React.FC<DashboardProps> = ({
             <span className="text-[10px] md:text-xs font-bold uppercase tracking-wider">Add Sale</span>
           </button>
         )}
-        {!permissions?.hiddenPages?.includes('winner-list') && (
-          <button 
-            onClick={() => (window as any).setActiveTab?.('winner-list')}
-            className="flex flex-col items-center justify-center p-3 md:p-4 bg-[#005c57] text-white rounded-xl md:rounded-2xl shadow-md hover:bg-[#004743] transition-all active:scale-95 cursor-pointer text-center"
-          >
-            <Trophy className="mb-1.5 w-5 h-5" />
-            <span className="text-[10px] md:text-xs font-bold uppercase tracking-wider">Winner List</span>
-          </button>
-        )}
         {!permissions?.hiddenPages?.includes('credit') && (
           <button 
             onClick={() => (window as any).setActiveTab?.('credit')}
@@ -627,6 +618,15 @@ const Dashboard: React.FC<DashboardProps> = ({
           >
             <Gift className="mb-1.5 w-5 h-5" />
             <span className="text-[10px] md:text-xs font-bold uppercase tracking-wider">Prize Collection</span>
+          </button>
+        )}
+        {!permissions?.hiddenPages?.includes('winner-list') && (
+          <button 
+            onClick={() => (window as any).setActiveTab?.('winner-list')}
+            className="flex flex-col items-center justify-center p-3 md:p-4 bg-[#005c57] text-white rounded-xl md:rounded-2xl shadow-md hover:bg-[#004743] transition-all active:scale-95 cursor-pointer text-center"
+          >
+            <Trophy className="mb-1.5 w-5 h-5" />
+            <span className="text-[10px] md:text-xs font-bold uppercase tracking-wider">Winner List</span>
           </button>
         )}
         {permissions?.hideSecretaryHandover !== true && !permissions?.hiddenPages?.includes('secretary-handover') && (
