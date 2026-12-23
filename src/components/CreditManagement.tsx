@@ -7,7 +7,6 @@ import {
   AlertCircle, 
   CheckCircle2, 
   MessageSquare, 
-  Clock,
   ChevronRight,
   ArrowRight,
   Settings as SettingsIcon,
@@ -85,7 +84,6 @@ const CreditManagement: React.FC<CreditManagementProps> = ({
   permissions
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
-  const [overdueDaysFilter, setOverdueDaysFilter] = useState<number>(0);
   const [sortOrder, setSortOrder] = useState<'desc' | 'asc'>('desc');
   const [paymentModal, setPaymentModal] = useState<PaymentModalState | null>(null);
   const [isSubmittingPayment, setIsSubmittingPayment] = useState(false);
@@ -97,7 +95,7 @@ const CreditManagement: React.FC<CreditManagementProps> = ({
   const [creditCopied, setCreditCopied] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  const openSettleModal = (t: Transaction, mode: 'partial' | 'full' | 'return' = 'partial') => {
+  const openSettleModal = (t: Transaction, mode: 'partial' | 'full' | 'return' = 'full') => {
     const due = Math.max(0, Number(t.creditAmount) || 0);
     setPaymentError(null);
     setCreditShowQr(false);
@@ -129,11 +127,8 @@ const CreditManagement: React.FC<CreditManagementProps> = ({
 
   const filteredCredits = creditTransactions
     .filter(t => {
-      const days = differenceInDays(new Date(), new Date(t.date));
-      const matchesSearch = (t.name || '').toLowerCase().includes(searchTerm.toLowerCase()) || 
-                           (t.area || '').toLowerCase().includes(searchTerm.toLowerCase());
-      const matchesOverdue = days >= overdueDaysFilter;
-      return matchesSearch && matchesOverdue;
+      return (t.name || '').toLowerCase().includes(searchTerm.toLowerCase()) || 
+             (t.area || '').toLowerCase().includes(searchTerm.toLowerCase());
     })
     .sort((a, b) => {
       const dateA = a.date ? new Date(a.date).getTime() : 0;
@@ -639,8 +634,8 @@ const CreditManagement: React.FC<CreditManagementProps> = ({
       </div>
 
       {/* Filters */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 bg-white p-1.5 md:p-2 rounded-xl border border-slate-100 shadow-2xs print:hidden">
-        <div className="relative">
+      <div className="flex flex-row items-center gap-1.5 bg-white p-1.5 md:p-2 rounded-xl border border-slate-100 shadow-2xs print:hidden">
+        <div className="relative flex-1 min-w-0">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={13} />
           <input 
             type="text"
@@ -650,29 +645,17 @@ const CreditManagement: React.FC<CreditManagementProps> = ({
             className="w-full pl-7 pr-2.5 py-1 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition-all text-[11px] md:text-xs"
           />
         </div>
-        <div className="flex items-center gap-1.5">
-          <Clock className="text-slate-400 shrink-0" size={13} />
-          <select 
-            value={overdueDaysFilter}
-            onChange={(e) => setOverdueDaysFilter(parseInt(e.target.value))}
-            className="w-full px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition-all text-[11px] md:text-xs appearance-none cursor-pointer"
-          >
-            <option value={0}>All Overdue</option>
-            <option value={7}>7+ Days Overdue</option>
-            <option value={15}>15+ Days Overdue</option>
-            <option value={30}>30+ Days Overdue</option>
-          </select>
-        </div>
-        <div className="flex gap-1.5">
-          <button
-            type="button"
-            onClick={() => setSortOrder(sortOrder === 'desc' ? 'asc' : 'desc')}
-            className="flex-1 flex items-center justify-center gap-1 px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg text-slate-700 font-semibold hover:bg-slate-100 transition-all text-[10px] md:text-xs cursor-pointer"
-          >
-            {sortOrder === 'desc' ? <ChevronDown size={13} /> : <ChevronUp size={13} />}
-            <span>{sortOrder === 'desc' ? 'Date: Newest First' : 'Date: Oldest First'}</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => setSortOrder(sortOrder === 'desc' ? 'asc' : 'desc')}
+          className="shrink-0 flex items-center justify-center gap-1 px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-lg text-slate-700 font-semibold hover:bg-slate-100 transition-all text-[10px] md:text-xs whitespace-nowrap cursor-pointer"
+        >
+          {sortOrder === 'desc' ? <ChevronDown size={13} /> : <ChevronUp size={13} />}
+          <span>
+            <span className="hidden sm:inline">Date: </span>
+            {sortOrder === 'desc' ? 'Newest First' : 'Oldest First'}
+          </span>
+        </button>
       </div>
 
       {toastMessage && (
@@ -788,7 +771,7 @@ const CreditManagement: React.FC<CreditManagementProps> = ({
                     <button
                       type="button"
                       disabled={permissions?.canEdit === false}
-                      onClick={() => permissions?.canEdit !== false && openSettleModal(t, 'partial')}
+                      onClick={() => permissions?.canEdit !== false && openSettleModal(t, 'full')}
                       title="Partial, full settlement or coupon return"
                       className={cn(
                         "px-2 py-1 md:px-2.5 md:py-1.5 rounded-lg font-bold text-[10px] md:text-[11px] transition-all active:scale-95 shadow-2xs flex items-center gap-0.5 whitespace-nowrap print:hidden",
@@ -1042,25 +1025,6 @@ const CreditManagement: React.FC<CreditManagementProps> = ({
                       setPaymentError(null);
                       setPaymentModal({
                         ...paymentModal,
-                        mode: 'partial',
-                        amount: enteredAmount > 0 && enteredAmount < currentDue ? String(enteredAmount) : '',
-                      });
-                    }}
-                    className={cn(
-                      "py-1.5 px-1 rounded-md text-[10px] font-black transition cursor-pointer whitespace-nowrap",
-                      paymentModal.mode === 'partial'
-                        ? "bg-amber-500 text-white shadow-2xs"
-                        : "text-slate-600 hover:text-slate-900"
-                    )}
-                  >
-                    Partial Pay
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPaymentError(null);
-                      setPaymentModal({
-                        ...paymentModal,
                         mode: 'full',
                         amount: String(currentDue),
                       });
@@ -1073,6 +1037,25 @@ const CreditManagement: React.FC<CreditManagementProps> = ({
                     )}
                   >
                     Full Settle
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPaymentError(null);
+                      setPaymentModal({
+                        ...paymentModal,
+                        mode: 'partial',
+                        amount: enteredAmount > 0 && enteredAmount < currentDue ? String(enteredAmount) : '',
+                      });
+                    }}
+                    className={cn(
+                      "py-1.5 px-1 rounded-md text-[10px] font-black transition cursor-pointer whitespace-nowrap",
+                      paymentModal.mode === 'partial'
+                        ? "bg-amber-500 text-white shadow-2xs"
+                        : "text-slate-600 hover:text-slate-900"
+                    )}
+                  >
+                    Partial Pay
                   </button>
                   <button
                     type="button"
