@@ -773,19 +773,29 @@ function drawFittedLinesCentered(
   }
 }
 
-export async function shareSingleWinnerCard(options: {
+export interface WinnerCardOptions {
   prizeNo: string;
   prizeItem: string;
   displaySponsor: string;
   couponNumber: string;
   collected?: boolean;
   logoUrl?: string;
-}) {
+}
+
+const WINNER_CARD_W = 1171;
+const WINNER_CARD_H = 1343;
+
+function renderWinnerCardCanvas(
+  options: WinnerCardOptions,
+  templateImg: HTMLImageElement | null
+): {
+  canvas: HTMLCanvasElement;
+  cleanPrizeNo: string;
+  cleanPrizeItem: string;
+  cleanCoupon: string;
+  cleanSponsor: string;
+} | null {
   const { prizeNo, prizeItem, displaySponsor, couponNumber, collected } = options;
-  const [, templateImg] = await Promise.all([
-    ensureFontsLoaded(),
-    loadWinnerCardTemplate(),
-  ]);
 
   const cleanPrizeNo = (prizeNo || '').trim().toUpperCase();
   const cleanPrizeItem = (prizeItem || '').trim().toUpperCase();
@@ -793,237 +803,279 @@ export async function shareSingleWinnerCard(options: {
   const cleanSponsor = (displaySponsor || '-').trim();
   const hasMalayalamSponsor = /[\u0D00-\u0D7F]/.test(cleanSponsor);
 
-  // Native dimensions of /assets/aistudio/winner_card_template.jpg (1171 x 1343)
-  const CARD_W = 1171;
-  const CARD_H = 1343;
-
   const canvas = document.createElement('canvas');
-  canvas.width = CARD_W;
-  canvas.height = CARD_H;
+  canvas.width = WINNER_CARD_W;
+  canvas.height = WINNER_CARD_H;
   const ctx = canvas.getContext('2d');
-  if (!ctx) return;
+  if (!ctx) return null;
 
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
 
-  try {
-    if (templateImg) {
-      ctx.drawImage(templateImg, 0, 0, CARD_W, CARD_H);
-    } else {
-      // Fallback royal-navy & cream layout if image asset fails to load
-      const bg = ctx.createLinearGradient(0, 0, CARD_W, CARD_H);
-      bg.addColorStop(0, '#041B38');
-      bg.addColorStop(0.5, '#0A3C6E');
-      bg.addColorStop(1, '#041B38');
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, CARD_W, CARD_H);
+  if (templateImg) {
+    ctx.drawImage(templateImg, 0, 0, WINNER_CARD_W, WINNER_CARD_H);
+  } else {
+    // Fallback royal-navy & cream layout if image asset fails to load
+    const bg = ctx.createLinearGradient(0, 0, WINNER_CARD_W, WINNER_CARD_H);
+    bg.addColorStop(0, '#041B38');
+    bg.addColorStop(0.5, '#0A3C6E');
+    bg.addColorStop(1, '#041B38');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, WINNER_CARD_W, WINNER_CARD_H);
 
-      drawRoundedRectPath(ctx, 470, 495, 250, 56, 20);
-      ctx.fillStyle = '#FCD34D';
-      ctx.fill();
+    drawRoundedRectPath(ctx, 470, 495, 250, 56, 20);
+    ctx.fillStyle = '#FCD34D';
+    ctx.fill();
 
-      drawRoundedRectPath(ctx, 180, 578, 840, 80, 40);
-      ctx.fillStyle = '#062344';
-      ctx.fill();
-      ctx.strokeStyle = '#FCD34D';
-      ctx.lineWidth = 4;
-      ctx.stroke();
+    drawRoundedRectPath(ctx, 180, 578, 840, 80, 40);
+    ctx.fillStyle = '#062344';
+    ctx.fill();
+    ctx.strokeStyle = '#FCD34D';
+    ctx.lineWidth = 4;
+    ctx.stroke();
 
-      drawRoundedRectPath(ctx, 50, 748, 1070, 316, 36);
-      ctx.fillStyle = '#FFF8E7';
-      ctx.fill();
-      ctx.strokeStyle = '#F59E0B';
-      ctx.lineWidth = 6;
-      ctx.stroke();
-    }
+    drawRoundedRectPath(ctx, 50, 748, 1070, 316, 36);
+    ctx.fillStyle = '#FFF8E7';
+    ctx.fill();
+    ctx.strokeStyle = '#F59E0B';
+    ctx.lineWidth = 6;
+    ctx.stroke();
+  }
 
-    // Update top-right pill badge: red COLLECTED when marked collected, gold PENDING DRAW when pending
-    if (collected) {
-      ctx.save();
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
-      ctx.shadowBlur = 8;
-      ctx.shadowOffsetY = 2;
-      drawRoundedRectPath(ctx, 882, 70, 240, 64, 32);
-      const collectedGrad = ctx.createLinearGradient(882, 70, 882, 134);
-      collectedGrad.addColorStop(0, '#DC2626');
-      collectedGrad.addColorStop(0.55, '#B91C1C');
-      collectedGrad.addColorStop(1, '#991B1B');
-      ctx.fillStyle = collectedGrad;
-      ctx.fill();
-      ctx.shadowColor = 'transparent';
-      ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
-
-      const collectedFit = fitTextInBox(ctx, {
-        text: 'COLLECTED',
-        maxWidth: 210,
-        maxHeight: 40,
-        maxFontSize: 28,
-        minFontSize: 18,
-        fontWeight: 900,
-        maxLines: 1,
-        lineHeightRatio: 1.05,
-      });
-      ctx.fillStyle = '#FFFFFF';
-      drawFittedLinesCentered(ctx, collectedFit, 1002, 103, 900);
-      ctx.restore();
-    } else if (!cleanCoupon && templateImg) {
-      ctx.save();
-      drawRoundedRectPath(ctx, 882, 70, 240, 64, 32);
-      const pendingGrad = ctx.createLinearGradient(882, 70, 882, 134);
-      pendingGrad.addColorStop(0, '#FEF08A');
-      pendingGrad.addColorStop(0.55, '#F59E0B');
-      pendingGrad.addColorStop(1, '#D97706');
-      ctx.fillStyle = pendingGrad;
-      ctx.fill();
-      ctx.strokeStyle = '#451A03';
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
-
-      const pendingFit = fitTextInBox(ctx, {
-        text: 'PENDING DRAW',
-        maxWidth: 210,
-        maxHeight: 40,
-        maxFontSize: 27,
-        minFontSize: 16,
-        fontWeight: 900,
-        maxLines: 1,
-        lineHeightRatio: 1.05,
-      });
-      ctx.fillStyle = '#1C0D00';
-      drawFittedLinesCentered(ctx, pendingFit, 1002, 103, 900);
-      ctx.restore();
-    }
-
-    // Red diagonal "COLLECTED" watermark inside the cream coupon/sponsor banner when marked collected
-    // Drawn behind coupon number & sponsor name so all winner details remain crisp and fully legible
-    if (collected) {
-      ctx.save();
-      drawRoundedRectPath(ctx, 56, 758, 1059, 300, 30);
-      ctx.clip();
-
-      ctx.translate(585, 912);
-      ctx.rotate((-11 * Math.PI) / 180);
-
-      const watermarkText = 'COLLECTED';
-      const watermarkFontSize = 102;
-      ctx.font = `900 ${watermarkFontSize}px ${FONT_STACK}`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-
-      const textWidth = ctx.measureText(watermarkText).width;
-      const boxW = Math.min(820, textWidth + 72);
-      const boxH = 136;
-
-      // Double rubber-stamp border
-      drawRoundedRectPath(ctx, -boxW / 2, -boxH / 2, boxW, boxH, 16);
-      ctx.strokeStyle = 'rgba(220, 38, 38, 0.24)';
-      ctx.lineWidth = 6;
-      ctx.stroke();
-
-      drawRoundedRectPath(ctx, -boxW / 2 + 11, -boxH / 2 + 11, boxW - 22, boxH - 22, 10);
-      ctx.strokeStyle = 'rgba(185, 28, 28, 0.18)';
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
-
-      // Translucent red watermark text
-      ctx.fillStyle = 'rgba(220, 38, 38, 0.22)';
-      ctx.fillText(watermarkText, 0, 3, boxW - 44);
-      ctx.restore();
-    }
-
-    // 1. Prize Number — Gold Ribbon Slot (replaces "111TH PRIZE")
-    // Inner safe bounds between left star (x=463) and right star (x=728)
+  // Update top-right pill badge: red COLLECTED when marked collected, gold PENDING DRAW when pending
+  if (collected) {
     ctx.save();
-    const prizeNoFit = fitTextInBox(ctx, {
-      text: cleanPrizeNo || '-',
-      maxWidth: 236,
-      maxHeight: 46,
-      maxFontSize: 34,
-      minFontSize: 14,
-      minSingleLineFontSize: 20,
-      fontWeight: 900,
-      maxLines: 2,
-      lineHeightRatio: 1.06,
-    });
-    ctx.shadowColor = 'rgba(255, 248, 200, 0.5)';
-    ctx.shadowBlur = 0;
-    ctx.shadowOffsetY = 1;
-    ctx.fillStyle = '#1A1002';
-    drawFittedLinesCentered(ctx, prizeNoFit, 596, 523, 900);
-    ctx.restore();
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+    ctx.shadowBlur = 8;
+    ctx.shadowOffsetY = 2;
+    drawRoundedRectPath(ctx, 882, 70, 240, 64, 32);
+    const collectedGrad = ctx.createLinearGradient(882, 70, 882, 134);
+    collectedGrad.addColorStop(0, '#DC2626');
+    collectedGrad.addColorStop(0.55, '#B91C1C');
+    collectedGrad.addColorStop(1, '#991B1B');
+    ctx.fillStyle = collectedGrad;
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
 
-    // 2. Prize Name — Dark Navy Plaque Slot (replaces "FRIDGE (DOUBLE DOOR)")
-    // Inner safe bounds between left star (x=207) and right star (x=995)
-    ctx.save();
-    const prizeItemFit = fitTextInBox(ctx, {
-      text: cleanPrizeItem || '-',
-      maxWidth: 735,
-      maxHeight: 68,
-      maxFontSize: 54,
+    const collectedFit = fitTextInBox(ctx, {
+      text: 'COLLECTED',
+      maxWidth: 210,
+      maxHeight: 40,
+      maxFontSize: 28,
       minFontSize: 18,
-      minSingleLineFontSize: 32,
       fontWeight: 900,
-      maxLines: 2,
-      lineHeightRatio: 1.08,
+      maxLines: 1,
+      lineHeightRatio: 1.05,
     });
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
-    ctx.shadowBlur = 6;
-    ctx.shadowOffsetY = 2;
     ctx.fillStyle = '#FFFFFF';
-    drawFittedLinesCentered(ctx, prizeItemFit, 600, 618, 900);
+    drawFittedLinesCentered(ctx, collectedFit, 1002, 103, 900);
     ctx.restore();
-
-    // 3. Winner Coupon Number — Cream Card Center Slot (replaces "0000")
-    // Inner safe bounds between left flourish (x=392) and right flourish (x=818)
+  } else if (!cleanCoupon && templateImg) {
     ctx.save();
-    const couponText = cleanCoupon || 'Pending';
-    const couponFit = fitTextInBox(ctx, {
-      text: couponText,
-      maxWidth: 380,
-      maxHeight: 112,
-      maxFontSize: 116,
-      minFontSize: 22,
-      minSingleLineFontSize: 40,
+    drawRoundedRectPath(ctx, 882, 70, 240, 64, 32);
+    const pendingGrad = ctx.createLinearGradient(882, 70, 882, 134);
+    pendingGrad.addColorStop(0, '#FEF08A');
+    pendingGrad.addColorStop(0.55, '#F59E0B');
+    pendingGrad.addColorStop(1, '#D97706');
+    ctx.fillStyle = pendingGrad;
+    ctx.fill();
+    ctx.strokeStyle = '#451A03';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    const pendingFit = fitTextInBox(ctx, {
+      text: 'PENDING DRAW',
+      maxWidth: 210,
+      maxHeight: 40,
+      maxFontSize: 27,
+      minFontSize: 16,
       fontWeight: 900,
-      maxLines: 2,
-      lineHeightRatio: 1.04,
+      maxLines: 1,
+      lineHeightRatio: 1.05,
     });
-    const couponGrad = ctx.createLinearGradient(0, 784, 0, 888);
-    if (cleanCoupon) {
-      couponGrad.addColorStop(0, '#0C5205');
-      couponGrad.addColorStop(0.55, '#073B02');
-      couponGrad.addColorStop(1, '#021E00');
-    } else {
-      couponGrad.addColorStop(0, '#B45309');
-      couponGrad.addColorStop(1, '#78350F');
-    }
-    ctx.shadowColor = cleanCoupon ? 'rgba(6, 78, 59, 0.25)' : 'rgba(120, 53, 15, 0.2)';
-    ctx.shadowBlur = 4;
-    ctx.shadowOffsetY = 2;
-    ctx.fillStyle = couponGrad;
-    drawFittedLinesCentered(ctx, couponFit, 605, 836, 900);
+    ctx.fillStyle = '#1C0D00';
+    drawFittedLinesCentered(ctx, pendingFit, 1002, 103, 900);
     ctx.restore();
+  }
 
-    // 4. Sponsor Name — Cream Card Bottom Slot (replaces "ശ്രീ. ബിജു ഗ്രിഗറി, മേലയിൽ")
-    // Inner safe bounds inside cream panel borders (x=105..1065, y=977..1053)
+  // Red diagonal "COLLECTED" watermark inside the cream coupon/sponsor banner when marked collected
+  // Drawn behind coupon number & sponsor name so all winner details remain crisp and fully legible
+  if (collected) {
     ctx.save();
-    const sponsorWeight = hasMalayalamSponsor ? 700 : 800;
-    const sponsorFit = fitTextInBox(ctx, {
-      text: cleanSponsor,
-      maxWidth: 960,
-      maxHeight: 74,
-      maxFontSize: hasMalayalamSponsor ? 45 : 44,
-      minFontSize: 13,
-      minSingleLineFontSize: 28,
-      fontWeight: sponsorWeight,
-      maxLines: 3,
-      lineHeightRatio: hasMalayalamSponsor ? 1.2 : 1.15,
-    });
-    ctx.fillStyle = '#111111';
-    drawFittedLinesCentered(ctx, sponsorFit, 585, 1015, sponsorWeight);
+    drawRoundedRectPath(ctx, 56, 758, 1059, 300, 30);
+    ctx.clip();
+
+    ctx.translate(585, 912);
+    ctx.rotate((-11 * Math.PI) / 180);
+
+    const watermarkText = 'COLLECTED';
+    const watermarkFontSize = 102;
+    ctx.font = `900 ${watermarkFontSize}px ${FONT_STACK}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    const textWidth = ctx.measureText(watermarkText).width;
+    const boxW = Math.min(820, textWidth + 72);
+    const boxH = 136;
+
+    // Double rubber-stamp border
+    drawRoundedRectPath(ctx, -boxW / 2, -boxH / 2, boxW, boxH, 16);
+    ctx.strokeStyle = 'rgba(220, 38, 38, 0.24)';
+    ctx.lineWidth = 6;
+    ctx.stroke();
+
+    drawRoundedRectPath(ctx, -boxW / 2 + 11, -boxH / 2 + 11, boxW - 22, boxH - 22, 10);
+    ctx.strokeStyle = 'rgba(185, 28, 28, 0.18)';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    // Translucent red watermark text
+    ctx.fillStyle = 'rgba(220, 38, 38, 0.22)';
+    ctx.fillText(watermarkText, 0, 3, boxW - 44);
     ctx.restore();
+  }
+
+  // 1. Prize Number — Gold Ribbon Slot (replaces "111TH PRIZE")
+  ctx.save();
+  const prizeNoFit = fitTextInBox(ctx, {
+    text: cleanPrizeNo || '-',
+    maxWidth: 236,
+    maxHeight: 46,
+    maxFontSize: 34,
+    minFontSize: 14,
+    minSingleLineFontSize: 20,
+    fontWeight: 900,
+    maxLines: 2,
+    lineHeightRatio: 1.06,
+  });
+  ctx.shadowColor = 'rgba(255, 248, 200, 0.5)';
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 1;
+  ctx.fillStyle = '#1A1002';
+  drawFittedLinesCentered(ctx, prizeNoFit, 596, 523, 900);
+  ctx.restore();
+
+  // 2. Prize Name — Dark Navy Plaque Slot (replaces "FRIDGE (DOUBLE DOOR)")
+  ctx.save();
+  const prizeItemFit = fitTextInBox(ctx, {
+    text: cleanPrizeItem || '-',
+    maxWidth: 735,
+    maxHeight: 68,
+    maxFontSize: 54,
+    minFontSize: 18,
+    minSingleLineFontSize: 32,
+    fontWeight: 900,
+    maxLines: 2,
+    lineHeightRatio: 1.08,
+  });
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+  ctx.shadowBlur = 6;
+  ctx.shadowOffsetY = 2;
+  ctx.fillStyle = '#FFFFFF';
+  drawFittedLinesCentered(ctx, prizeItemFit, 600, 618, 900);
+  ctx.restore();
+
+  // 3. Winner Coupon Number — Cream Card Center Slot (replaces "0000")
+  ctx.save();
+  const couponText = cleanCoupon || 'Pending';
+  const couponFit = fitTextInBox(ctx, {
+    text: couponText,
+    maxWidth: 380,
+    maxHeight: 112,
+    maxFontSize: 116,
+    minFontSize: 22,
+    minSingleLineFontSize: 40,
+    fontWeight: 900,
+    maxLines: 2,
+    lineHeightRatio: 1.04,
+  });
+  const couponGrad = ctx.createLinearGradient(0, 784, 0, 888);
+  if (cleanCoupon) {
+    couponGrad.addColorStop(0, '#0C5205');
+    couponGrad.addColorStop(0.55, '#073B02');
+    couponGrad.addColorStop(1, '#021E00');
+  } else {
+    couponGrad.addColorStop(0, '#B45309');
+    couponGrad.addColorStop(1, '#78350F');
+  }
+  ctx.shadowColor = cleanCoupon ? 'rgba(6, 78, 59, 0.25)' : 'rgba(120, 53, 15, 0.2)';
+  ctx.shadowBlur = 4;
+  ctx.shadowOffsetY = 2;
+  ctx.fillStyle = couponGrad;
+  drawFittedLinesCentered(ctx, couponFit, 605, 836, 900);
+  ctx.restore();
+
+  // 4. Sponsor Name — Cream Card Bottom Slot
+  ctx.save();
+  const sponsorWeight = hasMalayalamSponsor ? 700 : 800;
+  const sponsorFit = fitTextInBox(ctx, {
+    text: cleanSponsor,
+    maxWidth: 960,
+    maxHeight: 74,
+    maxFontSize: hasMalayalamSponsor ? 45 : 44,
+    minFontSize: 13,
+    minSingleLineFontSize: 28,
+    fontWeight: sponsorWeight,
+    maxLines: 3,
+    lineHeightRatio: hasMalayalamSponsor ? 1.2 : 1.15,
+  });
+  ctx.fillStyle = '#111111';
+  drawFittedLinesCentered(ctx, sponsorFit, 585, 1015, sponsorWeight);
+  ctx.restore();
+
+  return { canvas, cleanPrizeNo, cleanPrizeItem, cleanCoupon, cleanSponsor };
+}
+
+function triggerFileDownload(blob: Blob, fileName: string) {
+  const blobUrl = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.download = fileName;
+  link.href = blobUrl;
+  document.body.appendChild(link);
+  link.click();
+  if (link.parentNode) link.parentNode.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 2500);
+}
+
+export async function downloadPreparedFiles(files: File[]): Promise<void> {
+  for (let i = 0; i < files.length; i++) {
+    triggerFileDownload(files[i], files[i].name);
+    if (i < files.length - 1) {
+      await new Promise<void>((resolve) => setTimeout(resolve, 220));
+    }
+  }
+}
+
+export async function triggerPreparedFilesShare(
+  files: File[],
+  title: string,
+  text: string
+): Promise<'shared' | 'aborted' | 'unavailable' | 'failed'> {
+  if (!navigator.share || !navigator.canShare || !navigator.canShare({ files })) {
+    return 'unavailable';
+  }
+  try {
+    await navigator.share({ files, title, text });
+    return 'shared';
+  } catch (err: any) {
+    if (err?.name === 'AbortError') return 'aborted';
+    return 'failed';
+  }
+}
+
+export async function shareSingleWinnerCard(options: WinnerCardOptions) {
+  const [, templateImg] = await Promise.all([
+    ensureFontsLoaded(),
+    loadWinnerCardTemplate(),
+  ]);
+
+  try {
+    const rendered = renderWinnerCardCanvas(options, templateImg);
+    if (!rendered) return;
+    const { canvas, cleanSponsor, cleanCoupon } = rendered;
 
     const blob = await new Promise<Blob | null>((resolve) =>
       canvas.toBlob((b) => resolve(b), 'image/png')
@@ -1032,42 +1084,209 @@ export async function shareSingleWinnerCard(options: {
     canvas.height = 0;
     if (!blob) return;
 
-    const safeFileName = `winner_${(prizeNo || 'prize').replace(/[^a-zA-Z0-9_-]/g, '_')}.png`;
+    const safeFileName = `winner_${(options.prizeNo || 'prize').replace(/[^a-zA-Z0-9_-]/g, '_')}.png`;
     const file = new File([blob], safeFileName, { type: 'image/png' });
-    const shareTitle = `Merry Christmas! ${prizeNo} Winner • ${prizeItem}`;
+    const shareTitle = `Merry Christmas! ${options.prizeNo} Winner • ${options.prizeItem}`;
     const shareText = [
       `🎄🎅 *MERRY CHRISTMAS & CONGRATULATIONS! അഭിനന്ദനങ്ങൾ!* 🎁`,
-      `${prizeNo} - ${prizeItem}`,
+      `${options.prizeNo} - ${options.prizeItem}`,
       `Sponsor: ${cleanSponsor}`,
       `Winner Coupon No: ${cleanCoupon || 'Pending'}`,
       '',
       WINNER_CLAIM_NOTICE,
     ].join('\n');
 
-    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
-      try {
-        await navigator.share({
-          files: [file],
-          title: shareTitle,
-          text: shareText,
-        });
-        return;
-      } catch (shareErr: any) {
-        if (shareErr?.name === 'AbortError') return;
-      }
-    }
+    const shareStatus = await triggerPreparedFilesShare([file], shareTitle, shareText);
+    if (shareStatus === 'shared' || shareStatus === 'aborted') return;
 
-    const blobUrl = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.download = safeFileName;
-    link.href = blobUrl;
-    document.body.appendChild(link);
-    link.click();
-    if (link.parentNode) link.parentNode.removeChild(link);
-    setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
+    triggerFileDownload(blob, safeFileName);
   } catch (err) {
     console.error('Failed creating winner card:', err);
   }
 }
+
+function buildMultiWinnerCaption(cards: WinnerCardOptions[]): string {
+  const header = `🎄🎅 *ST. CASIMIR LUCKY DRAW 2026 — WINNER CARDS (${cards.length})* 🎁`;
+  const listLines = cards.slice(0, 15).map((c) => {
+    const coupon = (c.couponNumber || '').trim() || 'Pending';
+    return `• *${c.prizeNo}* (${c.prizeItem}) — Coupon: *${coupon}*`;
+  });
+  if (cards.length > 15) {
+    listLines.push(`…and ${cards.length - 15} more prize card(s)`);
+  }
+  return [header, '', ...listLines, '', WINNER_CLAIM_NOTICE].join('\n');
+}
+
+export interface MultiWinnerShareResult {
+  status: 'shared' | 'downloaded' | 'aborted' | 'needs_gesture' | 'error';
+  count: number;
+  files?: File[];
+  title?: string;
+  text?: string;
+  error?: string;
+}
+
+export async function shareMultipleWinnerCards(
+  cards: WinnerCardOptions[],
+  onProgress?: (done: number, total: number) => void
+): Promise<MultiWinnerShareResult> {
+  if (!cards.length) {
+    return { status: 'error', count: 0, error: 'Select at least one winner card.' };
+  }
+
+  try {
+    const [, templateImg] = await Promise.all([
+      ensureFontsLoaded(),
+      loadWinnerCardTemplate(),
+    ]);
+
+    const files: File[] = [];
+    for (let i = 0; i < cards.length; i++) {
+      const card = cards[i];
+      const rendered = renderWinnerCardCanvas(card, templateImg);
+      if (rendered) {
+        const { canvas } = rendered;
+        const blob = await new Promise<Blob | null>((resolve) =>
+          canvas.toBlob((b) => resolve(b), 'image/png')
+        );
+        canvas.width = 0;
+        canvas.height = 0;
+        if (blob) {
+          const safeFileName = `winner_${(card.prizeNo || `prize_${i + 1}`).replace(/[^a-zA-Z0-9_-]/g, '_')}.png`;
+          files.push(new File([blob], safeFileName, { type: 'image/png' }));
+        }
+      }
+      onProgress?.(i + 1, cards.length);
+      // Yield briefly to keep UI spinner/progress responsive on mobile
+      if (i < cards.length - 1) {
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      }
+    }
+
+    if (!files.length) {
+      return { status: 'error', count: 0, error: 'Could not generate winner cards.' };
+    }
+
+    const title = `St. Casimir Lucky Draw 2026 — ${files.length} Winner Cards`;
+    const text = buildMultiWinnerCaption(cards);
+
+    const canShareFiles = Boolean(
+      navigator.share && navigator.canShare && navigator.canShare({ files })
+    );
+
+    if (canShareFiles) {
+      try {
+        await navigator.share({ files, title, text });
+        return { status: 'shared', count: files.length };
+      } catch (err: any) {
+        if (err?.name === 'AbortError') {
+          return { status: 'aborted', count: files.length };
+        }
+        // On mobile browsers, async canvas generation can expire the user gesture before navigator.share runs.
+        // Return the prepared files so the UI can show a one-tap "Send Now" button with a fresh gesture.
+        if (err?.name === 'NotAllowedError') {
+          return { status: 'needs_gesture', count: files.length, files, title, text };
+        }
+      }
+    }
+
+    await downloadPreparedFiles(files);
+    return { status: 'downloaded', count: files.length };
+  } catch (err) {
+    console.error('Failed sharing multiple winner cards:', err);
+    return { status: 'error', count: 0, error: 'Failed generating selected winner cards.' };
+  }
+}
+
+export async function exportMultipleWinnerCardsPdf(
+  cards: WinnerCardOptions[],
+  mode: 'share' | 'download' = 'share',
+  onProgress?: (done: number, total: number) => void
+): Promise<MultiWinnerShareResult> {
+  if (!cards.length) {
+    return { status: 'error', count: 0, error: 'Select at least one winner card.' };
+  }
+
+  try {
+    const [, templateImg] = await Promise.all([
+      ensureFontsLoaded(),
+      loadWinnerCardTemplate(),
+    ]);
+
+    // Exact card aspect ratio (1171 x 1343) for full-bleed winner card pages
+    const pdfPageW = 180;
+    const pdfPageH = Math.round(((pdfPageW * WINNER_CARD_H) / WINNER_CARD_W) * 10) / 10;
+
+    const pdf = new jsPDF({
+      orientation: 'portrait',
+      unit: 'mm',
+      format: [pdfPageW, pdfPageH],
+      compress: true,
+    });
+
+    let addedPages = 0;
+    for (let i = 0; i < cards.length; i++) {
+      const rendered = renderWinnerCardCanvas(cards[i], templateImg);
+      if (rendered) {
+        const { canvas } = rendered;
+        if (addedPages === 0) {
+          attachPdfThumbnailAndMetadata(pdf, canvas, {
+            title: `St. Casimir Lucky Draw 2026 — ${cards.length} Winner Cards`,
+            subject: `Winner Cards Collection (${cards.length} prizes)`,
+          });
+        } else {
+          pdf.addPage([pdfPageW, pdfPageH], 'portrait');
+        }
+        const imgData = canvas.toDataURL('image/jpeg', 0.88);
+        pdf.addImage(imgData, 'JPEG', 0, 0, pdfPageW, pdfPageH, undefined, 'FAST');
+        canvas.width = 0;
+        canvas.height = 0;
+        addedPages++;
+      }
+      onProgress?.(i + 1, cards.length);
+      if (i < cards.length - 1) {
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      }
+    }
+
+    if (addedPages === 0) {
+      return { status: 'error', count: 0, error: 'Could not generate winner cards PDF.' };
+    }
+
+    const safeName = `StCasimir_WinnerCards_${addedPages}_${new Date().toISOString().slice(0, 10)}.pdf`;
+    const title = `St. Casimir Lucky Draw 2026 — ${addedPages} Winner Cards`;
+    const text = buildMultiWinnerCaption(cards);
+
+    if (mode === 'share') {
+      const pdfBlob = pdf.output('blob');
+      const pdfFile = new File([pdfBlob], safeName, { type: 'application/pdf' });
+      const canShareFile = Boolean(
+        navigator.share && navigator.canShare && navigator.canShare({ files: [pdfFile] })
+      );
+      if (canShareFile) {
+        try {
+          await navigator.share({ files: [pdfFile], title, text });
+          return { status: 'shared', count: addedPages };
+        } catch (err: any) {
+          if (err?.name === 'AbortError') {
+            return { status: 'aborted', count: addedPages };
+          }
+          if (err?.name === 'NotAllowedError') {
+            return { status: 'needs_gesture', count: addedPages, files: [pdfFile], title, text };
+          }
+        }
+      }
+      triggerFileDownload(pdfBlob, safeName);
+      return { status: 'downloaded', count: addedPages };
+    }
+
+    pdf.save(safeName);
+    return { status: 'downloaded', count: addedPages };
+  } catch (err) {
+    console.error('Failed creating winner cards PDF:', err);
+    return { status: 'error', count: 0, error: 'Failed generating winner cards PDF.' };
+  }
+}
+
 
 

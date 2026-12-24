@@ -18,6 +18,11 @@ import {
   Phone,
   User,
   PackageCheck,
+  CheckSquare,
+  Square,
+  Images,
+  Send,
+  Download,
 } from 'lucide-react';
 import { INITIAL_PRIZES_DATA, PrizeItem, PrizeWinnerEntry, PrizeWinnerMap } from '@/data/prizesData';
 import { Transaction } from '@/types';
@@ -33,7 +38,15 @@ import {
   subscribeToPrizeWinners,
   writeLocalWinnersMap,
 } from '@/lib/winnerSync';
-import { exportWinnerListPDF, shareSingleWinnerCard } from '@/lib/winnerPdfExport';
+import {
+  exportWinnerListPDF,
+  shareSingleWinnerCard,
+  shareMultipleWinnerCards,
+  exportMultipleWinnerCardsPdf,
+  triggerPreparedFilesShare,
+  downloadPreparedFiles,
+  WinnerCardOptions,
+} from '@/lib/winnerPdfExport';
 import AnimatedNumber from './AnimatedNumber';
 
 interface WinnerListProps {
@@ -74,6 +87,17 @@ const WinnerList: React.FC<WinnerListProps> = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [filterMode, setFilterMode] = useState<WinnerFilter>('ALL');
   const [sortOrder, setSortOrder] = useState<SortOrder>('ASC');
+
+  const [isSelectMode, setIsSelectMode] = useState(false);
+  const [selectedPrizeNos, setSelectedPrizeNos] = useState<Set<string>>(() => new Set());
+  const [multiAction, setMultiAction] = useState<{ kind: 'images' | 'pdf'; done: number; total: number } | null>(null);
+  const [readyToShare, setReadyToShare] = useState<{
+    files: File[];
+    title: string;
+    text: string;
+    count: number;
+    kind: 'images' | 'pdf';
+  } | null>(null);
 
   const winnersRef = useRef<PrizeWinnerMap>(winners);
   useEffect(() => {
@@ -525,14 +549,179 @@ const WinnerList: React.FC<WinnerListProps> = ({
     }
   };
 
+  const toggleSelectMode = () => {
+    setIsSelectMode((prev) => {
+      if (prev) {
+        setSelectedPrizeNos(new Set());
+        setReadyToShare(null);
+      }
+      return !prev;
+    });
+  };
+
+  const togglePrizeSelection = (prizeNo: string) => {
+    setReadyToShare(null);
+    setSelectedPrizeNos((prev) => {
+      const next = new Set(prev);
+      if (next.has(prizeNo)) {
+        next.delete(prizeNo);
+      } else {
+        next.add(prizeNo);
+      }
+      return next;
+    });
+  };
+
+  const selectAllVisible = () => {
+    setReadyToShare(null);
+    setSelectedPrizeNos(new Set(filteredPrizes.map((p) => p.prize_no)));
+  };
+
+  const selectDeclaredVisible = () => {
+    setReadyToShare(null);
+    const declared = filteredPrizes.filter((p) => {
+      const raw =
+        couponDrafts[p.prize_no] !== undefined
+          ? couponDrafts[p.prize_no]
+          : (winners[p.prize_no]?.couponNumber || '');
+      return raw.trim() !== '';
+    });
+    setSelectedPrizeNos(new Set(declared.map((p) => p.prize_no)));
+  };
+
+  const clearSelection = () => {
+    setReadyToShare(null);
+    setSelectedPrizeNos(new Set());
+  };
+
+  const getSelectedCardOptions = (): WinnerCardOptions[] => {
+    return orderedPrizes
+      .filter((p) => selectedPrizeNos.has(p.prize_no))
+      .map((p) => {
+        const rawCoupon =
+          couponDrafts[p.prize_no] !== undefined
+            ? couponDrafts[p.prize_no]
+            : (winners[p.prize_no]?.couponNumber || '');
+        return {
+          prizeNo: p.prize_no,
+          prizeItem: p.prize_item,
+          displaySponsor: p.display_sponsor,
+          couponNumber: rawCoupon,
+          collected: Boolean(winners[p.prize_no]?.collected),
+          logoUrl,
+        };
+      });
+  };
+
+  const handleSendSelectedCards = async () => {
+    if (!canShare || multiAction) return;
+    const cards = getSelectedCardOptions();
+    if (cards.length === 0) {
+      setStatusMessage({ type: 'error', text: 'Select at least one winner card first.' });
+      return;
+    }
+    setReadyToShare(null);
+    setMultiAction({ kind: 'images', done: 0, total: cards.length });
+    try {
+      const res = await shareMultipleWinnerCards(cards, (done, total) => {
+        setMultiAction({ kind: 'images', done, total });
+      });
+      if (res.status === 'shared') {
+        setStatusMessage({ type: 'success', text: `Sent ${res.count} winner card(s).` });
+      } else if (res.status === 'downloaded') {
+        setStatusMessage({ type: 'success', text: `Downloaded ${res.count} winner card image(s).` });
+      } else if (res.status === 'needs_gesture' && res.files && res.title && res.text) {
+        setReadyToShare({
+          files: res.files,
+          title: res.title,
+          text: res.text,
+          count: res.count,
+          kind: 'images',
+        });
+      } else if (res.status === 'error') {
+        setStatusMessage({ type: 'error', text: res.error || 'Failed sending winner cards.' });
+      }
+    } finally {
+      setMultiAction(null);
+    }
+  };
+
+  const handleSendSelectedCardsPdf = async () => {
+    if (!canShare || multiAction) return;
+    const cards = getSelectedCardOptions();
+    if (cards.length === 0) {
+      setStatusMessage({ type: 'error', text: 'Select at least one winner card first.' });
+      return;
+    }
+    setReadyToShare(null);
+    setMultiAction({ kind: 'pdf', done: 0, total: cards.length });
+    try {
+      const res = await exportMultipleWinnerCardsPdf(cards, 'share', (done, total) => {
+        setMultiAction({ kind: 'pdf', done, total });
+      });
+      if (res.status === 'shared') {
+        setStatusMessage({ type: 'success', text: `Shared PDF with ${res.count} winner card(s).` });
+      } else if (res.status === 'downloaded') {
+        setStatusMessage({ type: 'success', text: `Downloaded PDF with ${res.count} winner card(s).` });
+      } else if (res.status === 'needs_gesture' && res.files && res.title && res.text) {
+        setReadyToShare({
+          files: res.files,
+          title: res.title,
+          text: res.text,
+          count: res.count,
+          kind: 'pdf',
+        });
+      } else if (res.status === 'error') {
+        setStatusMessage({ type: 'error', text: res.error || 'Failed generating winner cards PDF.' });
+      }
+    } finally {
+      setMultiAction(null);
+    }
+  };
+
+  const handleTriggerReadyShare = async () => {
+    if (!readyToShare) return;
+    const { files, title, text, count, kind } = readyToShare;
+    const status = await triggerPreparedFilesShare(files, title, text);
+    if (status === 'shared') {
+      setReadyToShare(null);
+      setStatusMessage({
+        type: 'success',
+        text: kind === 'pdf' ? `Shared PDF with ${count} winner card(s).` : `Sent ${count} winner card(s).`,
+      });
+    } else if (status === 'aborted') {
+      // Keep readyToShare in case user wants to retry or download
+    } else {
+      await downloadPreparedFiles(files);
+      setReadyToShare(null);
+      setStatusMessage({
+        type: 'success',
+        text: kind === 'pdf' ? `Downloaded PDF with ${count} winner card(s).` : `Downloaded ${count} winner card image(s).`,
+      });
+    }
+  };
+
+  const handleDownloadReadyFiles = async () => {
+    if (!readyToShare) return;
+    const { files, count, kind } = readyToShare;
+    await downloadPreparedFiles(files);
+    setReadyToShare(null);
+    setStatusMessage({
+      type: 'success',
+      text: kind === 'pdf' ? `Downloaded PDF with ${count} winner card(s).` : `Downloaded ${count} winner card image(s).`,
+    });
+  };
+
   useEffect(() => {
     if (!statusMessage) return;
     const t = setTimeout(() => setStatusMessage(null), 3500);
     return () => clearTimeout(t);
   }, [statusMessage]);
 
+  const selectedCount = selectedPrizeNos.size;
+
   return (
-    <div className="space-y-4 sm:space-y-5 pb-12">
+    <div className={cn('space-y-4 sm:space-y-5', isSelectMode ? 'pb-36 sm:pb-28' : 'pb-12')}>
       {/* Print-Only Header */}
       <div className="hidden print:block border-b-2 border-slate-800 pb-3 mb-4">
         <h1 className="text-lg font-black text-slate-900 uppercase">
@@ -585,6 +774,25 @@ const WinnerList: React.FC<WinnerListProps> = ({
                 >
                   {isSharingList ? <Loader2 size={13} className="animate-spin shrink-0" /> : <Share2 size={13} className="shrink-0" />}
                   <span>Share PDF</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={toggleSelectMode}
+                  aria-pressed={isSelectMode}
+                  className={cn(
+                    'flex-1 sm:flex-none h-8 sm:h-9 inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-black transition active:scale-95 cursor-pointer whitespace-nowrap border',
+                    isSelectMode
+                      ? 'bg-amber-500 hover:bg-amber-600 text-white border-amber-500 shadow-xs'
+                      : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200/90'
+                  )}
+                  title="Select multiple winner cards to send"
+                >
+                  {isSelectMode ? <X size={13} className="shrink-0" /> : <Images size={13} className="shrink-0" />}
+                  <span>
+                    {isSelectMode ? 'Cancel' : 'Multi'}
+                    <span className="hidden sm:inline">{isSelectMode ? '' : ' Card'}</span>
+                  </span>
                 </button>
 
                 <button
@@ -797,22 +1005,29 @@ const WinnerList: React.FC<WinnerListProps> = ({
               const isSaving = savingPrizeNo === p.prize_no;
               const isSaved = savedPrizeNo === p.prize_no;
               const buyer = buyerMatchesByPrize[p.prize_no];
+              const isSelected = selectedPrizeNos.has(p.prize_no);
 
               return (
                 <div
                   key={p.prize_no}
                   className={cn(
                     'bg-white rounded-xl sm:rounded-2xl border-[1.5px] overflow-hidden shadow-xs flex flex-col justify-between transition',
-                    isCollected
-                      ? 'border-slate-400'
-                      : hasWinner
-                        ? 'border-emerald-300'
-                        : 'border-slate-200'
+                    isSelectMode && isSelected
+                      ? 'border-amber-500 ring-2 ring-amber-400/70 shadow-md'
+                      : isCollected
+                        ? 'border-slate-400'
+                        : hasWinner
+                          ? 'border-emerald-300'
+                          : 'border-slate-200'
                   )}
                 >
                   <div
+                    onClick={() => {
+                      if (isSelectMode) togglePrizeSelection(p.prize_no);
+                    }}
                     className={cn(
                       'px-3 py-2 sm:px-3.5 sm:py-2.5 flex items-center justify-between gap-2 text-white',
+                      isSelectMode && 'cursor-pointer select-none',
                       isCollected
                         ? 'bg-slate-600'
                         : hasWinner
@@ -820,9 +1035,30 @@ const WinnerList: React.FC<WinnerListProps> = ({
                           : 'bg-[#0A3C6E]'
                     )}
                   >
-                    <div className="min-w-0">
-                      <div className="text-xs font-black tracking-tight tabular-nums">{p.prize_no}</div>
-                      <div className="text-[11px] font-bold text-white/90 truncate">{p.prize_item}</div>
+                    <div className="flex items-center gap-2 min-w-0">
+                      {isSelectMode && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            togglePrizeSelection(p.prize_no);
+                          }}
+                          aria-label={`${isSelected ? 'Deselect' : 'Select'} ${p.prize_no} winner card`}
+                          aria-pressed={isSelected}
+                          className={cn(
+                            'h-6 w-6 rounded-md flex items-center justify-center shrink-0 border transition cursor-pointer',
+                            isSelected
+                              ? 'bg-amber-400 border-amber-200 text-slate-950 shadow-2xs'
+                              : 'bg-white/15 border-white/50 text-white hover:bg-white/25'
+                          )}
+                        >
+                          {isSelected ? <CheckSquare size={15} /> : <Square size={15} />}
+                        </button>
+                      )}
+                      <div className="min-w-0">
+                        <div className="text-xs font-black tracking-tight tabular-nums">{p.prize_no}</div>
+                        <div className="text-[11px] font-bold text-white/90 truncate">{p.prize_item}</div>
+                      </div>
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
@@ -839,7 +1075,10 @@ const WinnerList: React.FC<WinnerListProps> = ({
                       {canShare && (
                         <button
                           type="button"
-                          onClick={() => void handleShareSinglePrize(p)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void handleShareSinglePrize(p);
+                          }}
                           disabled={sharingPrizeNo === p.prize_no}
                           aria-label={`Share ${p.prize_no} winner`}
                           className="h-7 w-7 sm:h-8 sm:w-8 flex items-center justify-center rounded-lg sm:rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/25 transition cursor-pointer disabled:opacity-60"
@@ -1066,6 +1305,124 @@ const WinnerList: React.FC<WinnerListProps> = ({
           </div>
         )}
       </div>
+
+      {/* Floating Multi-Card Send Bar */}
+      {isSelectMode && canShare && (
+        <div className="fixed bottom-3 left-2.5 right-2.5 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:w-auto sm:min-w-[460px] max-w-xl z-40 print:hidden animate-in slide-in-from-bottom-3 duration-200">
+          <div className="bg-slate-900/95 backdrop-blur-md text-white rounded-2xl border border-white/15 shadow-2xl p-2.5 sm:p-3 space-y-2">
+            {/* Top row: count + quick select pills + close */}
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-400 text-slate-950 text-[11px] font-black tabular-nums whitespace-nowrap">
+                  <Images size={12} />
+                  {selectedCount} selected
+                </span>
+                <button
+                  type="button"
+                  onClick={selectDeclaredVisible}
+                  disabled={Boolean(multiAction)}
+                  className="px-2 py-0.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/30 text-emerald-200 text-[10px] font-bold transition cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                >
+                  Declared
+                </button>
+                <button
+                  type="button"
+                  onClick={selectAllVisible}
+                  disabled={Boolean(multiAction)}
+                  className="px-2 py-0.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-white text-[10px] font-bold transition cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                >
+                  All ({filteredPrizes.length})
+                </button>
+                {selectedCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={clearSelection}
+                    disabled={Boolean(multiAction)}
+                    className="px-2 py-0.5 rounded-lg bg-white/5 hover:bg-white/15 text-slate-300 text-[10px] font-bold transition cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={toggleSelectMode}
+                disabled={Boolean(multiAction)}
+                aria-label="Exit multi-card selection"
+                className="p-1 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition cursor-pointer shrink-0 disabled:opacity-50"
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            {/* Bottom row: Ready-to-send prompt (after async mobile gesture expiry) OR Send actions */}
+            {readyToShare ? (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => void handleTriggerReadyShare()}
+                  className="flex-1 h-9 inline-flex items-center justify-center gap-1.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black transition active:scale-95 cursor-pointer whitespace-nowrap"
+                >
+                  <Send size={13} />
+                  <span>
+                    Tap to Send {readyToShare.count} {readyToShare.kind === 'pdf' ? 'Card PDF' : 'Cards'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleDownloadReadyFiles()}
+                  className="h-9 inline-flex items-center justify-center gap-1 px-3 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold transition active:scale-95 cursor-pointer whitespace-nowrap"
+                >
+                  <Download size={13} />
+                  <span>Save</span>
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => void handleSendSelectedCards()}
+                  disabled={selectedCount === 0 || Boolean(multiAction)}
+                  className="flex-1 h-9 inline-flex items-center justify-center gap-1.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:bg-white/10 disabled:text-slate-400 text-slate-950 text-xs font-black transition active:scale-95 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
+                >
+                  {multiAction?.kind === 'images' ? (
+                    <>
+                      <Loader2 size={13} className="animate-spin shrink-0" />
+                      <span>Preparing {multiAction.done}/{multiAction.total}...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Send size={13} className="shrink-0" />
+                      <span>Send Cards{selectedCount > 0 ? ` (${selectedCount})` : ''}</span>
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => void handleSendSelectedCardsPdf()}
+                  disabled={selectedCount === 0 || Boolean(multiAction)}
+                  className="h-9 inline-flex items-center justify-center gap-1.5 px-3 rounded-xl bg-[#1783C1] hover:bg-[#1e93d6] disabled:bg-white/10 disabled:text-slate-400 text-white text-xs font-black transition active:scale-95 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
+                  title="Combine selected winner cards into a single shareable PDF"
+                >
+                  {multiAction?.kind === 'pdf' ? (
+                    <>
+                      <Loader2 size={13} className="animate-spin shrink-0" />
+                      <span>{multiAction.done}/{multiAction.total}...</span>
+                    </>
+                  ) : (
+                    <>
+                      <FileDown size={13} className="shrink-0" />
+                      <span>Cards PDF{selectedCount > 0 ? ` (${selectedCount})` : ''}</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };
