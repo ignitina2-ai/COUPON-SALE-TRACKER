@@ -1193,7 +1193,63 @@ const WinnerList: React.FC<WinnerListProps> = ({
                         </p>
                       )}
 
-                      {(collectorNameVal.trim() || collectorPhoneVal.trim()) && (
+                      {/* Winner Name & Contact Number (always visible outside collapse) */}
+                      {canModify ? (
+                        <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                          <div className="relative">
+                            <User size={12} className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                            <input
+                              type="text"
+                              placeholder="Winner Name"
+                              aria-label={`Winner or collected person name for ${p.prize_no}`}
+                              value={collectorNameVal}
+                              onChange={(e) => handleCollectorDraftChange(p.prize_no, 'name', e.target.value)}
+                              onBlur={(e) => commitCollectorDraft(p.prize_no, 'name', e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  commitCollectorDraft(p.prize_no, 'name', (e.target as HTMLInputElement).value);
+                                  (e.target as HTMLInputElement).blur();
+                                }
+                              }}
+                              className="w-full h-8 pl-6.5 pr-2 text-[11px] font-bold bg-slate-50 border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 placeholder:font-medium focus:outline-none focus:bg-white focus:border-teal-600 focus:ring-2 focus:ring-teal-500/15"
+                            />
+                          </div>
+
+                          <div className="relative">
+                            <Phone size={12} className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                            <input
+                              type="tel"
+                              inputMode="tel"
+                              placeholder="Contact No."
+                              aria-label={`Contact number for ${p.prize_no}`}
+                              value={collectorPhoneVal}
+                              onChange={(e) => handleCollectorDraftChange(p.prize_no, 'phone', e.target.value)}
+                              onBlur={(e) => commitCollectorDraft(p.prize_no, 'phone', e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  commitCollectorDraft(p.prize_no, 'phone', (e.target as HTMLInputElement).value);
+                                  (e.target as HTMLInputElement).blur();
+                                }
+                              }}
+                              className={cn(
+                                'w-full h-8 pl-6.5 text-[11px] font-bold tabular-nums bg-slate-50 border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 placeholder:font-medium focus:outline-none focus:bg-white focus:border-teal-600 focus:ring-2 focus:ring-teal-500/15',
+                                collectorPhoneVal.trim() ? 'pr-7' : 'pr-2'
+                              )}
+                            />
+                            {collectorPhoneVal.trim() && (
+                              <a
+                                href={`tel:${collectorPhoneVal.trim().replace(/\s+/g, '')}`}
+                                onClick={(e) => e.stopPropagation()}
+                                title={`Call ${collectorPhoneVal.trim()}`}
+                                aria-label={`Call ${collectorPhoneVal.trim()}`}
+                                className="absolute right-1 top-1/2 -translate-y-1/2 w-6 h-6 rounded-md bg-teal-50 hover:bg-teal-100 text-teal-700 flex items-center justify-center transition"
+                              >
+                                <Phone size={11} />
+                              </a>
+                            )}
+                          </div>
+                        </div>
+                      ) : (collectorNameVal.trim() || collectorPhoneVal.trim()) ? (
                         <div
                           className={cn(
                             'flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border text-[11px] font-bold',
@@ -1225,10 +1281,10 @@ const WinnerList: React.FC<WinnerListProps> = ({
                             </a>
                           )}
                         </div>
-                      )}
+                      ) : null}
 
-                      {/* Collapsible Collected Option (Card View) */}
-                      <div className="pt-1.5">
+                      {/* Collapsible Mark as Collected Only (Card View) */}
+                      <div className="pt-1">
                         <button
                           type="button"
                           onClick={() => toggleCollectedExpand(p.prize_no)}
@@ -1242,18 +1298,14 @@ const WinnerList: React.FC<WinnerListProps> = ({
                           <span className="inline-flex items-center gap-1.5 min-w-0">
                             <PackageCheck size={13} className={cn('shrink-0', isCollected ? 'text-teal-700' : 'text-slate-400')} />
                             <span className="truncate">
-                              {isCollected
-                                ? 'Collected'
-                                : canModify
-                                  ? 'Mark as Collected'
-                                  : 'Collection Details'}
+                              {isCollected ? 'Collected' : 'Mark as Collected'}
                             </span>
                           </span>
                           {isExpanded ? <ChevronUp size={14} className="shrink-0" /> : <ChevronDown size={14} className="shrink-0" />}
                         </button>
 
                         {isExpanded && (
-                          <div className="mt-1.5 p-2.5 rounded-xl border border-slate-200 bg-white/95 space-y-2 shadow-2xs">
+                          <div className="mt-1.5 p-2 rounded-xl border border-slate-200 bg-white/95 shadow-2xs">
                             <label
                               className={cn(
                                 'flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg border text-[11px] font-black select-none transition',
@@ -1275,59 +1327,6 @@ const WinnerList: React.FC<WinnerListProps> = ({
                               </span>
                               {isCollected && <Check size={13} className="text-teal-700" />}
                             </label>
-
-                            <div className="space-y-1.5">
-                              <div className="relative">
-                                <User size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-                                <input
-                                  type="text"
-                                  disabled={!canModify}
-                                  placeholder="Name"
-                                  aria-label={`Collected person name for ${p.prize_no}`}
-                                  value={collectorNameVal}
-                                  onChange={(e) => handleCollectorDraftChange(p.prize_no, 'name', e.target.value)}
-                                  onBlur={(e) => commitCollectorDraft(p.prize_no, 'name', e.target.value)}
-                                  onKeyDown={(e) => {
-                                    if (e.key === 'Enter') {
-                                      commitCollectorDraft(p.prize_no, 'name', (e.target as HTMLInputElement).value);
-                                      (e.target as HTMLInputElement).blur();
-                                    }
-                                  }}
-                                  className="w-full h-8 pl-8 pr-2.5 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:bg-white focus:border-teal-600 focus:ring-2 focus:ring-teal-500/15 disabled:opacity-75 disabled:cursor-not-allowed"
-                                />
-                              </div>
-
-                              <div className="relative">
-                                <Phone size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-                                <input
-                                  type="tel"
-                                  inputMode="tel"
-                                  disabled={!canModify}
-                                  placeholder="Contact number"
-                                  aria-label={`Collected person contact number for ${p.prize_no}`}
-                                  value={collectorPhoneVal}
-                                  onChange={(e) => handleCollectorDraftChange(p.prize_no, 'phone', e.target.value)}
-                                  onBlur={(e) => commitCollectorDraft(p.prize_no, 'phone', e.target.value)}
-                                  onKeyDown={(e) => {
-                                    if (e.key === 'Enter') {
-                                      commitCollectorDraft(p.prize_no, 'phone', (e.target as HTMLInputElement).value);
-                                      (e.target as HTMLInputElement).blur();
-                                    }
-                                  }}
-                                  className="w-full h-8 pl-8 pr-2.5 text-xs font-semibold tabular-nums bg-slate-50 border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:bg-white focus:border-teal-600 focus:ring-2 focus:ring-teal-500/15 disabled:opacity-75 disabled:cursor-not-allowed"
-                                />
-                              </div>
-                            </div>
-
-                            {collectorPhoneVal.trim() && (
-                              <a
-                                href={`tel:${collectorPhoneVal.trim().replace(/\s+/g, '')}`}
-                                className="inline-flex items-center gap-1 text-[11px] font-bold text-teal-700 hover:underline pt-0.5"
-                              >
-                                <Phone size={11} />
-                                <span>Call {collectorPhoneVal.trim()}</span>
-                              </a>
-                            )}
                           </div>
                         )}
                       </div>
