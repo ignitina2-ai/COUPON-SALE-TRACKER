@@ -1193,6 +1193,40 @@ const WinnerList: React.FC<WinnerListProps> = ({
                         </p>
                       )}
 
+                      {(collectorNameVal.trim() || collectorPhoneVal.trim()) && (
+                        <div
+                          className={cn(
+                            'flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border text-[11px] font-bold',
+                            isCollected
+                              ? 'bg-teal-50/80 border-teal-200/90 text-teal-900'
+                              : 'bg-blue-50/70 border-blue-200/80 text-[#0A3C6E]'
+                          )}
+                        >
+                          <span className="inline-flex items-center gap-1.5 min-w-0">
+                            <User
+                              size={12}
+                              className={cn('shrink-0', isCollected ? 'text-teal-700' : 'text-[#1783C1]')}
+                            />
+                            <span className="truncate font-black">
+                              {collectorNameVal.trim() || 'Winner'}
+                            </span>
+                          </span>
+                          {collectorPhoneVal.trim() && (
+                            <a
+                              href={`tel:${collectorPhoneVal.trim().replace(/\s+/g, '')}`}
+                              onClick={(e) => e.stopPropagation()}
+                              className={cn(
+                                'inline-flex items-center gap-1 text-[10px] font-bold tabular-nums shrink-0 hover:underline',
+                                isCollected ? 'text-teal-700' : 'text-[#1783C1]'
+                              )}
+                            >
+                              <Phone size={10} />
+                              <span>{collectorPhoneVal.trim()}</span>
+                            </a>
+                          )}
+                        </div>
+                      )}
+
                       {/* Collapsible Collected Option (Card View) */}
                       <div className="pt-1.5">
                         <button
@@ -1209,7 +1243,7 @@ const WinnerList: React.FC<WinnerListProps> = ({
                             <PackageCheck size={13} className={cn('shrink-0', isCollected ? 'text-teal-700' : 'text-slate-400')} />
                             <span className="truncate">
                               {isCollected
-                                ? `Collected${collectorNameVal.trim() ? ` · ${collectorNameVal.trim()}` : ''}`
+                                ? 'Collected'
                                 : canModify
                                   ? 'Mark as Collected'
                                   : 'Collection Details'}
